@@ -45,3 +45,7 @@ flowchart TD
 - **[Presentation Modes](./presentation-modes.md)**: UI/UX specifications for Messenger/Chat Mode, Visual Novel Stage Mode, audio lifecycle, and collectible Gallery/Endings screens.
 - **[Authoring Tools](./authoring-tools.md)**: Story linter, story graph, the `cerita` command line tool and the in-game developer panel.
 - **[Story Authoring Toolkit](./authoring-toolkit.md)**: The `.cerita` script format and the `cerita_tools` CLI that compiles, lints and measures stories and exports voice and asset lists.
+- **[Last Seen](./last-seen.md)**: The plan for the full-length sample game in `samples/last_seen/` (shipped as *Seawall*), with the beat plans for [M2](./last-seen-m2.md), [M3](./last-seen-m3.md) and [M4](./last-seen-m4.md).
+- **[Engine backlog](./backlog/README.md)**: The product requirements (CE-01 to CE-08) the sample game needed, all done.
+
+Unscheduled work is in [`BACKLOG.md`](../BACKLOG.md), and the reasons behind judgment calls are in [`docs/decisions.md`](../docs/decisions.md).

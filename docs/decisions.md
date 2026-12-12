@@ -1222,14 +1222,55 @@ pans or pushes in on it.
   that will be pushed in on should say where its subject sits.
 - **Not done:** layered parallax CGs and full-screen video cutscenes. Revisit if a story needs them.
 
-## Deferred
+## Four backlog features are dropped until a story asks for them
 
-- **Crossfade music.** On Android, only the music player may request audio focus. Another player that does
-  makes the music lose focus for good, and audioplayers pauses it without resuming. A crossfade needs two
-  music players playing at once, so one of them would have to play without focus, which hasn't been tested on
-  a device. Until then, track changes fade out and then in.
-- **Rollback in chat and call scenes.** These threads move on by themselves, so rolling back into one needs
-  their pacing to pause and resume. It also needs a design for what the thread shows while paused.
+*2026-12-12. Backlog triage.*
+
+The backlog held four features that neither Wrong Number nor Seawall needs. They are off the backlog. Each one
+says what would bring it back.
+
+- **Crossfade music.** Every change from one track to another in Seawall comes with a new `@scene`, where the
+  scene transition or a chapter card covers it. Its five `music` stage actions inside a scene all fade to or from
+  silence, which a crossfade wouldn't change. Fading out and then in fits a scene break. A crossfade needs a second music
+  player that plays without Android audio focus. The ambience player already does that. The hard part is the
+  hand-over: when the player holding focus stops, the game gives up focus and another app's music can come back
+  over it. **Revisit if** a story changes tracks in the middle of a scene, under lines.
+- **Rollback in chat and call scenes.** A chat thread already scrolls back through everything said, and a call
+  shows its captions in the backlog. Rolling back into a thread needs its pacing to pause and resume, and a
+  design for what a paused thread shows, for a reread the player can already do. **Revisit if** playtesters try
+  to roll back a chat reply they picked.
+- **Achievements.** The Endings screen, the Gallery, checkpoints and `persistent.*` variables already track
+  what a player found across runs. An achievement list would repeat them. Store achievements (Play Games, Game
+  Center) are an app feature, like Seawall's paywall, and an app can award them from `persistent.*` today.
+  **Revisit if** a story wants goals that aren't endings or collectibles, such as "finish Day 3 without lying".
+- **Gallery unlock conditions.** Every gallery item in both stories is unlocked by showing it. Seawall's
+  bonus wallpapers are unlocked by the purchase, which the app decides. **Revisit if** a story wants a reward
+  for a condition, such as an epilogue CG after every ending. Then add an `unlock` effect that adds an id
+  without showing the item, rather than conditions in the gallery.
+
+## Accessibility: names, system text size, no font option
+
+*2026-12-12. Presentation modes §8.*
+
+The default UI now names every control a screen reader reaches, and holds Android's largest text size. A test
+runs Flutter's labeled tap target guideline over each screen.
+
+- **The system text size is the larger text option.** Flutter scales text with the phone's own setting, and the
+  engine doesn't clamp it. An in-app slider would be a second control for the same thing, and the player who
+  needs larger text has usually set it on the phone already. The screens that broke at 2x were fixed instead:
+  the VN HUD, the call screen and the voice note row. **Revisit if** players ask to change only the story text.
+- **No dyslexia font.** Studies of OpenDyslexic and similar fonts found no gain in reading speed or accuracy, and
+  a skin can already set any font through the theme. **Revisit if** a player asks for one.
+- **Tap targets stay as they are.** The default HUD's buttons are 40 dp, under Material's 48 dp, and choices are
+  45 dp. The HUD is compact on purpose over the stage, and stories ship with their own skin. The test checks
+  names only, not sizes.
+- **The stage is "Next line".** The stage's tap area held the background and sprites as unnamed pictures. They
+  are now left out, so the tap area reads as what it does. It says "Next line" during a choice too, where a tap
+  does nothing.
+- **The anime HUD caps its text at 1.3x.** Its tags sit in glass pills, and a pill that wraps onto two lines
+  reads as broken. Up to 1.3x the tags grow, and past what fits the pill shrinks as a whole. Dialogue and choices
+  follow the full system size. The default HUD wraps its buttons instead, since they are separate chips.
+  **Revisit if** players at large text sizes find the HUD hard to read.
 
 ## Device checks
 
@@ -1239,8 +1280,20 @@ Checked on the device: rollback across a full app restart (back to the name prom
 showing as written, a tagged choice option rendering in italics and its backlog reply without tags, and auto
 mode waiting while HIDE is on and resuming after.
 
-Not yet checked: the desktop mouse wheel rollback, story hot reload on a device, and fades and volumes by ear.
-Also not yet checked: the ringtone loop of a `ring=` call, the vibration while it rings, the keypad click,
-holding the stage to hide the UI (and holding a button not hiding it), the cast's heights on a real phone, and
-emoji in the Day 2 group chat (the test renderer has no emoji font, so it draws boxes).
-See the backlog.
+*2026-12-12, same emulator, at 360 x 640 dp (density 480), profile builds of Wrong Number and Seawall (tester).*
+
+Checked: the Chapters flowchart on a 360 dp phone (two columns, the endings row wraps, no text cut), rolling
+credits after the true ending (steady and readable, "Tap to skip"), holding the stage to hide the UI and a hold
+that starts on a HUD button not hiding it, the cast's heights (Raka and Dinda on Day 2), emoji in the Day 2 group
+chat (color glyphs in bubbles and a photo caption), chat typing running at the default pace, and the call, VN and
+title screens at system font size 2.0. A uiautomator dump showed the screen reader names on the call and VN
+screens.
+
+Found and fixed on the way: at 2.0 the anime HUD and the title menu's small entries ran off the screen, a group
+chat's name was cut to four letters by a profile button that opened its first member, the stage read the HUD's
+chapter name and disabled Back as part of "Next line", and the developer Jump list showed chapter names in the
+source language.
+
+Not yet checked: fades and volumes by ear, the ringtone loop, the keypad click, the vibration while a call
+rings, the desktop mouse wheel rollback and story reload on hot reload on a device. Whether the chat pace feels
+right is for playtesters. See the backlog.

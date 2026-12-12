@@ -28,6 +28,7 @@ See [`specs/`](specs/README.md) for the full specification.
 | Text tags (`{b}` `{i}` `{color}` `{shake}` `{wave}` `{speed}` `{w}` `{nw}`) in lines and choices, NVL page | Prologue opening and menu, Day 2, secret ending |
 | Music fades, ambience loop, overlapping sounds, per-character voice volume, voice replay | Prologue → "Nah", settings, backlog |
 | Developer panel (edit variables, jump to any label, story check, reload on hot reload) | In-game menu → Developer, debug builds |
+| Accessibility (screen reader names, the system text size up to 2x, reduced motion) | Every screen |
 
 The title screen's **Features** page lists each feature and where to see it.
 

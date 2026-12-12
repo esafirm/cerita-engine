@@ -14,7 +14,8 @@ Activated when `scene.mode == "CHAT"`. Emulates a modern mobile messaging applic
   - The time is written the way the player's language writes a time, like the story's own timestamps: `"23:58"` shows as `"11:58 PM"` in English and `"23.58"` in Indonesian (`CeritaStrings.clock`). Time that isn't `HH:MM` shows as written. The header shows no day: a messenger doesn't, and the chapter and the story's timestamps already say it.
   - The status is the scene's `status` when it sets one (data schema §3), else the channel's `status`, else the contact's `bio`. A scene with `"status": null` shows none, for a flashback where the channel's "last seen" would contradict the story.
   - The time comes first and the subtitle wraps onto a second line before it is cut, so a long status is what gets cut short, never the time. While a message is being typed the subtitle says so instead (`"typing…"`).
-  - Action buttons for **Profile Details**, **Gallery**, **Case Board** (stories with clues, §6) and **Chapter/Settings**.
+  - Action buttons for **Profile Details** (one-on-one threads only: a group has no one profile), **Gallery**,
+    **Case Board** (stories with clues, §6) and **Chapter/Settings**.
 - **Scrollable Message Timeline**:
   - Renders the delivered transcript for the active `channel_id`.
   - **Incoming Bubbles**: Left-aligned with character avatar and name; styled according to character theme.
@@ -100,7 +101,7 @@ Activated when `scene.mode == "VN"` (default). Evolves `SimpleConversation`, `Po
     to its framing instead of panning, and `{shake}` / `{wave}` text (data schema §6) stays still. Fades stay.
   - **Screen readers**: the dialogue box reads the whole line once with its speaker, not each letter as it types.
     Call buttons read as buttons with their label (**End call** for the red one), and the send buttons and the call
-    menu have tooltips.
+    menu have tooltips. The rest of the screen reader and text size rules are in §8.
 
 ---
 
@@ -324,3 +325,26 @@ whole screen below the status bar (`fullScreen`), in the same frame (`StorySheet
 
 The default frame is a raised panel with rounded top corners. Last Seen draws it as one of its framed windows,
 with an uppercase title, a dotted rule and a CLOSE tag.
+
+---
+
+## 8. Accessibility
+
+- **Screen readers**: every control a screen reader reaches has a name. The VN stage reads as **Next line**, since a
+  tap moves the story on; its background, sprites and held CG are left out, so a tap doesn't land on an unnamed
+  picture. A photo in a chat reads as a button named by its caption (or **Photo**), a video preview by its caption
+  (or **Video**), and the voice note button as **Play voice** or **Pause voice**. Choice options read as buttons,
+  and a locked option as a disabled one. Avatars are left out, since the name is always next to them. The VN HUD
+  is a node of its own, so the stage doesn't read its chapter name. Skins draw
+  their own buttons, so each skin names its own; `ChoiceList` marks the options for every skin.
+- **Text size**: the player's system text size is the larger text option. The engine doesn't clamp it, and the
+  default screens hold up to Android's 2x on a 360 x 640 phone: the VN HUD's top buttons wrap onto a second line,
+  the call screen's avatar shrinks to make room (only then: at normal size it keeps its full size), the call
+  buttons' labels wrap, and a voice note's waveform narrows. In `cerita_ui`, the anime HUD's tags grow to 1.3x at
+  most and its pills shrink to fit, and the title screen's small entries widen with their labels, so fewer fit a
+  row instead of words breaking.
+- **Motion**: see reduced motion in §2.1.
+- **Tests**: `cerita_flutter/test/accessibility_test.dart` runs Flutter's labeled tap target guideline over the
+  VN stage, a chat, a call, the menu, the backlog and the meta screens, and plays them at 2x text. The anime skin's
+  HUD, choices and title menu have the same check in `cerita_ui`. Seawall's screens were checked on an emulator
+  (decisions log, "Device checks").
