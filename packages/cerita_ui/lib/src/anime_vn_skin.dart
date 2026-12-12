@@ -133,59 +133,75 @@ class AnimeVnSkin extends StorySkin {
     );
   }
 
+  /// A HUD pill shrinks to fit rather than run off a narrow screen, with large text or long translations.
+  static Widget _fit(Widget pill) => FittedBox(fit: BoxFit.scaleDown, child: pill);
+
   @override
   Widget vnHud(BuildContext context, VnHud hud) {
     final strings = StoryLanguage.of(context).strings;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              children: [
-                // A long chapter name is cut short rather than pushing the buttons off screen.
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: hud.label == null ? null : _HudLabel(hud.label!),
+    // The HUD's short tags sit in pills that can't wrap, so their text grows to 1.3x at most. The story text and
+    // choices follow the full system size.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                children: [
+                  // A long chapter name is cut short rather than pushing the buttons off screen.
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: hud.label == null ? null : _HudLabel(hud.label!),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
+                  // The chapter name keeps at least a quarter of the width.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.75),
+                    child: _fit(
+                      _Glass(
+                        radius: 999,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _HudButton(strings.log.toUpperCase(), onTap: hud.onBacklog),
+                            _HudButton(strings.auto.toUpperCase(), active: hud.autoMode, onTap: hud.onAuto),
+                            _HudButton(strings.skip.toUpperCase(), active: hud.skipMode, onTap: hud.onSkip),
+                            _HudButton(strings.menu.toUpperCase(), onTap: hud.onMenu),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              _fit(
                 _Glass(
                   radius: 999,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _HudButton(strings.log.toUpperCase(), onTap: hud.onBacklog),
-                      _HudButton(strings.auto.toUpperCase(), active: hud.autoMode, onTap: hud.onAuto),
-                      _HudButton(strings.skip.toUpperCase(), active: hud.skipMode, onTap: hud.onSkip),
-                      _HudButton(strings.menu.toUpperCase(), onTap: hud.onMenu),
+                      _HudButton(strings.back.toUpperCase(), onTap: hud.onBack),
+                      _HudButton(strings.quickSaveShort.toUpperCase(), onTap: hud.onQuickSave),
+                      _HudButton(strings.quickLoadShort.toUpperCase(), onTap: hud.onQuickLoad),
+                      _HudButton(strings.hide.toUpperCase(), onTap: hud.onHide),
+                      if (hud.onCaseBoard case final onCaseBoard?)
+                        _HudButton(
+                          [strings.caseBoardShort.toUpperCase(), if (hud.newClues > 0) "${hud.newClues}"].join(" "),
+                          active: hud.newClues > 0,
+                          onTap: onCaseBoard,
+                        ),
                     ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            _Glass(
-              radius: 999,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _HudButton(strings.back.toUpperCase(), onTap: hud.onBack),
-                  _HudButton(strings.quickSaveShort.toUpperCase(), onTap: hud.onQuickSave),
-                  _HudButton(strings.quickLoadShort.toUpperCase(), onTap: hud.onQuickLoad),
-                  _HudButton(strings.hide.toUpperCase(), onTap: hud.onHide),
-                  if (hud.onCaseBoard case final onCaseBoard?)
-                    _HudButton(
-                      [strings.caseBoardShort.toUpperCase(), if (hud.newClues > 0) "${hud.newClues}"].join(" "),
-                      active: hud.newClues > 0,
-                      onTap: onCaseBoard,
-                    ),
-                ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -429,20 +445,26 @@ class _HudButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: AnimatedDefaultTextStyle(
-          duration: const Duration(milliseconds: 200),
-          style: TextStyle(
-            color: active ? CeritaColors.blossom : CeritaColors.moon.withAlpha(onTap == null ? 80 : 200),
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.4,
+    // Its own node, so a disabled one reads as a disabled button rather than as text beside the chapter name.
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: onTap != null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 200),
+            style: TextStyle(
+              color: active ? CeritaColors.blossom : CeritaColors.moon.withAlpha(onTap == null ? 80 : 200),
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
+            ),
+            child: Text(label),
           ),
-          child: Text(label),
         ),
       ),
     );

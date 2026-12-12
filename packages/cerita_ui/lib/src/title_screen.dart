@@ -244,12 +244,16 @@ class _PrimaryButton extends StatelessWidget {
 }
 
 class _SecondaryRow extends StatelessWidget {
+  static const _labelSize = 11.0;
+
   final List<TitleMenuEntry> entries;
 
   const _SecondaryRow({required this.entries});
 
   @override
   Widget build(BuildContext context) {
+    // Entries widen with the label's text size, so large text fits fewer per row instead of breaking words.
+    final width = 68 * MediaQuery.textScalerOf(context).scale(_labelSize) / _labelSize;
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Wrap(
@@ -264,7 +268,7 @@ class _SecondaryRow extends StatelessWidget {
                 onTap: entry.onTap,
                 borderRadius: BorderRadius.circular(14),
                 child: SizedBox(
-                  width: 68,
+                  width: width,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Column(
@@ -276,7 +280,7 @@ class _SecondaryRow extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: CeritaColors.moon.withAlpha(190), fontSize: 11, letterSpacing: 0.6),
+                          style: TextStyle(color: CeritaColors.moon.withAlpha(190), fontSize: _labelSize, letterSpacing: 0.6),
                         ),
                       ],
                     ),

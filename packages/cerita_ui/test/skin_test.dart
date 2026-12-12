@@ -145,4 +145,81 @@ void main() {
     controller.reverse(from: 0.4);
     expect(driven.value, 0.0);
   });
+
+  // The test font draws every glyph as a square, wider than any real font, so passing here is the stricter case.
+  testWidgets('the HUDs fit a small phone at the largest system text size', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final hud = VnHud(
+      label: 'Prologue · 21:40',
+      autoMode: false,
+      skipMode: false,
+      onBacklog: () {},
+      onAuto: () {},
+      onSkip: () {},
+      onMenu: () {},
+      onHide: () {},
+      onBack: () {},
+      onQuickSave: () {},
+      onQuickLoad: () {},
+      onCaseBoard: () {},
+      newClues: 2,
+    );
+    for (final skin in const [StorySkin(), AnimeVnSkin()]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: CeritaTheme.dark(),
+        home: Scaffold(body: Builder(builder: (context) => skin.vnHud(context, hud))),
+      ));
+      expect(tester.takeException(), isNull, reason: "${skin.runtimeType} overflows");
+    }
+  });
+
+  testWidgets('the HUD, choices and title menu are labeled for screen readers', (tester) async {
+    final handle = tester.ensureSemantics();
+    final hud = VnHud(
+      label: 'Prologue',
+      autoMode: false,
+      skipMode: false,
+      onBacklog: () {},
+      onAuto: () {},
+      onSkip: () {},
+      onMenu: () {},
+      onHide: () {},
+      onBack: () {},
+      onQuickSave: () {},
+      onQuickLoad: () {},
+      onCaseBoard: () {},
+      newClues: 2,
+    );
+    final item = ChoiceItemType.fromJson({
+      "type": "CHOICE",
+      "text": "Pick",
+      "choices": [
+        {"text": "Left", "value": "l"},
+        {"text": "{i}Right{/i}", "value": "r"},
+      ],
+    });
+    await tester.pumpWidget(_wrap(Column(children: [
+      Builder(builder: (context) => const AnimeVnSkin().vnHud(context, hud)),
+      ChoiceList(item: item, dark: true, onSelected: (_) {}),
+    ])));
+    await tester.pumpAndSettle();
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+    await tester.pumpWidget(MaterialApp(
+      theme: CeritaTheme.dark(),
+      home: CeritaTitleScreen(
+        title: 'Wrong Number',
+        art: const ColoredBox(color: Colors.black),
+        primary: [TitleMenuEntry(label: 'New game', icon: Icons.play_arrow, onTap: () {})],
+        secondary: [TitleMenuEntry(label: 'Gallery', icon: Icons.photo, onTap: () {})],
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 2));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
 }

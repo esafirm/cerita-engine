@@ -264,7 +264,12 @@ class _TitleScreenState extends State<TitleScreen> {
                 ),
               ),
               // Before the menu is up, a tap anywhere starts.
-              if (!_started) GestureDetector(behavior: HitTestBehavior.opaque, onTap: _start),
+              if (!_started)
+                Semantics(
+                  button: true,
+                  label: en ? "Tap to start" : "Sentuh untuk mulai",
+                  child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _start),
+                ),
             ],
           ),
         ),

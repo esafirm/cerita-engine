@@ -305,20 +305,23 @@ class _HudTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // A mouse region marks it as a control, so holding it doesn't hide the UI (see HoldToPeek).
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: RetroWindow(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-          fill: alert ? Retro.accent : Retro.ink,
-          child: Text(
-            label,
-            style: Retro.text.copyWith(
-              color: alert ? Retro.night : Retro.frame,
-              fontSize: 13,
-              height: 1.3,
-              letterSpacing: 2,
+    return Semantics(
+      button: true,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: onTap,
+          child: RetroWindow(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            fill: alert ? Retro.accent : Retro.ink,
+            child: Text(
+              label,
+              style: Retro.text.copyWith(
+                color: alert ? Retro.night : Retro.frame,
+                fontSize: 13,
+                height: 1.3,
+                letterSpacing: 2,
+              ),
             ),
           ),
         ),
