@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../common/avatar.dart';
 import '../common/media_widgets.dart';
 import '../common/tagged_text.dart';
+import '../l10n/story_language.dart';
 import '../skin/story_skin.dart';
 import '../story_controller.dart';
 import '../story_setup.dart';
@@ -185,15 +186,7 @@ class _ClueContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Builder(
-          builder: (thumbnail) => GestureDetector(
-            onTap: () => ImageViewerPage.open(context, image, caption: title, from: thumbnail),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.asset(image, width: 220, fit: BoxFit.cover),
-            ),
-          ),
-        ),
+        _PhotoThumbnail(image, caption: title),
         Padding(padding: const EdgeInsets.fromLTRB(8, 6, 8, 4), child: label),
       ],
     );
@@ -213,15 +206,7 @@ class _MediaContent extends StatelessWidget {
     final path = setup.mediaPath(item);
     final caption = item.caption;
     final media = switch (item.mediaType) {
-      MediaType.image || MediaType.cg => Builder(
-          builder: (thumbnail) => GestureDetector(
-            onTap: () => ImageViewerPage.open(context, path, caption: caption, from: thumbnail),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.asset(path, width: 220, fit: BoxFit.cover),
-            ),
-          ),
-        ),
+      MediaType.image || MediaType.cg => _PhotoThumbnail(path, caption: caption),
       MediaType.audio => VoiceNotePlayer(
           asset: path,
           transcript: item.transcript,
@@ -312,4 +297,27 @@ class _TypingBubbleState extends State<TypingBubble> with SingleTickerProviderSt
       ),
     );
   }
+}
+
+/// A photo in a message. Tapping opens it full screen. A screen reader reads it as a button named by its caption.
+class _PhotoThumbnail extends StatelessWidget {
+  final String path;
+  final String? caption;
+
+  const _PhotoThumbnail(this.path, {this.caption});
+
+  @override
+  Widget build(BuildContext context) => Builder(
+        builder: (thumbnail) => Semantics(
+          button: true,
+          label: caption ?? StoryLanguage.of(context).strings.photo,
+          child: GestureDetector(
+            onTap: () => ImageViewerPage.open(context, path, caption: caption, from: thumbnail),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(path, width: 220, fit: BoxFit.cover, excludeFromSemantics: true),
+            ),
+          ),
+        ),
+      );
 }

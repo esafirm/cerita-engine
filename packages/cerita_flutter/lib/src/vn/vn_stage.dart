@@ -168,35 +168,39 @@ class _VnStageState extends State<VnStage> {
 
     // Top-anchored, so the bottom inset is not its concern. Above the picker it would leave a gap.
     // Clue notifications show under it, not over its buttons.
+    // Its own semantics node, so its chapter name and disabled buttons aren't read as part of the stage.
     final hud = ClueNotifications.below(
-      child: MediaQuery.removePadding(
-        context: context,
-        removeBottom: true,
-        child: StorySkin.of(context).vnHud(
-          context,
-          VnHud(
-            label: () {
-              final parts = [
-                ?controller.conversation?.chapter,
-                // The same clock as chat headers and story timestamps: "9:40 PM", "21.40".
-                if (scene.time case final time?) StoryLanguage.of(context).strings.sceneTime(time),
-              ];
-              return parts.isEmpty ? null : parts.join(" · ");
-            }(),
-            autoMode: controller.autoMode,
-            skipMode: controller.skipMode,
-            onBacklog: () => BacklogSheet.show(context, controller),
-            onAuto: controller.toggleAuto,
-            onSkip: controller.toggleSkip,
-            onMenu: widget.onMenu,
-            onBack: controller.canRollback ? controller.rollback : null,
-            onQuickSave: controller.replay ? null : controller.quickSave,
-            onQuickLoad: controller.replay ? null : controller.quickLoad,
-            onHide: () => _setHidden(true),
-            onCaseBoard: controller.hasClues && item is! EvidenceItemType
-                ? () => CaseBoardScreen.open(context, controller)
-                : null,
-            newClues: controller.newClues.length,
+      child: Semantics(
+        container: true,
+        child: MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: StorySkin.of(context).vnHud(
+            context,
+            VnHud(
+              label: () {
+                final parts = [
+                  ?controller.conversation?.chapter,
+                  // The same clock as chat headers and story timestamps: "9:40 PM", "21.40".
+                  if (scene.time case final time?) StoryLanguage.of(context).strings.sceneTime(time),
+                ];
+                return parts.isEmpty ? null : parts.join(" · ");
+              }(),
+              autoMode: controller.autoMode,
+              skipMode: controller.skipMode,
+              onBacklog: () => BacklogSheet.show(context, controller),
+              onAuto: controller.toggleAuto,
+              onSkip: controller.toggleSkip,
+              onMenu: widget.onMenu,
+              onBack: controller.canRollback ? controller.rollback : null,
+              onQuickSave: controller.replay ? null : controller.quickSave,
+              onQuickLoad: controller.replay ? null : controller.quickLoad,
+              onHide: () => _setHidden(true),
+              onCaseBoard: controller.hasClues && item is! EvidenceItemType
+                  ? () => CaseBoardScreen.open(context, controller)
+                  : null,
+              newClues: controller.newClues.length,
+            ),
           ),
         ),
       ),
@@ -326,7 +330,9 @@ class _VnStageState extends State<VnStage> {
       ),
     );
     // Keys reach the stage while nothing in front of it has focus.
-    return Focus(focusNode: _focus, onKeyEvent: _onKey, child: view);
+    // The pictures on the stage are left out of the semantics tree, so a screen reader hears what a tap does.
+    final labeled = Semantics(label: StoryLanguage.of(context).strings.nextLine, child: view);
+    return Focus(focusNode: _focus, onKeyEvent: _onKey, child: labeled);
   }
 }
 
@@ -375,7 +381,11 @@ class _MediaOverlay extends StatelessWidget {
               builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
               child: ColoredBox(
                 color: Colors.black,
-                child: Image.asset(path, fit: item.mediaType == MediaType.cg ? BoxFit.cover : BoxFit.contain),
+                child: Image.asset(
+                  path,
+                  fit: item.mediaType == MediaType.cg ? BoxFit.cover : BoxFit.contain,
+                  semanticLabel: item.title ?? caption ?? StoryLanguage.of(context).strings.photo,
+                ),
               ),
             ),
           MediaType.audio => _Dimmed(

@@ -96,17 +96,22 @@ class _ChoiceListState extends State<ChoiceList> with SingleTickerProviderStateM
         for (final (index, choice) in widget.item.choices.indexed)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
-            child: skin.choiceButton(
-              context,
-              choice,
-              index,
-              choice.locked
-                  ? null
-                  : () {
-                      _countdown?.stop();
-                      widget.onSelected(choice);
-                    },
-              dark: widget.dark,
+            // Here rather than in each skin: a screen reader says it's a button, and that a locked one can't be picked.
+            child: Semantics(
+              button: true,
+              enabled: !choice.locked,
+              child: skin.choiceButton(
+                context,
+                choice,
+                index,
+                choice.locked
+                    ? null
+                    : () {
+                        _countdown?.stop();
+                        widget.onSelected(choice);
+                      },
+                dark: widget.dark,
+              ),
             ),
           ),
       ],

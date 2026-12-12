@@ -11,11 +11,14 @@ class StoryAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: scheme.primaryContainer,
-      foregroundImage: asset == null ? null : AssetImage(asset!),
-      child: Text(name.isEmpty ? "?" : name.characters.first, style: TextStyle(fontSize: radius * 0.8)),
+    // The name is always next to it, so a screen reader would read the initial as noise.
+    return ExcludeSemantics(
+      child: CircleAvatar(
+        radius: radius,
+        backgroundColor: scheme.primaryContainer,
+        foregroundImage: asset == null ? null : AssetImage(asset!),
+        child: Text(name.isEmpty ? "?" : name.characters.first, style: TextStyle(fontSize: radius * 0.8)),
+      ),
     );
   }
 }

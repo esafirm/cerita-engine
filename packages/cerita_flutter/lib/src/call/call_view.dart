@@ -33,6 +33,8 @@ class CallView extends StatefulWidget {
 }
 
 class _CallViewState extends State<CallView> {
+  static const _statusStyle = TextStyle(color: Colors.white70, fontSize: 16);
+
   late final Timer _ticker;
   final _stopwatch = Stopwatch();
   bool _muted = false;
@@ -164,47 +166,61 @@ class _CallViewState extends State<CallView> {
           ),
           SafeArea(
             child: Column(
+              // The space left over goes between the groups, like two spacers. The top group is the only flexible
+              // child, so its avatar keeps its full size and shrinks only when large text needs the height.
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Align(
-                  alignment: Alignment.topRight,
-                  child: IconButton(
-                    tooltip: strings.menu,
-                    onPressed: widget.onMenu,
-                    icon: const Icon(Icons.more_vert, color: Colors.white),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                _Pulse(
-                  active:
-                      state == CallState.ringing ||
-                      (connected && (controller.phase == StoryPhase.typing || item is NarrationItemType)),
-                  child: StoryAvatar(
-                    asset: caller?.avatar == null ? null : config.avatar(caller!.avatar!),
-                    name: caller?.name ?? "",
-                    radius: 64,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  caller?.name ?? strings.unknownCaller,
-                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_muted && connected) ...[
-                      const Icon(Icons.mic_off, color: Colors.white70, size: 16),
-                      const SizedBox(width: 6),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Align(
+                        alignment: Alignment.topRight,
+                        child: IconButton(
+                          tooltip: strings.menu,
+                          onPressed: widget.onMenu,
+                          icon: const Icon(Icons.more_vert, color: Colors.white),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _Pulse(
+                            active:
+                                state == CallState.ringing ||
+                                (connected && (controller.phase == StoryPhase.typing || item is NarrationItemType)),
+                            child: StoryAvatar(
+                              asset: caller?.avatar == null ? null : config.avatar(caller!.avatar!),
+                              name: caller?.name ?? "",
+                              radius: 64,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        caller?.name ?? strings.unknownCaller,
+                        style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_muted && connected) ...[
+                            const Icon(Icons.mic_off, color: Colors.white70, size: 16),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: narrationStatus != null
+                                ? TaggedText(narrationStatus, style: _statusStyle)
+                                : Text(status, style: _statusStyle),
+                          ),
+                        ],
+                      ),
                     ],
-                    Flexible(
-                      child: narrationStatus != null
-                          ? TaggedText(narrationStatus, style: const TextStyle(color: Colors.white70, fontSize: 16))
-                          : Text(status, style: const TextStyle(color: Colors.white70, fontSize: 16)),
-                    ),
-                  ],
+                  ),
                 ),
-                const Spacer(),
                 if (caption != null && !_keypad)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -222,129 +238,133 @@ class _CallViewState extends State<CallView> {
                       ),
                     ),
                   ),
-                const Spacer(),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: switch (controller.refusal) {
-                    final thought? => Padding(
-                      key: ValueKey(thought),
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: _Thought(thought),
-                    ),
-                    null when controller.sceneEndHeld => const TapToContinue(),
-                    null => const SizedBox.shrink(),
-                  },
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-                  child: switch (controller.phase) {
-                    _ when state == CallState.ringing => _RingingButtons(
-                      strings: (answer: strings.answer, decline: strings.decline),
-                      onAnswer: _answer,
-                      onDecline: _end,
-                    ),
-                    // Hung up: the story goes on where the call leads.
-                    _ when state == CallState.ended => const SizedBox(height: 172),
-                    StoryPhase.choice when item is EvidenceItemType => SizedBox(
-                      height: MediaQuery.sizeOf(context).height * 0.55,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: EvidencePicker(
-                          key: ValueKey(item),
-                          controller: controller,
-                          item: item,
-                          paused: controller.storyHeld || controller.onHold,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: switch (controller.refusal) {
+                        final thought? => Padding(
+                          key: ValueKey(thought),
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: _Thought(thought),
                         ),
-                      ),
+                        null when controller.sceneEndHeld => const TapToContinue(),
+                        null => const SizedBox.shrink(),
+                      },
                     ),
-                    StoryPhase.choice when item is ChoiceItemType => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (item.text.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: TaggedText(
-                              item.text,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.white70, fontSize: 15),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+                      child: switch (controller.phase) {
+                        _ when state == CallState.ringing => _RingingButtons(
+                          strings: (answer: strings.answer, decline: strings.decline),
+                          onAnswer: _answer,
+                          onDecline: _end,
+                        ),
+                        // Hung up: the story goes on where the call leads.
+                        _ when state == CallState.ended => const SizedBox(height: 172),
+                        StoryPhase.choice when item is EvidenceItemType => SizedBox(
+                          height: MediaQuery.sizeOf(context).height * 0.55,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(16),
+                            child: EvidencePicker(
+                              key: ValueKey(item),
+                              controller: controller,
+                              item: item,
+                              paused: controller.storyHeld || controller.onHold,
                             ),
                           ),
-                        ChoiceList(
-                          key: ValueKey(item),
-                          item: item,
-                          dark: true,
-                          paused: controller.storyHeld || controller.onHold,
-                          onSelected: controller.choose,
                         ),
-                      ],
-                    ),
-                    StoryPhase.input when item is InputItemType => Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: InputPrompt(key: ValueKey(item), item: item, onSubmit: controller.submitInput),
-                      ),
-                    ),
-                    _ => Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_keypad)
-                          _Keypad(digits: _digits, onKey: _dial)
-                        else
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              _CallButton(
-                                icon: _muted ? Icons.mic_off : Icons.mic_none,
-                                label: strings.mute,
-                                active: _muted,
-                                onTap: () => _press(() => _muted = !_muted),
-                              ),
-                              _CallButton(
-                                icon: Icons.volume_up,
-                                label: strings.speaker,
-                                active: _speaker,
-                                onTap: () => _press(() => _speaker = !_speaker),
-                              ),
-                              _CallButton(
-                                icon: Icons.dialpad,
-                                label: strings.keypad,
-                                onTap: () => _press(() => _keypad = true),
-                              ),
-                              _CallButton(
-                                icon: Icons.pause,
-                                label: strings.hold,
-                                active: controller.onHold,
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  controller.holdCall(!controller.onHold);
-                                },
-                              ),
-                            ],
-                          ),
-                        const SizedBox(height: 24),
-                        Row(
+                        StoryPhase.choice when item is ChoiceItemType => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Expanded(child: SizedBox()),
-                            _CallButton(
-                              icon: Icons.call_end,
-                              color: Colors.redAccent,
-                              semanticLabel: strings.endCall,
-                              onTap: _end,
-                            ),
-                            Expanded(
-                              child: _keypad
-                                  ? TextButton(
-                                      onPressed: () => _press(() => _keypad = false),
-                                      child: Text(strings.hideKeypad, style: const TextStyle(color: Colors.white)),
-                                    )
-                                  : const SizedBox(),
+                            if (item.text.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: TaggedText(
+                                  item.text,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: Colors.white70, fontSize: 15),
+                                ),
+                              ),
+                            ChoiceList(
+                              key: ValueKey(item),
+                              item: item,
+                              dark: true,
+                              paused: controller.storyHeld || controller.onHold,
+                              onSelected: controller.choose,
                             ),
                           ],
                         ),
-                      ],
+                        StoryPhase.input when item is InputItemType => Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: InputPrompt(key: ValueKey(item), item: item, onSubmit: controller.submitInput),
+                          ),
+                        ),
+                        _ => Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_keypad)
+                              _Keypad(digits: _digits, onKey: _dial)
+                            else
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  _CallButton(
+                                    icon: _muted ? Icons.mic_off : Icons.mic_none,
+                                    label: strings.mute,
+                                    active: _muted,
+                                    onTap: () => _press(() => _muted = !_muted),
+                                  ),
+                                  _CallButton(
+                                    icon: Icons.volume_up,
+                                    label: strings.speaker,
+                                    active: _speaker,
+                                    onTap: () => _press(() => _speaker = !_speaker),
+                                  ),
+                                  _CallButton(
+                                    icon: Icons.dialpad,
+                                    label: strings.keypad,
+                                    onTap: () => _press(() => _keypad = true),
+                                  ),
+                                  _CallButton(
+                                    icon: Icons.pause,
+                                    label: strings.hold,
+                                    active: controller.onHold,
+                                    onTap: () {
+                                      HapticFeedback.lightImpact();
+                                      controller.holdCall(!controller.onHold);
+                                    },
+                                  ),
+                                ],
+                              ),
+                            const SizedBox(height: 24),
+                            Row(
+                              children: [
+                                const Expanded(child: SizedBox()),
+                                _CallButton(
+                                  icon: Icons.call_end,
+                                  color: Colors.redAccent,
+                                  semanticLabel: strings.endCall,
+                                  onTap: _end,
+                                ),
+                                Expanded(
+                                  child: _keypad
+                                      ? TextButton(
+                                          onPressed: () => _press(() => _keypad = false),
+                                          child: Text(strings.hideKeypad, style: const TextStyle(color: Colors.white)),
+                                        )
+                                      : const SizedBox(),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      },
                     ),
-                  },
+                  ],
                 ),
               ],
             ),
@@ -400,7 +420,7 @@ class _CallButton extends StatelessWidget {
           ),
           if (label != null) ...[
             const SizedBox(height: 8),
-            Text(label!, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            Text(label!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
           ],
         ],
       ),
@@ -445,24 +465,29 @@ class _RingingButtonsState extends State<_RingingButtons> with SingleTickerProvi
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _CallButton(
-            icon: Icons.call_end,
-            label: widget.strings.decline,
-            color: Colors.redAccent,
-            onTap: widget.onDecline,
-          ),
-          AnimatedBuilder(
-            animation: _nudge,
-            // A hop in the first third of each beat, then still.
-            builder: (context, child) => Transform.translate(
-              offset: Offset(0, -10 * Curves.easeOut.transform((1 - (_nudge.value * 3 - 1).abs()).clamp(0, 1))),
-              child: child,
-            ),
+          // Flexible, so labels in large text wrap instead of pushing the buttons apart.
+          Flexible(
             child: _CallButton(
-              icon: Icons.call,
-              label: widget.strings.answer,
-              color: Colors.green,
-              onTap: widget.onAnswer,
+              icon: Icons.call_end,
+              label: widget.strings.decline,
+              color: Colors.redAccent,
+              onTap: widget.onDecline,
+            ),
+          ),
+          Flexible(
+            child: AnimatedBuilder(
+              animation: _nudge,
+              // A hop in the first third of each beat, then still.
+              builder: (context, child) => Transform.translate(
+                offset: Offset(0, -10 * Curves.easeOut.transform((1 - (_nudge.value * 3 - 1).abs()).clamp(0, 1))),
+                child: child,
+              ),
+              child: _CallButton(
+                icon: Icons.call,
+                label: widget.strings.answer,
+                color: Colors.green,
+                onTap: widget.onAnswer,
+              ),
             ),
           ),
         ],

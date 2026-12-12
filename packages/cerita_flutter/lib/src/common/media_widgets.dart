@@ -411,12 +411,16 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> with WidgetsBindingOb
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
+              tooltip: _playing ? strings.pauseVoice : strings.playVoice,
               onPressed: _toggle,
               icon: Icon(_playing ? Icons.pause_circle_filled : Icons.play_circle_fill, color: color, size: 36),
             ),
-            SizedBox(
-              width: 140,
-              child: _Waveform(progress: progress.clamp(0, 1), color: color),
+            // Narrower when large text makes the time wide.
+            Flexible(
+              child: SizedBox(
+                width: 140,
+                child: _Waveform(progress: progress.clamp(0, 1), color: color),
+              ),
             ),
             const SizedBox(width: 8),
             Text(_format(_playing ? _position : _duration), style: TextStyle(fontSize: 12, color: widget.color)),
@@ -480,38 +484,43 @@ class VideoPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => VideoPlayerPage.open(context, asset, caption: caption, audio: audio),
-      child: AspectRatio(
-        aspectRatio: 9 / 16,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF2B3A67), Color(0xFF0E1428)],
+    return Semantics(
+      button: true,
+      label: caption ?? StoryLanguage.of(context).strings.video,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: () => VideoPlayerPage.open(context, asset, caption: caption, audio: audio),
+        child: AspectRatio(
+          aspectRatio: 9 / 16,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF2B3A67), Color(0xFF0E1428)],
+                  ),
                 ),
               ),
-            ),
-            const Center(child: Icon(Icons.play_circle_outline, color: Colors.white, size: 56)),
-            Positioned(
-              left: 8,
-              bottom: 8,
-              child: Row(
-                children: [
-                  const Icon(Icons.videocam, color: Colors.white70, size: 16),
-                  const SizedBox(width: 4),
-                  Text(
-                    StoryLanguage.of(context).strings.video,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12),
-                  ),
-                ],
+              const Center(child: Icon(Icons.play_circle_outline, color: Colors.white, size: 56)),
+              Positioned(
+                left: 8,
+                bottom: 8,
+                child: Row(
+                  children: [
+                    const Icon(Icons.videocam, color: Colors.white70, size: 16),
+                    const SizedBox(width: 4),
+                    Text(
+                      StoryLanguage.of(context).strings.video,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

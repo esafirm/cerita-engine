@@ -170,6 +170,7 @@ class _CgImage extends StatelessWidget {
         color: Colors.black,
         child: Image.asset(
           path,
+          excludeFromSemantics: true,
           fit: BoxFit.cover,
           alignment: _Framed.of(context),
           gaplessPlayback: true,

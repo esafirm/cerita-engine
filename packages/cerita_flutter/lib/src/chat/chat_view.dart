@@ -96,11 +96,14 @@ class ChatView extends StatelessWidget {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: strings.profile,
-            icon: const Icon(Icons.person_outline),
-            onPressed: contact == null ? null : () => _showProfile(context, contact),
-          ),
+          // A group has no one profile to show: its first member's would be the wrong one. Leaving the button out
+          // also gives the group's name room on a narrow phone.
+          if ((channel?.members.length ?? 0) <= 1)
+            IconButton(
+              tooltip: strings.profile,
+              icon: const Icon(Icons.person_outline),
+              onPressed: contact == null ? null : () => _showProfile(context, contact),
+            ),
           IconButton(tooltip: strings.gallery, icon: const Icon(Icons.photo_library_outlined), onPressed: onGallery),
           if (controller.hasClues && controller.current is! EvidenceItemType)
             IconButton(

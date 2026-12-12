@@ -147,6 +147,10 @@ abstract class CeritaStrings {
   String get back;
   String get hide;
   String get playVoice;
+
+  /// Screen reader label of the VN stage, which moves on to the next line when tapped.
+  String get nextLine;
+  String get pauseVoice;
   String get rollbackToLine;
   String get replayChapter;
   String get endOfReplay;
@@ -443,6 +447,10 @@ class EnglishCeritaStrings extends CeritaStrings {
   @override
   String get playVoice => "Play voice";
   @override
+  String get nextLine => "Next line";
+  @override
+  String get pauseVoice => "Pause voice";
+  @override
   String get rollbackToLine => "Go back to this line";
   @override
   String get replayChapter => "Replay this chapter";
@@ -723,6 +731,10 @@ class IndonesianCeritaStrings extends CeritaStrings {
   String get hide => "Sembunyi";
   @override
   String get playVoice => "Putar suara";
+  @override
+  String get nextLine => "Baris berikutnya";
+  @override
+  String get pauseVoice => "Jeda suara";
   @override
   String get rollbackToLine => "Kembali ke baris ini";
   @override

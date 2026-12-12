@@ -334,10 +334,21 @@ class StorySkin {
                           ),
                   ),
                 ),
-                button(strings.backlog, Icons.history, hud.onBacklog),
-                toggle(strings.auto, hud.autoMode, hud.onAuto),
-                toggle(strings.skip, hud.skipMode, hud.onSkip),
-                button(strings.menu, Icons.menu, hud.onMenu),
+                // With large text the controls wrap onto a second line instead of running off the screen. The chapter
+                // name keeps at least a quarter of the width.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.75),
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      button(strings.backlog, Icons.history, hud.onBacklog),
+                      toggle(strings.auto, hud.autoMode, hud.onAuto),
+                      toggle(strings.skip, hud.skipMode, hud.onSkip),
+                      button(strings.menu, Icons.menu, hud.onMenu),
+                    ],
+                  ),
+                ),
               ],
             ),
             Row(

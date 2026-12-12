@@ -323,6 +323,7 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
                 : Image.asset(
                     widget.background!,
                     key: ValueKey(widget.background),
+                    excludeFromSemantics: true,
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
                     cacheHeight: widget.imageCacheHeight,
@@ -577,6 +578,7 @@ class _SpriteSlotState extends State<_SpriteSlot> {
                 ),
           child: Image.asset(
             _shown,
+            excludeFromSemantics: true,
             fit: BoxFit.contain,
             alignment: Alignment.bottomCenter,
             gaplessPlayback: true,

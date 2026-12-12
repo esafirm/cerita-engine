@@ -205,12 +205,18 @@ class _JumpState extends State<_Jump> {
         final conversations = snapshot.data?.conversations;
         if (conversations == null) return const Center(child: CircularProgressIndicator());
         final current = widget.controller.conversation?.key;
+        final language = StoryLanguage.of(context);
         return ListView(
           children: [
             for (final conversation in conversations)
               ExpansionTile(
                 initiallyExpanded: conversation.key == current,
-                title: Text([conversation.chapter, conversation.title].whereType<String>().join(" · ").ifEmpty(conversation.key)),
+                title: Text(
+                  [language.maybe(conversation.chapterText), language.maybe(conversation.titleText)]
+                      .whereType<String>()
+                      .join(" · ")
+                      .ifEmpty(conversation.key),
+                ),
                 subtitle: Text(conversation.key, style: const TextStyle(fontFamily: "monospace")),
                 children: [
                   ListTile(

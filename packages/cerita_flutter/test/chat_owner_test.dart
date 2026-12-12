@@ -22,7 +22,7 @@ void main() {
   setUp(mockAudioChannels);
 
   /// Plays a thread with Miki on [owner]'s phone, and the profiles shown typing on the way.
-  Future<Set<String?>> play(WidgetTester tester, {String? owner}) async {
+  Future<Set<String?>> play(WidgetTester tester, {String? owner, List<String> members = const ["miki"]}) async {
     final storage = InMemoryStoryStorage();
     await storage.saveSettings(const PlayerSettings(textMsPerChar: 0));
     final setup = StorySetup(
@@ -39,7 +39,7 @@ void main() {
             {"type": "INPUT", "text": "Reply", "variable": "R"},
           ],
         },
-      }, [Channel(id: "nora_miki", name: "Miki", members: const ["miki"], owner: owner)]),
+      }, [Channel(id: "nora_miki", name: "Miki", members: members, owner: owner)]),
       storage: storage,
       audio: SilentAudio.new,
     );
@@ -80,5 +80,13 @@ void main() {
     expect(outgoing(tester, "yeah. what's up"), isFalse);
     expect(find.text("Nora"), findsOneWidget);
     expect(typing, contains("nora"));
+  });
+
+  testWidgets('a group thread has no profile button, a one-on-one thread does', (tester) async {
+    await play(tester);
+    expect(find.byTooltip("Profile"), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await play(tester, members: const ["miki", "nora"]);
+    expect(find.byTooltip("Profile"), findsNothing);
   });
 }
