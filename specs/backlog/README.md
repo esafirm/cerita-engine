@@ -18,8 +18,11 @@ Every capability is generic. Last Seen is the first story that uses it, not the 
 | CE-06 | [Present evidence](06-present-evidence.md) | Must | M2 | Done |
 | CE-07 | [Route flowchart](07-route-flowchart.md) | Should | M3 | Done |
 | CE-08 | [Credits screen](08-credits-screen.md) | Should | M5 | Done |
+| CE-09 | [Route coverage](09-route-coverage.md) | Should | none | Approved |
+| CE-10 | [Story observer](10-story-observer.md) | Should | none | Approved |
+| CE-11 | [Custom item types](11-custom-item-types.md) | Should | none | Approved |
 
-Milestones refer to [Last Seen section 9](../last-seen.md#9-milestones).
+Milestones refer to [Last Seen section 9](../last-seen.md#9-milestones). CE-09 to CE-11 came after Last Seen shipped as Seawall and serve every story, so they have no milestone.
 
 **Status flow:** Backlog, then In review, Approved, In progress, Done. A PRD moves to In progress only after
 its design notes land in `specs/`.

@@ -1248,6 +1248,141 @@ says what would bring it back.
   for a condition, such as an epilogue CG after every ending. Then add an `unlock` effect that adds an id
   without showing the item, rather than conditions in the gallery.
 
+## Real-time waits are dropped until a story asks for them
+
+*2026-12-12. Backlog triage.*
+
+`WAIT` says it covers real-time cooldowns with notification text (data schema §4.7), but `notification_text` only
+shows inside the app. Nothing schedules a phone notification, and a wait doesn't survive the app closing. Making
+it real means a save that keeps when the wait ends, a notification the app schedules through an adapter, and a
+way to skip (a player setting, or an app hook a purchase can use). Every `WAIT` in Wrong Number and Seawall is a
+dramatic pause of 1.2 seconds or less, so neither story needs it. **Revisit if** a story paces its chat in real
+time, such as a thread that goes quiet for hours or a day that opens the next morning.
+
+## CE-09 to CE-11 after their first review
+
+*2026-12-12. PRDs [CE-09](../specs/backlog/09-route-coverage.md), [CE-10](../specs/backlog/10-story-observer.md) and
+[CE-11](../specs/backlog/11-custom-item-types.md).*
+
+Two reviewers, GPT-6.2 Sol and Gemini 4 Neon, read the first drafts against the code. Both found CE-09 and CE-10
+needed rework and CE-11 needed changes. Every factual point checked out, and the PRDs were revised. The calls
+that changed them:
+
+- **Coverage merges states only when nothing ahead can differ.** The draft merged on position and variables. That
+  loses routes: two visits to a shared `CALL` return to different callers, and used `once` options and evidence
+  attempts change what can happen. It also kept every variable, so Seawall's 50 choice variables would never
+  merge. Now the state holds what can still matter, and only that.
+- **Coverage has three verdicts.** Reached, unreachable, or undetermined when a limit or sampling left a gap.
+  `--strict` fails on undetermined too. A CI gate that passes on an incomplete search is worse than none.
+- **A later run starts from one route's memory, not a mix.** A mix would show an ending that needs three routes
+  as reachable on run 2, and breaks conditions that read memory negatively.
+- **Coverage gives one route per ending, not route counts or "the choices that decide it".** Neither is well
+  defined once routes merge and loop. The draft's Key flow also named a `BRANCH` and a variable Seawall doesn't
+  have. It now uses the real `ASK_0612` choice.
+- **Forking a playthrough is the main cost of CE-09.** The draft said the unlocker and save slots showed it was
+  cheap. The unlocker never forks, a save carries the whole transcript and rollback log, and `random()` rolls
+  inside a step. The PRD now says so, and the design notes size it first.
+- **Observer events carry ids and numbers, never results.** The draft sent a custom step's result unless its
+  registration marked it private, and an input's length and whether it matched. A registration lives in Flutter,
+  where core can't read it, and "matched" was wrong for Seawall's near-miss codes. Where the player went next
+  already says whether a puzzle was solved.
+- **Restores aren't replayed as events.** A load, checkpoint start or rollback sends one "position restored"
+  instead of the conversation starts and unlocks `EngineListener` reports for the UI.
+- **The playtest log uses the story's storage and exports as text.** A file plus a share sheet would add two
+  packages and fail on the web, where Seawall also builds.
+- **The chat rollback example went.** Both CE-10 and CE-11 used rolling back in a chat scene, which the engine
+  doesn't allow and which was dropped the same day. Neither PRD reopens it.
+- **Custom steps keep settings and text apart.** `params` are never localized or shown. Shown text goes in
+  `text` and named `labels`, which lint can check. A free map can't be told from a locale map, since `id` is
+  Indonesian.
+- **Tools answer custom steps from story data.** The draft let the unlocker pick the first outcome, which could
+  unlock a success the widget never gives. Now the step declares `samples` and a `default_result`.
+- **Quoted `.cerita` values stay strings.** `0530` unquoted is read as the number 530 today. D8 needs the parser
+  to keep the quotes.
+
+Not taken yet: Sol's suggestion that coverage run every locale, since `default_value` can differ by locale. It
+runs one locale, named in the report, and the question stays open in CE-09. Hanging up a call, which both
+reviewers said coverage missed, is explored at the call's start and wherever its state changes, not after every
+line: that reaches the same states for less.
+
+## CE-09 to CE-11 after their second review
+
+*2026-12-12. PRDs [CE-09](../specs/backlog/09-route-coverage.md), [CE-10](../specs/backlog/10-story-observer.md) and
+[CE-11](../specs/backlog/11-custom-item-types.md).*
+
+Sol and Neon read the revised PRDs. Sol still found CE-09 and CE-10 needed rework and CE-11 needed changes. Neon
+found CE-09 needed rework and CE-10 and CE-11 needed changes. Their code claims checked out again. The calls:
+
+- **Coverage can't merge on exact values.** Seawall keeps five trust counters and about a dozen flags live from
+  Day 3 to Day 7, so exact states multiply past what a search can visit. D3 now merges two counter values when
+  every condition ahead comes out the same for both. That is unproven on Seawall, so the design notes measure it
+  first, and the 2-minute target is revisited here if it can't be met.
+- **Coverage covers forward play only.** Rollback and checkpoint starts can carry memory found later into an
+  earlier point of a playthrough. Exploring that multiplies every point by every memory state, and Seawall's
+  memory content is built for a second run. The report says its verdicts are for forward play.
+- **The run limit counts as a limit.** Stopping at run 3 while a run still adds memory gives undetermined, not
+  unreachable. The search stops early once a run adds nothing the story reads.
+- **Answers the search can't list give undetermined.** An evidence question stores the presented clue, so two
+  clues without a response can lead apart, and each is explored when the story reads that variable. An input
+  compared with another variable, or a custom result compared with an undeclared value, makes what follows
+  undetermined.
+- **A route records every decision.** Hang-ups, timeouts, custom results and `random()` values too, so it
+  replays. Hang-ups are now tried only where a player can tap End, which revises the first round's call.
+- **Gallery coverage includes `STAGE` CGs.** All ten of Seawall's ending CGs unlock that way.
+- **Choice values are sent only as written.** An option without a `value` gets one from its shown text, and a
+  `value` can hold `{{NAME}}`. Either would leak through Choice made, so the event carries an authored value only
+  when it has no variable in it.
+- **Each way into a story sends a fixed set of events.** A load, Continue, rollback or reopening after a gate is
+  one Position restored. New game, a checkpoint start and a replay are Playthrough started. Rollback moved from
+  the player events into Position restored, and loads out of Save and load.
+- **"First time" means what the device keeps.** Clues live in the playthrough, so Clue found says first in this
+  playthrough. Gallery items, checkpoints and endings say first on the device.
+- **A custom step without a variable has no outcomes.** It finishes with nothing and carries on, which the
+  tools can do without a declared result. A step's variable can't be `persistent.*` or `meta.*`, since rollback
+  can't take those back.
+- **CLI lint checks declared names, the developer Check registered ones.** The CLI can't see `StorySetup`.
+- **The lock screen demo drops blank answers on purpose.** Wrong Number's prompt stores `????` for a blank
+  answer, which plays what a wrong code plays. A four-digit lock screen can't be left blank, so no route is lost.
+- **`.cerita` follows its own conventions.** Labels are `<label> <locale>: text` like other fields, samples are
+  one `sample=` each, and an outcome's reply is body text like a bare `?` option's.
+
+## CE-09 to CE-11 after their third review
+
+*2026-12-13. PRDs [CE-09](../specs/backlog/09-route-coverage.md), [CE-10](../specs/backlog/10-story-observer.md) and
+[CE-11](../specs/backlog/11-custom-item-types.md).*
+
+Sol and Neon were asked for blocking gaps only. Sol found CE-09 needed rework and CE-10 and CE-11 needed changes.
+Neon found all three needed changes. Their code claims checked out. The calls:
+
+- **Custom step samples are examples, not a full list.** The second revision said the story declares every
+  result a widget can give, and its own lock screen accepts any four-digit code while declaring two. Samples are
+  now examples, a debug build reports only a result of the wrong type, and CE-09 never tries an undeclared value:
+  a comparison with one makes what follows undetermined. A step with a variable must declare at least one
+  outcome or sample, and a step without one can't have a `fallback`.
+- **The developer Check checks names the story uses.** It can't read `cerita.yaml` or `--custom`, so it reports
+  any name the story uses that the app didn't register. CLI lint still checks the declared names.
+- **A later run can start from mid-run memory.** A player can quit before an ending and start a New game with what
+  they remembered so far. The search now starts later runs from memory a route had at any point, and stops when
+  no starting memory is left untried. A changed `persistent.*` value counts as new memory.
+- **Inputs cover blank and true-or-false reads.** `!ANSWER` is true for an empty string, so the blank submission
+  and a non-empty wrong answer are both tried. The stored default isn't checked against the input's rules, as in
+  the engine.
+- **Hang-ups are tried during waits too.** A `WAIT` applies its effects before its pause, and End is on screen
+  then. Hang-ups are tried wherever Decline or End shows and the state changed, which settles the second round's
+  rule.
+- **A gate can block an entry, not only a move during play.** Then there is no position or playthrough yet.
+  Gate reached says which case it was, and reopening a blocked entry sends what that entry sends.
+- **Evidence events cover every engine outcome.** A wrong clue with retries left and no `retry` target asks
+  again, a missing outcome carries on, and a question with no clue found is never shown, so its attempt and
+  timing are empty.
+- **Smaller fixes.** The chapter in events is its source-language name. The developer change event got a row
+  in the event table. Every custom step `reply` is linted like other text. Label names are lowercase letters,
+  as the `.cerita` field pattern requires.
+
+All three PRDs are Approved after this round. CE-09 carries one condition: its design notes measure Seawall's
+state count with D3's counter merging first, and if the 2-minute target can't be met, the target is revisited
+here before the design is approved.
+
 ## Accessibility: names, system text size, no font option
 
 *2026-12-12. Presentation modes §8.*
