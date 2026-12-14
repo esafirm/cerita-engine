@@ -1422,6 +1422,65 @@ here before the design is approved.
 - **Authoring tools §4 and §5 aren't updated yet.** CE-09 is editing that file. Presentation modes §9.3 holds the
   developer panel and admin sheet changes until a cross-reference can be added there.
 
+## CE-09's time target is split after the Seawall measurement
+
+*2026-12-13. CE-09 §5, §7 D2, §13.*
+
+CE-09 was approved on the condition that its Seawall measurement meets the 2-minute target. It didn't.
+Forking with save slots and searching in plain order stopped at a 300,000-state cap after about 2.5 minutes,
+with no ending reached, both with exact counter values and with counters clamped. Sol's finer check of which
+variables are still read cut states by about a fifth and still reached no ending within a 60,000 cap. The busiest point varied by `trust_dinda` alone across 35 values, though only
+one condition (`>= 10` on Day 5) decides a route with it.
+
+Random play reached 9 of the 10 endings in under a minute but never the true ending. Sol wrote a search aimed at
+it that passes memory to the next run as soon as it is earned. It found the true ending in every seed tried,
+in 0.4 to 1.2 seconds, and replayed it from a fresh New game.
+
+- **The target is split, not the design.** "Finding routes" keeps 2 minutes on Seawall with no author routes.
+  "Finishing the search" gets a time the design notes set after measuring a light fork and smarter counter
+  merging. An author mostly needs the routes. The finished search is what earns an "unreachable" verdict, and
+  that isn't worth guessing a time for before the fork exists.
+- **D2 gains a search order.** The search tries first what moves toward something not reached yet, and memory
+  starts a later run as soon as it is earned. The full search still runs behind it, so D3's merging, D5's
+  verdicts and `--strict` are unchanged.
+- **Author seed routes aren't needed.** I first thought the true ending would need one. The aimed search showed
+  it doesn't.
+- **Revisit if** the aimed search can't pick its own goals. Sol's goals were picked by hand, so the design notes
+  show it working without that first.
+
+## Route coverage design (CE-09)
+
+*2026-12-13. Authoring tools §6.*
+
+- **Forks copy the engine, not a save slot.** A save slot carries the transcript and rollback log, and restoring it
+  replays the pending prompt. A headless copy keeps neither and costs about a third as much on Seawall.
+- **A plain line's condition doesn't count as a read.** It only picks which text shows, so it can't change a
+  route, an effect or a reward. In the first probe, leaving them out halved Seawall's points.
+- **An evidence question reads each answering clue, and only whether any other clue is found.** The engine
+  behaves the same for every other clue, and the search presents just one of them. This dropped Seawall's one-run
+  points from 224,201 to 137,390.
+- **Counter ranges use the conditions on each edge.** Seawall's `d5n_bima` branch loops back once through a flag.
+  Without the `trust_dinda >= 10` on its edge the range never settled and the counter turned exact everywhere
+  before it.
+- **The set of points keeps the earliest run that explored each one.** Sharing points across runs first lost 6 of
+  Seawall's 26 starting memories: a point run 3 explored first was skipped when run 2 got there, and only run 2
+  could start runs from it. Exploring it again costs 355,611 revisits, about a fifth of the search.
+- **New ground first, not an aimed search.** Depth first with new memory starting a run at once already found
+  every ending in 4 seconds. Exploring first a point whose route delivered something new halved the time to every
+  clue and gallery item (1m26s). It needs no goals, which settles the "Revisit if" above.
+- **Keys are stored as 128-bit hashes.** Full keys would take about 1 GB on Seawall. A shared hash would merge two
+  points wrongly, but at this size the chance is far below one in a billion.
+- **`random()` rolls are replayed from the decision's fork with a script,** not forked inside a step. A step that
+  rolls is short, and this keeps the engine free of a fork point in the middle of a step.
+- **Checking the merging.** Each rule was checked by replaying the rest of random routes from the search's own
+  copy of each point on them. The checker caught a missed `expr` read (`route = route_lean`) that had hidden 3 of
+  Seawall's 8 one-run endings.
+- **`--quick` for pull requests, the full search nightly** (2026-12-14). The full search takes 20 to 22 minutes on
+  Seawall, too long for every pull request. `--quick` stops once every ending, clue and gallery item is reached
+  (1m26s on Seawall). It never weakens a verdict: when something stays unreached it runs to the end. What it skips
+  is the check for routes that stop without an ending and the list of unreached options. The PRD's D2, D3 and §5
+  were reworded the same day to match what was measured, with 30 minutes as the target for finishing the search.
+
 ## Accessibility: names, system text size, no font option
 
 *2026-12-12. Presentation modes §8.*

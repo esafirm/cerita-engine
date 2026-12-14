@@ -4,9 +4,9 @@
 
 | | |
 | :--- | :--- |
-| **Status** | Approved after three review rounds (see the decisions log), on one condition: if the Seawall measurement in §13 shows the 2-minute target can't be met, the target is revisited in the decisions log before the design is approved |
+| **Status** | Approved after three review rounds (see the decisions log). The §13 Seawall measurement missed the 2-minute target, so on 2026-12-13 the target was split into finding routes and finishing the search (§5). On 2026-12-14, after the design notes, D2, D3 and §5 were worded to match what was measured, and `--quick` was added (10.4) |
 | **Author** | Esa Firman |
-| **Last updated** | 2026-12-12 |
+| **Last updated** | 2026-12-14 |
 | **Type** | Lean PRD (product scope only) |
 | **Priority** | Should. No story milestone: it guards every story from here on |
 | **Related features** | Story linter, `cerita_tools stats`, admin unlocker (authoring tools §5), route tests, Cross-playthrough memory (CE-03), Present evidence (CE-06), Custom item types (CE-11) |
@@ -53,9 +53,9 @@ linter can't see into. Coverage is how an author checks a story they can no long
 
 | Type | Metric |
 | :--- | :--- |
-| **Primary** | On Seawall, the search finishes and reports all 10 endings reached, the true and secret endings on a later run, each with a route that a route test replays to the same ending |
-| **Primary** | Adding a condition no route can meet to Seawall's secret-ending choice makes coverage report that ending unreachable, naming the choice and its condition |
-| **Primary** | Wrong Number and Seawall each finish in under 2 minutes on a laptop (see §13: Seawall needs D3's merging to work on counters) |
+| **Primary** | Finding routes: on Seawall, coverage finds a route to all 10 endings in under 2 minutes on a laptop, the true and secret endings on a later run, with no routes supplied by the author. With `--quick` (10.4) it stops once every ending, clue and story-awarded gallery item is reached, in under 3 minutes. A route test replays each route to the same ending |
+| **Primary** | Finishing the search: on Seawall, the full search finishes in under 30 minutes on a laptop. Adding a condition no route can meet to Seawall's secret-ending choice then makes coverage report that ending unreachable, naming the choice and its condition |
+| **Primary** | Wrong Number finishes the full search in under 2 minutes on a laptop |
 | **Guardrail** | Nothing is reported unreachable that forward play from New game reaches in a route test or a playtest (D7) |
 | **Guardrail** | A search cut short by a limit, that sampled, or that hit the run limit with starting memory left untried never reports anything unreachable: it reports undetermined |
 
@@ -77,11 +77,11 @@ linter can't see into. Coverage is how an author checks a story they can no long
 | # | Decision | Chosen | Why / alternatives |
 | :--- | :--- | :--- | :--- |
 | D1 | Where it runs | `cerita_tools coverage <story>` for script stories, `cerita_core:cerita coverage <story>` for JSON stories like Wrong Number, and a `cerita_core` API that both commands and a story's tests use | Matches how `lint` is offered today. The API lets a story's own tests assert coverage |
-| D2 | How it explores | Plays the real engine and forks the playthrough at every decision | Evaluating conditions statically would mean a second evaluator that drifts from the engine |
-| D3 | When two points count as one | When nothing ahead can tell them apart: the same position, the same place each pending `CALL` returns to, the same `once` options and evidence attempts used, and variables and cross-run memory (`meta.flag.*`, `meta.ending.*`, `persistent.*`) that no condition or effect ahead can tell apart. A variable or memory nothing reads again is left out. Two counter values count as the same when every condition ahead comes out the same for both, whatever the story adds on the way | Merging on less loses routes, for example two visits to a shared `CALL` that return to different callers. Merging only on exact values doesn't finish on Seawall (§13) |
+| D2 | How it explores | Plays the real engine and forks the playthrough at every decision. It tries first what reaches a part of the story no route has reached yet, and memory a route earns starts a later run (D4) as soon as it is earned, not only once the current run is searched. The full search still runs behind that order, so nothing is skipped | Evaluating conditions statically would mean a second evaluator that drifts from the engine. Searching in plain order hit the state cap on Seawall before it reached any ending (§13) |
+| D3 | When two points count as one | When nothing ahead can tell them apart: the same position, the same place each pending `CALL` returns to, the same `once` options and evidence attempts used, and variables and cross-run memory (`meta.flag.*`, `meta.ending.*`, `persistent.*`) that no condition or effect ahead can tell apart. Only a condition that decides a route, an effect or a reward counts. One that only picks which line shows doesn't. A variable or memory nothing reads again is left out. Two counter values count as the same when every condition ahead comes out the same for both, whatever the story adds on the way | Merging on less loses routes, for example two visits to a shared `CALL` that return to different callers. Merging only on exact values doesn't finish on Seawall (§13) |
 | D4 | Later playthroughs | Each later run starts as a real New game from the memory one earlier route had at some point, not only at its ending: a player can quit mid-run and start a New game from the title screen. Never from a mix of several routes' memory. Memory is compared as in D3, so only what the story reads counts, and a changed `persistent.*` value is new memory. The search stops when no run finds a starting memory not yet tried. Up to 3 runs by default | A mix would make an ending that needs three routes' memory look reachable on run 2, and would break conditions that read memory negatively, like `!meta.ending.end_09_the_storm` |
 | D5 | Three verdicts | Each item is reached (with a route), unreachable (the search finished, nothing was sampled, and no starting memory was left untried), or undetermined (with the reason: a limit, sampling, the run limit hit with starting memory left untried, or answers the search can't list, 10.3 and 10.6) | A partial search that says "unreachable" is a false alarm. One that says "fine" is worse |
-| D6 | Exit code | `--strict` fails on anything unreachable or undetermined among endings, clues and story-awarded gallery items, and on any route that stops without an ending. Without it the command only reports | A CI gate must not pass on an incomplete search. Same flag name as `cerita_core:cerita lint --strict` |
+| D6 | Exit code | `--strict` fails on anything unreachable or undetermined among endings, clues and story-awarded gallery items, and on any route that stops without an ending (not looked for when `--quick` stopped early, 10.4). Without it the command only reports | A CI gate must not pass on an incomplete search. Same flag name as `cerita_core:cerita lint --strict` |
 | D7 | What counts as a route | Forward play from New game, across runs (D4). Rollback and checkpoint starts aren't explored: both can bring memory found later into an earlier point of a playthrough. The report says its verdicts are for forward play | Rollback and checkpoint starts multiply every point by every memory state. Seawall's memory content is designed for a second run, not for rollback |
 
 ## 8. Target users
@@ -157,6 +157,11 @@ The story author, and the integrating developer who runs it in CI.
 
 ### 10.4 Limits (Must)
 - Flags for the number of runs, the state cap and the `random()` range limit. Defaults fit Seawall.
+- `--quick` stops the search once every ending, clue and story-awarded gallery item is reached, for a check on
+  each pull request. When something stays unreached the search runs on to the end, so an unreachable or
+  undetermined verdict is the same as without `--quick`. A search that stopped early doesn't look for routes
+  that stop without an ending or list unreached options, and the report says so. The full search can then run
+  nightly or before a release.
 
 ### 10.5 Replayable routes (Should)
 - `--json` routes can be fed to a `cerita_core` test helper that plays them and returns the ending, so an
@@ -200,9 +205,17 @@ The story author, and the integrating developer who runs it in CI.
   rolls. This is the main engineering cost, and the design notes size it first.
 - Merging on exact values doesn't finish on Seawall. Five trust counters (`trust_dinda`, `trust_hendra`,
   `trust_yusuf`, `trust_tasya`, `trust_bima`) and about a dozen flags from Days 1 to 3 are still read in Days 4
-  to 7, and their exact values multiply into far more states than a search can visit. The 2-minute target depends on D3 comparing counters only as far
-  as the conditions ahead can tell. The design notes measure Seawall's state count with that merging first. If
-  it still can't finish, the target is revisited in the decisions log before the design is approved.
+  to 7, and their exact values multiply into far more states than a search can visit.
+- Measured on 2026-12-13 with save-slot forks: searching in plain order stopped at a 300,000-state cap after
+  about 2.5 minutes without reaching any ending, with exact counter values and with counters clamped. Random
+  play found 9 of the 10 endings in under a minute but never the true ending. A search aimed at it, with memory
+  passed to the next run as soon as it was earned, found it in about a second and replayed it from a fresh New
+  game. Its goals were picked by hand, so the design notes show the search picks them itself.
+- So the 2-minute target is for finding routes (§5). The design notes measure a light fork and D3's counter
+  merging on Seawall before they set the time for finishing the search.
+- Measured on 2026-12-13 with a light fork and D3's merging (authoring tools §6.8): the full search on Seawall
+  finishes in 20 to 22 minutes, finds all 10 endings in 4 seconds, and reaches every ending, clue and gallery
+  item in 1m26s. Hence the 30-minute target for finishing the search and `--quick` for pull requests.
 - Hanging up a call is a `StoryController` action today, done through the same jump the developer panel uses.
   `cerita_core` needs a headless hang-up.
 
@@ -211,7 +224,7 @@ The story author, and the integrating developer who runs it in CI.
 | Risk | Mitigation |
 | :--- | :--- |
 | A story's states never merge (a counter that only grows, many distinct memories across runs), so the search hits the cap | The state cap, undetermined verdicts (D5), and a hint naming the variables that differ most between states |
-| Forking the engine is slower than planned, or counters don't merge enough, and Seawall misses the time target | Measure on Seawall first in the design notes (§13). Sharpen D3's merging before raising the cap |
+| Forking the engine is slower than planned, or counters don't merge enough, and Seawall misses the time targets | Measure on Seawall first in the design notes (§13). Sharpen D3's merging before raising the cap |
 | Sampled `random()` misses a rare branch | It's undetermined, never unreachable (D5), and the range limit can be raised |
 | Authors read "reachable" as "fine" | The report states it checks reachability only (counter-metric) |
 

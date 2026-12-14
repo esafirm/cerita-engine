@@ -1,6 +1,6 @@
 # Authoring Tools Specification
 
-Tools for writers working on a story: a linter that finds mistakes before a player does, a graph of how the story flows, and a developer panel inside the running story.
+Tools for writers working on a story: a linter that finds mistakes before a player does, a graph of how the story flows, a developer panel inside the running story, and route coverage, which checks that every ending can be reached.
 
 These tools work on story JSON. Stories written as `.cerita` scripts go through the [story authoring toolkit](authoring-toolkit.md) (`cerita_tools`), which compiles them and runs this linter on the result, reporting each issue at its script line.
 
@@ -134,6 +134,7 @@ dart run cerita_core:cerita graph example/assets/story > story.mmd
 - `lint` prints the issues and exits with `1` when there are errors, so CI can run it. `--strict` also fails on warnings.
 - `make lint-story` lints the demo story.
 - For a story written as scripts, use `dart run cerita_tools lint <story>` instead. It runs the same linter on the compiled story plus the script checks ([authoring toolkit §3.1](authoring-toolkit.md#31-lint)).
+- `coverage` plays every route and reports what no route reaches (§6).
 
 ---
 
@@ -175,3 +176,152 @@ Seen puts the gate on the title screen's logo.
   the in-game menu in any build. It persists like the other settings.
 
 There is no "lock again". Unlocking is meant for test devices, whose progress can be cleared with the app data.
+
+---
+
+## 6. Route coverage
+
+*Backlog CE-09. Design notes, measured on a prototype on 2026-12-13.* Coverage plays a story headlessly through
+every decision and reports, for each ending, clue and story-awarded gallery item, whether a route reaches it. It
+plays the real engine (PRD D2) and merges points whose futures can't differ (D3). The numbers in §6.8 come from a
+prototype outside the repo that forks a copy of the engine.
+
+### 6.1 Commands and API
+
+- `dart run cerita_core:cerita coverage <story>` for JSON stories. `dart run cerita_tools coverage <story>` for
+  script stories: it compiles them first and names script lines in the report.
+- Both call `RouteCoverage(loader, options).run()`, which returns a `CoverageReport`. A story's tests call it too.
+- Flags:
+
+  | Flag | Default | Meaning |
+  | :--- | :--- | :--- |
+  | `--runs` | 3 | Most runs in a chain (D4). Memory earned in the last run allowed starts no further run |
+  | `--max-states` | 5,000,000 | State cap. Reaching it makes what is left undetermined |
+  | `--random-limit` | 12 | Most values tried for one `random()` roll. A wider roll is sampled |
+  | `--locale` | the story's source language | The language `default_value` and choice values are read in |
+  | `--strict` | off | Exit code `1` on what PRD D6 lists |
+  | `--quick` | off | Stops once every ending, clue and story-awarded gallery item is reached (PRD 10.4, §6.6) |
+  | `--routes <dir>` | none | Writes one route test per reached item |
+  | `--json` | off | The report as JSON instead of text |
+
+### 6.2 Forking a playthrough
+
+`RealFsseEngine.fork()` returns an engine that plays on from the same point without touching the original.
+
+- The copy shares what the engine loaded (conversations, profiles, channels, clues) and the loader. It copies the
+  variables, position, scene, call stack, `once` choices used, evidence retries, stage, a pending `CHOICE` or
+  `INPUT`, and the meta-state's memory (gallery, endings, facts, `persistent.*`).
+- `RealFsseEngine.headless` keeps no transcript, no rollback frames and no read lines. Coverage and the admin
+  unlocker set it. A headless fork copies no history.
+- Coverage forks at a decision with the prompt still pending and answers each copy with
+  `next(prevResult: answer)`. Nothing is replayed from a save slot.
+- Measured on Seawall, a fork costs about a third of a save slot restored into a new engine (§6.8).
+
+### 6.3 `random()`
+
+The engine draws `random()` rolls from `RollLog`. Coverage gives it a scripted source.
+
+- Each answer is played from the decision's fork with a script of rolls, empty at first. A roll past the script
+  gets `0`, and the source records its range.
+- After the step, each other value of each new roll is queued as another play from the same fork, with the script
+  extended. So a roll is never forked inside a step, and the decision's fork is the only copy kept.
+- A range wider than `--random-limit` is sampled at evenly spaced values. Everything that depends on it stays
+  undetermined (PRD D5).
+
+### 6.4 Hanging up
+
+Coverage hangs up with `RealFsseEngine.hangUp()` (engine and state §8.2) wherever PRD 10.1 says End or Decline
+shows: in a `CALL` scene with a `hangup` target, at each line and during a `WAIT`, but not at a prompt or in a
+silent chain. Each such line is one more decision point with two answers, carry on or hang up. Seawall and Wrong
+Number have no `hangup` targets, so this cost isn't measured. A story with long calls adds a decision per line, and
+D3 merges them like any other point.
+
+### 6.5 What two points share (D3)
+
+A static pass over the story's items runs before the search. For each item it works out what the story can still
+tell apart from there. The key of a point is its position, its call stack, and the value class of each variable
+that pass keeps.
+
+- **The graph.** Each item has edges to what can follow it: the next item, jump and branch targets, each option
+  and evidence outcome, and itself for an evidence question asked again. Each edge has the effects applied on it and
+  the conditions that hold on it. A `RETURN` has an edge to after every `CALL`, which keeps more than needed but
+  never less.
+- **What counts as a read.** A condition counts when it decides a route, an effect or a reward: on a `CHOICE`,
+  option, `BRANCH`, `JUMP`, `SET`, `INPUT`, evidence question, `ENDING`, an item with effects, or a `MEDIA` or `STAGE`
+  item that awards a gallery item. A plain line's condition only picks which text shows, so it doesn't count. An
+  effect's `expr` reads its variables.
+- **Variables.** A variable no later read uses before it is set again is left out. A variable compared only as
+  `var op number` keeps its cut points: `>= 10` is a cut at 10, and an `add 3` on the way moves it to 7. Two values
+  between the same cuts are the same. Unset counts as `0`, as the evaluator compares it. Anything else is compared
+  exactly.
+- **Ranges.** A forward pass works out the lowest and highest value each counter can have at each item, narrowed
+  by the `var op number` conditions on each edge. A cut no value can fall on either side of is dropped. This is what
+  lets a loop that adds to a counter, like a passcode that counts wrong tries, settle on a few classes.
+- **Loops.** A counter whose cuts keep moving inside a loop, after 100 rounds, is compared exactly.
+- **Evidence.** A question reads each answering clue, and only whether any other clue is found. If the story later
+  compares the question's variable with a clue that doesn't answer it, every clue counts and each is presented (PRD
+  10.1).
+- **Other state.** A `once` option used, the retries left on an evidence question, and `meta.flag.*`,
+  `meta.ending.*` and `persistent.*` count only where a read ahead uses them.
+
+### 6.6 The search
+
+- **Depth first.** Each run explores depth first. Its open points stay few (under 64 for one run on Seawall), so
+  memory goes to the set of points seen.
+- **Later runs start right away.** After each step, coverage checks the memory the story reads (D4). Memory not
+  tried yet starts a New game with it as soon as it is earned, unless that run would pass `--runs`.
+- **Runs take turns,** one decision each, so a later run doesn't wait for the run before it to finish.
+- **New ground first.** A point whose route delivered an item no route had delivered yet is explored before the
+  others of its run. This is PRD D2's order: it needs no goals picked by hand.
+- **One set of points for all runs.** A point's key also holds the memory the story reads, so two runs share a
+  point only when their memory is the same too. The set keeps the earliest run that explored each point. An
+  earlier run reaching a point again explores it again, since only it can start runs from what lies ahead.
+- **Keys are stored as 128-bit hashes.** Full keys average 259 characters on Seawall, about 1 GB for the full
+  search. At this size the chance of two keys sharing a hash is far below one in a billion.
+- **Answers tried.** Every option that shows. A timed choice's timeout picks one of its options, so it adds no
+  answer. For evidence: each answering clue found, one other clue found, and the timeout if there is one. For input: PRD 10.3. For a custom step: PRD 10.6.
+- **Stopping early with `--quick`.** After each step coverage checks whether every ending, clue and story-awarded
+  gallery item the story defines has been reached. When all are, the search stops and the report marks it as
+  stopped early: no verdict for options, branch routes or stops. When one is never reached the search finishes as
+  usual, so its verdict is a full search's.
+
+### 6.7 Report
+
+- **Routes.** Each open point keeps a link to the point it came from and the answer given there, so the route to
+  something reached is rebuilt only when it is first reached. A route from a later run starts with the route that
+  earned its memory, up to that point, then a New game.
+- **Verdicts** are D5's. Unreachable needs the search to have finished with no limit hit, nothing sampled and no
+  memory left untried.
+- **What was never reached** also lists options, branch routes and conditional jumps no route took (PRD 10.2).
+  For each, the report gives the condition and, for each variable in it, the values that variable had there.
+
+### 6.8 Measurements
+
+Seawall on a laptop, one Dart process, from New game with no memory. "Points" are the merged decision points
+explored.
+
+| Search | Points | Time | Result |
+| :--- | :--- | :--- | :--- |
+| Save slots, exact values, breadth first | stopped at 300,000 | 2m37s | No ending |
+| Forks, exact values, breadth first | stopped at 60,000 | 9.5s | No ending |
+| Forks, §6.5 merging, one run | 137,390, finished | 59s | The 8 endings one run reaches |
+| Forks, §6.5 merging, up to 3 runs (§6.6) | 1,899,256, finished | 20m17s to 22m25s | All 10 endings, 24 clues and 19 gallery items, from 26 starting memories, peak 349 MB |
+| The same, with the secret-ending option given `trust_bima >= 99` | 1,899,256, finished | 21m26s | 9 endings. No starting memory was left untried, so the secret ending is unreachable |
+
+- **Finding routes.** The 8 one-run endings came within 1.3 seconds, the true ending (run 2) at 1.6 seconds and
+  the secret ending (run 3) at 3.5 to 4.0 seconds. That meets PRD §5's target for finding routes.
+- **Everything reached.** Every ending, clue and gallery item was reached at 1m26s with new ground first, and at
+  2m41s without it. That is how long `--quick` takes on Seawall. The last two (`photo_cctv_still` and the notebook page) take the longest.
+- `--quick` saves nothing when something is unreachable: the blocked copy above still runs the full 21 minutes.
+- Wrong Number: 41 points, all 4 endings, under a second.
+- Most points left come from Seawall's trust counters. Different options add and subtract different amounts, so at
+  most points nearly every value of `trust_dinda` can still land on either side of its `>= 10` check. Merging can't
+  remove that and stay sound.
+- Each merge rule was checked by taking random routes to an ending and replaying the rest of each route from the
+  search's own copy of every point on it. Each reached the same ending.
+
+### 6.9 Not in v1
+
+- A search aimed at a named goal, like Sol's probe for the true ending. New ground first finds every ending on
+  Seawall in 4 seconds (§6.8). It comes back if a story's endings are found late.
+- Several isolates. Runs could be shared out across cores, but they would no longer share their set of points.
