@@ -206,7 +206,13 @@ class _InteractionTray extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: TaggedText(item.text, style: Theme.of(context).textTheme.labelLarge),
             ),
-            ChoiceList(key: ValueKey(item), item: item, paused: controller.storyHeld, onSelected: controller.choose),
+            ChoiceList(
+              key: ValueKey(item),
+              item: item,
+              paused: controller.storyHeld,
+              onSelected: controller.choose,
+              onTimeout: (choice) => controller.choose(choice, timedOut: true),
+            ),
           ],
         ),
       StoryPhase.input when item is InputItemType => InputPrompt(

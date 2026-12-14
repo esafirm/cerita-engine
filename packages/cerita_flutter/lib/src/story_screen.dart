@@ -44,6 +44,7 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
     audio: widget.setup.audio(),
     assets: widget.setup.assets,
     gate: widget.setup.gate,
+    observers: widget.setup.observers,
   );
   StreamSubscription<String>? _toasts;
   Object? _error;
@@ -96,6 +97,9 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       unawaited(_controller.flushPendingAutoSave());
+      _controller.setInBackground(true);
+    } else if (state == AppLifecycleState.resumed) {
+      _controller.setInBackground(false);
     }
   }
 

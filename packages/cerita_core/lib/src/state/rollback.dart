@@ -35,6 +35,9 @@ class RollbackFrame {
   /// In-memory playthrough variables before a pending CHOICE / INPUT applied its item-level effects.
   final Map<String, dynamic>? preAwaitingDataMap;
 
+  /// The current chapter in the source language, for the story observer.
+  final String? chapter;
+
   const RollbackFrame({
     required this.item,
     required this.conversationKey,
@@ -51,6 +54,7 @@ class RollbackFrame {
     required this.previouslySeen,
     required this.roll,
     this.preAwaitingDataMap,
+    this.chapter,
   });
 
   /// A line of a VN scene. Stage directions and waits are passed over, and chat / call threads
@@ -80,6 +84,7 @@ class RollbackFrame {
         lastItemKey: json["last_item_key"] as String?,
         previouslySeen: json["previously_seen"] as bool? ?? false,
         roll: json["roll"] as int? ?? 0,
+        chapter: json["chapter"] as String?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -103,6 +108,7 @@ class RollbackFrame {
         if (lastItemKey != null) "last_item_key": lastItemKey,
         if (previouslySeen) "previously_seen": true,
         if (roll != 0) "roll": roll,
+        if (chapter != null) "chapter": chapter,
       };
 
   static ItemType _itemFromJson(Map<String, dynamic> json) {

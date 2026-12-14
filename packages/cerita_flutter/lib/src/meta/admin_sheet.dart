@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../common/story_sheet.dart';
 import '../story_setup.dart';
+import 'playtest_log_tiles.dart';
 
 /// Admin tools for testers, in any build: unlock everything the story has, and turn the in-game developer panel
 /// on (authoring tools §5). Opened through an [AdminGate], never from a visible menu entry.
@@ -82,6 +83,7 @@ class _AdminSheetState extends State<AdminSheet> {
             onChanged: (on) => prefs.update(settings.copyWith(developerTools: on)),
           ),
         ),
+        PlaytestLogTiles(setup: widget.setup),
       ],
     );
   }

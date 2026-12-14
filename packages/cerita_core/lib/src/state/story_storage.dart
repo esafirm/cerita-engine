@@ -18,7 +18,7 @@ abstract class StoryStorage {
 
   Future<void> deleteSlot(int slotId);
 
-  /// Wipes meta-state and every save slot. Player settings stay.
+  /// Wipes meta-state and every save slot. Player settings and the playtest log stay.
   Future<void> clear();
 
   /// Player settings. Storages that don't override these keep them in memory only.
@@ -27,6 +27,14 @@ abstract class StoryStorage {
   Future<void> saveSettings(PlayerSettings settings) async => _settings = settings;
 
   PlayerSettings _settings = const PlayerSettings();
+
+  /// The playtest log's text (`PlaytestLog`). Storages that don't override these keep it in memory only. Null
+  /// removes it.
+  Future<String?> loadPlaytestLog() async => _playtestLog;
+
+  Future<void> savePlaytestLog(String? log) async => _playtestLog = log;
+
+  String? _playtestLog;
 }
 
 class InMemoryStoryStorage extends StoryStorage {

@@ -301,6 +301,7 @@ class _VnStageState extends State<VnStage> {
                           dark: true,
                           paused: controller.storyHeld,
                           onSelected: controller.choose,
+                          onTimeout: (choice) => controller.choose(choice, timedOut: true),
                         ),
                       ),
                     if (controller.phase == StoryPhase.input && item is InputItemType && asked)

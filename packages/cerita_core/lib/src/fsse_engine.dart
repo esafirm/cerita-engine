@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:developer' as developer;
+import 'dart:math';
 
 import 'data/channel.dart';
 import 'data/clue.dart';
@@ -23,6 +24,7 @@ import 'data/effect.dart';
 import 'data/scene.dart';
 import 'l10n/localized_text.dart';
 import 'loader.dart';
+import 'observer/story_observer.dart';
 import 'state/meta_state.dart';
 import 'state/rollback.dart';
 import 'state/save_slot.dart';
@@ -109,11 +111,46 @@ class RealFsseEngine extends FsseEngine {
   /// Asked before every conversation the story enters, see [StoryGate]. Null lets the story go anywhere.
   StoryGate? gate;
 
-  RealFsseEngine(this.loader, {this.listener, this.storage, this.gate, this.evaluator = const ConditionEvaluator()});
+  /// Receive story events (engine §11). Null, the default, sends nothing, as headless runs need.
+  StoryObservers? observers;
+
+  RealFsseEngine(this.loader,
+      {this.listener, this.storage, this.gate, this.observers, this.evaluator = const ConditionEvaluator()});
 
   RealFsseEngine.withListener(this.loader, this.listener)
       : storage = null,
         evaluator = const ConditionEvaluator();
+
+  static final Random _idRandom = Random.secure();
+
+  /// The playthrough's id for the story observer, kept in saves (engine §11.6). Null before [start].
+  String? playthroughId;
+
+  /// The developer panel changed this playthrough: every later event is marked `modified`.
+  bool playthroughModified = false;
+
+  /// The current chapter in the source language, as the observer reports it.
+  String? _chapter;
+
+  /// The story entered a new chapter, and Chapter started waits for its first delivered item.
+  bool _chapterPending = false;
+
+  /// While [start] runs: which entry it is, so a gate that blocks it says so. Story events aren't sent then.
+  String? _entry;
+
+  /// The playthrough id of the save [start] loads, for a gate that blocks the load.
+  String? _entryPlaythrough;
+
+  bool _returning = false;
+
+  /// Choices answered since [start]: their `<conversation_key>#<index>` and the transcript length then.
+  final List<(String, int)> _answers = [];
+
+  /// Choices whose answer a rollback went back past.
+  final Set<String> _undoneAnswers = {};
+
+  /// Clues found since [start], not rolled back.
+  final Set<String> _cluesFoundOnce = {};
 
   /// `random()` results, replayed after a rollback.
   late final RollLog _rolls = RollLog(evaluator.random);
@@ -222,8 +259,9 @@ class RealFsseEngine extends FsseEngine {
   /// Starts a playthrough: fresh from `index.json`, from a [save] slot, or from a [checkpoint].
   /// With [replay], only the [checkpoint]'s chapter is played: entering a conversation of another
   /// chapter throws [EndOfStoryException]. Throws [StoryGateException] when the [gate] keeps the story out of the
-  /// conversation it starts in.
-  Future<void> start({SaveSlot? save, Checkpoint? checkpoint, bool replay = false}) async {
+  /// conversation it starts in. With [reopened], the [save] is the autosave the story plays on from after a gate
+  /// closed it during play, which the observer reports as such.
+  Future<void> start({SaveSlot? save, Checkpoint? checkpoint, bool replay = false, bool reopened = false}) async {
     final package = await loader.initialLoad();
     profileData = package.profiles;
     channels = package.channels;
@@ -250,9 +288,36 @@ class RealFsseEngine extends FsseEngine {
     _scene = null;
     _awaitingResult = false;
     _preAwaitingDataMap = null;
+    _lastItemKey = null;
+    _chapter = null;
+    _chapterPending = false;
+    _answers.clear();
+    _undoneAnswers.clear();
     _started = true;
+    _entry = save != null
+        ? "load"
+        : checkpoint == null
+            ? "new_game"
+            : replay
+                ? "replay"
+                : "checkpoint";
+    _entryPlaythrough = save?.playthrough?.id;
+    try {
+      await _startAt(package, save: save, checkpoint: checkpoint, replay: replay);
+    } finally {
+      _entry = null;
+      _entryPlaythrough = null;
+    }
+    _cluesFoundOnce
+      ..clear()
+      ..addAll(_foundIds());
+    _reportEntry(save: save, checkpoint: checkpoint, reopened: reopened);
+    developer.log("Package loaded", name: _tag);
+  }
 
+  Future<void> _startAt(EnginePackage package, {SaveSlot? save, Checkpoint? checkpoint, bool replay = false}) async {
     if (save != null) {
+      _chapter = save.playthrough?.chapter ?? save.chapter?.resolve(storyLocales.source, source: storyLocales.source);
       dataMap.addAll(save.dataMap);
       _history.addAll(save.history);
       _callStack.addAll(save.callStack);
@@ -270,6 +335,7 @@ class RealFsseEngine extends FsseEngine {
       final log = save.rollback;
       if (log != null && log.frames.isNotEmpty) {
         await _restoreFrames(log);
+        _lastItemKey = log.frames.last.lastItemKey;
       } else {
         // An older save: the loaded line is the first rollback target.
         final last = _history.lastWhere((entry) => !entry.isPlayer && entry.conversationKey == conversation.key,
@@ -288,7 +354,105 @@ class RealFsseEngine extends FsseEngine {
     } else {
       await _enterConversation(package.conversation);
     }
-    developer.log("Package loaded", name: _tag);
+  }
+
+  /// Gives the playthrough its id and sends what the entry sends (engine §11.3).
+  void _reportEntry({SaveSlot? save, Checkpoint? checkpoint, required bool reopened}) {
+    final info = save?.playthrough;
+    if (save != null && info != null) {
+      playthroughId = info.id;
+      playthroughModified = info.modified;
+    } else {
+      playthroughId = observers?.newId() ?? _newId();
+      playthroughModified = false;
+    }
+    if (save == null) {
+      _send(StoryEventType.playthroughStarted, {
+        "how": checkpoint == null
+            ? "new_game"
+            : _replay
+                ? "replay"
+                : "checkpoint",
+        if (checkpoint != null) "checkpoint": checkpoint.conversationKey,
+      });
+      return;
+    }
+    if (info == null) _send(StoryEventType.playthroughStarted, {"how": "old_save"}, restore: true);
+    _send(
+      StoryEventType.positionRestored,
+      {
+        "why": reopened ? "gate_reopened" : "load",
+        if (!reopened)
+          "slot": switch (save.slotId) {
+            SaveSlot.autoSlotId => "auto",
+            SaveSlot.quickSlotId => "quick",
+            _ => "manual",
+          },
+      },
+      restore: true,
+    );
+  }
+
+  static String _newId() =>
+      [for (var i = 0; i < 16; i++) _idRandom.nextInt(256).toRadixString(16).padLeft(2, "0")].join();
+
+  /// Sends a story event of the Flutter layer (skip, auto, saves, session pauses) with the engine's envelope.
+  void report(StoryEventType type, [Map<String, Object?> data = const {}]) => _send(type, data);
+
+  /// The item [key] (`<conversation_key>#<index>`) names, with its label.
+  StoryPosition? _positionOf(String? key) {
+    if (key == null) return null;
+    final hash = key.lastIndexOf("#");
+    return StoryPosition(key.substring(0, hash), int.parse(key.substring(hash + 1)), label: _rawItem(key)?.id);
+  }
+
+  /// The last item delivered, or where the story stands when none was.
+  StoryPosition? get position {
+    if (_lastItemKey != null) return _positionOf(_lastItemKey);
+    final conversation = currentConversation;
+    if (conversation == null) return null;
+    return _positionOf("${conversation.key}#${max(dialogIndex - 1, 0)}");
+  }
+
+  void _send(
+    StoryEventType type,
+    Map<String, Object?> data, {
+    StoryPosition? at,
+    bool restore = false,
+    bool blockedEntry = false,
+  }) {
+    final observers = this.observers;
+    if (observers == null || observers.isEmpty) return;
+    observers.add(StoryEvent(
+      type: type,
+      kind: _replay
+          ? StoryEventKind.replay
+          : restore
+              ? StoryEventKind.restore
+              : StoryEventKind.action,
+      time: DateTime.now(),
+      seq: observers.nextSeq(),
+      session: observers.sessionId,
+      playthrough: blockedEntry ? _entryPlaythrough : playthroughId,
+      modified: !blockedEntry && playthroughModified,
+      locale: localizer.activeLocale,
+      chapter: blockedEntry ? null : _chapter,
+      at: blockedEntry ? null : at ?? position,
+      data: data,
+    ));
+  }
+
+  /// Whether [condition] reads cross-playthrough memory.
+  static bool _readsMemory(String? condition) =>
+      condition != null && ConditionEvaluator.variablesOf(condition).any(StoryState.isMeta);
+
+  /// The item as written in the story, at [key] (`<conversation_key>#<index>`).
+  ItemType? _rawItem(String? key) {
+    if (key == null) return null;
+    final hash = key.lastIndexOf("#");
+    final name = key.substring(0, hash);
+    final conversation = _conversations[name] ?? (currentConversation?.key == name ? currentConversation : null);
+    return conversation?.conversations.elementAtOrNull(int.parse(key.substring(hash + 1)));
   }
 
   @override
@@ -309,7 +473,9 @@ class RealFsseEngine extends FsseEngine {
     final found = _foundIds();
     void notifyNewClues() {
       for (final clue in clues.clues) {
-        if (isClueFound(clue) && !found.contains(clue.id)) listener?.onClueFound(clue);
+        if (!isClueFound(clue) || found.contains(clue.id)) continue;
+        listener?.onClueFound(clue);
+        _send(StoryEventType.clueFound, {"clue": clue.id, "first": _cluesFoundOnce.add(clue.id)});
       }
     }
 
@@ -345,12 +511,36 @@ class RealFsseEngine extends FsseEngine {
   Future<void> flushMeta() => _flushMeta();
 
   /// Continues the story at [target] (`conv`, `#label` or `conv#label`), keeping the variables. For the
-  /// developer panel: the next [next] returns the item there.
+  /// developer panel: the next [next] returns the item there. Marks the playthrough as changed by the developer
+  /// (engine §11.6). Hanging up a call is [hangUp], which isn't.
   Future<void> jumpTo(String target) async {
     await _ensureStarted();
+    _developerChange({"change": "jump", "target": target});
     _awaitingResult = false;
     _preAwaitingDataMap = null;
     await _jump(target);
+  }
+
+  /// Ends the call of the current `CALL` scene and continues at its `hangup` target, keeping the variables: the
+  /// player's End or Decline, for the UI and for headless tools (engine §8.2). [declined]: it was still ringing.
+  /// Throws [StateError] when the scene isn't a call with a `hangup` target, and [StoryGateException] when the gate
+  /// keeps the story out of it.
+  Future<void> hangUp({bool declined = false}) async {
+    await _ensureStarted();
+    final scene = _scene;
+    final target = scene?.hangUp;
+    if (scene == null || scene.mode != SceneMode.call || target == null) {
+      throw StateError("Can't hang up: '${currentConversation?.key}' isn't a call with a hangup target");
+    }
+    _send(StoryEventType.callHungUp, {"call": currentConversation!.key, "declined": declined});
+    _awaitingResult = false;
+    _preAwaitingDataMap = null;
+    await _jump(target);
+  }
+
+  void _developerChange(Map<String, Object?> data) {
+    playthroughModified = true;
+    _send(StoryEventType.developerChange, data);
   }
 
   /// Reads the current conversation again and returns the current item as it is written now, for a
@@ -384,8 +574,10 @@ class RealFsseEngine extends FsseEngine {
     return item;
   }
 
-  /// Sets [variable], a playthrough or `persistent.*` one, from the developer panel.
+  /// Sets [variable], a playthrough or `persistent.*` one, from the developer panel. Marks the playthrough as
+  /// changed by the developer (engine §11.6).
   Future<void> setVariable(String variable, dynamic value) async {
+    _developerChange({"change": "variable", "variable": variable});
     state[variable] = value;
     if (_preAwaitingDataMap != null && !StoryState.isPersistent(variable) && !StoryState.isMeta(variable)) {
       _preAwaitingDataMap![variable] = value;
@@ -528,11 +720,20 @@ class RealFsseEngine extends FsseEngine {
     final index = _rollbackTarget(historyIndex);
     if (index == null) return null;
     final frame = _frames[index];
+    final lines = _frames.skip(index + 1).where((frame) => frame.isTarget).length;
+    final from = position;
     _frames.removeRange(index + 1, _frames.length);
 
     final previousScene = _scene;
     final previousConversation = currentConversation;
     _restoreFrame(frame);
+    _chapter = frame.chapter ?? _sourceChapter(currentConversation!) ?? _chapter;
+    _chapterPending = false;
+    // A choice answered after this line will be answered again.
+    while (_answers.isNotEmpty && _answers.last.$2 >= frame.historyLength) {
+      _undoneAnswers.add(_answers.removeLast().$1);
+    }
+    _send(StoryEventType.positionRestored, {"why": "rollback", "from": from?.toJson(), "lines": lines}, restore: true);
 
     if (!_sameScene(previousScene, _scene) && _scene != null) listener?.onNewScene(_scene!);
     if (previousConversation?.key != currentConversation!.key) listener?.onConversationStarted(currentConversation!);
@@ -595,6 +796,7 @@ class RealFsseEngine extends FsseEngine {
       previouslySeen: lastItemPreviouslySeen,
       roll: _rolls.position,
       preAwaitingDataMap: _preAwaitingDataMap == null ? null : Map.of(_preAwaitingDataMap!),
+      chapter: _chapter,
     ));
     if (_frames.length > _maxRollback) {
       _frames.removeAt(0);
@@ -694,6 +896,9 @@ class RealFsseEngine extends FsseEngine {
       rollback: _rollbackLog(),
       viewedClues: _viewedClues.toSet(),
       evidenceTries: Map.of(_evidenceTries),
+      playthrough: playthroughId == null
+          ? null
+          : PlaythroughInfo(playthroughId!, modified: playthroughModified, chapter: _chapter),
     );
   }
 
@@ -805,6 +1010,19 @@ class RealFsseEngine extends FsseEngine {
           continue;
         // Nothing to present: the question isn't asked and its fallback plays.
         case EvidenceItemType(:final fallback) when !clues.clues.any(isClueFound):
+          if (execute) {
+            _send(
+              StoryEventType.evidenceAnswered,
+              {
+                "result": "no_clues",
+                "played": fallback == null ? "none" : "fallback",
+                "attempt": null,
+                "seconds": null,
+                "timed_out": null,
+              },
+              at: _positionOf("${conversation.key}#$dialogIndex"),
+            );
+          }
           _evidenceTries.remove("${conversation.key}#$dialogIndex");
           dialogIndex += 1;
           _enteredNewScene = false;
@@ -928,6 +1146,10 @@ class RealFsseEngine extends FsseEngine {
     } else {
       lastItemPreviouslySeen = true;
     }
+    if (_chapterPending) {
+      _chapterPending = false;
+      _send(StoryEventType.chapterStarted, {"seen_before": lastItemPreviouslySeen});
+    }
     _awaitingResult = prepared is ChoiceItemType || prepared is InputItemType;
     dialogIndex += 1;
 
@@ -961,12 +1183,17 @@ class RealFsseEngine extends FsseEngine {
         for (final action in item.actions.whereType<CgAction>()) ?action.galleryItem(localizer: localizer),
     ];
     for (final media in unlocks) {
-      if (media.unlockId == null || !meta.unlockedMediaIds.add(media.unlockId!)) continue;
+      final id = media.unlockId;
+      if (id == null) continue;
+      final first = meta.unlockedMediaIds.add(id);
+      _send(StoryEventType.galleryUnlocked, {"item": id, "first": first});
+      if (!first) continue;
       await _saveMetaNow();
       listener?.onMediaUnlocked(media);
     }
     if (item is EndingItemType) {
-      meta.unlockedEndingIds.add(item.endingId);
+      final first = meta.unlockedEndingIds.add(item.endingId);
+      _send(StoryEventType.endingReached, {"ending": item.endingId, "first": first});
       await _saveMetaNow();
       listener?.onEndingUnlocked(item);
     }
@@ -991,6 +1218,7 @@ class RealFsseEngine extends FsseEngine {
       _chosen.add(key);
       if (meta.chosenChoices.add(key)) _metaDirty = true;
     }
+    _reportAnswer(itemResult);
 
     _applyEffects(itemResult.effects);
 
@@ -1013,6 +1241,32 @@ class RealFsseEngine extends FsseEngine {
     if (target != null) await _jump(target);
   }
 
+  /// Sends Choice made or Input answered for [result], the answer to the item returned last. Only ids and numbers
+  /// the story owns go out (engine §11.5): the option's `value` is read from the story JSON, never from [result].
+  void _reportAnswer(ItemResult result) {
+    final key = _lastItemKey;
+    final item = _rawItem(key);
+    final timing = {"seconds": result.seconds, "timed_out": result.timedOut};
+    if (item is InputItemType) {
+      _send(StoryEventType.inputAnswered, {"result": result.defaulted ? "default" : "answered", ...timing});
+      return;
+    }
+    final index = result.choiceIndex;
+    if (item is! ChoiceItemType || index == null || key == null) return;
+    final choice = item.choices.where((choice) => choice.index == index).firstOrNull;
+    final raw = (item.json["choices"] as List<dynamic>?)?.elementAtOrNull(index);
+    final value = raw is Map ? raw["value"] : null;
+    final again = _undoneAnswers.remove(key);
+    _answers.add((key, _history.length));
+    _send(StoryEventType.choiceMade, {
+      "option": index,
+      if (value is num || value is bool || (value is String && !value.contains("{{"))) "value": value,
+      "memory": (choice?.readsMemory ?? false) || _readsMemory(item.condition),
+      "again": again,
+      ...timing,
+    });
+  }
+
   /// Answers the evidence question that was returned last: a presented clue or a timeout. See
   /// `specs/data-schema.md` section 4.4.
   Future<void> _answerEvidence(ItemResult result) async {
@@ -1025,11 +1279,14 @@ class RealFsseEngine extends FsseEngine {
     }
 
     final clueId = result.presentedClue;
+    final attempt = (_evidenceTries[key] ?? 0) + 1;
     EvidenceOutcome? outcome;
     var askAgain = false;
+    String played;
     if (clueId == null) {
       _evidenceTries.remove(key);
       outcome = question.timeout ?? question.fallback;
+      played = question.timeout != null ? "timeout" : (outcome == null ? "none" : "fallback");
     } else {
       final clue = _cluesById[clueId] ?? (throw ArgumentError.value(clueId, "presentedClue", "No such clue"));
       if (result.variable != null) state[result.variable!] = clue.id;
@@ -1045,15 +1302,26 @@ class RealFsseEngine extends FsseEngine {
       if (question.responseFor(clue.id) case final response?) {
         _evidenceTries.remove(key);
         outcome = response;
+        played = "response";
       } else if (used < question.retries) {
         _evidenceTries[key] = used + 1;
         outcome = question.retry;
         askAgain = outcome?.target == null;
+        played = askAgain ? "ask_again" : "retry";
       } else {
         _evidenceTries.remove(key);
         outcome = question.fallback;
+        played = outcome == null ? "none" : "fallback";
       }
     }
+    _send(StoryEventType.evidenceAnswered, {
+      "result": clueId == null ? "timeout" : "presented",
+      "clue": ?clueId,
+      "played": played,
+      "attempt": attempt,
+      "seconds": result.seconds,
+      "timed_out": result.timedOut,
+    });
 
     if (!await _playOutcome(outcome) && askAgain) dialogIndex = index;
   }
@@ -1093,7 +1361,13 @@ class RealFsseEngine extends FsseEngine {
     if (frame.conversationKey == currentConversation?.key) {
       dialogIndex = frame.dialogIndex;
     } else {
-      await _enterConversation(await loader.loadConversation(frame.conversationKey), index: frame.dialogIndex);
+      // The caller's chapter comes back without a Chapter started.
+      _returning = true;
+      try {
+        await _enterConversation(await loader.loadConversation(frame.conversationKey), index: frame.dialogIndex);
+      } finally {
+        _returning = false;
+      }
     }
   }
 
@@ -1106,7 +1380,15 @@ class RealFsseEngine extends FsseEngine {
     }
     // Before anything changes, so a closed conversation is never current and its checkpoint stays locked.
     final gate = this.gate;
-    if (gate != null && !await gate(conversation)) throw StoryGateException(conversation);
+    if (gate != null && !await gate(conversation)) {
+      final entry = _entry;
+      _send(
+        StoryEventType.gateReached,
+        {"closed": conversation.key, "during": entry ?? "play"},
+        blockedEntry: entry != null,
+      );
+      throw StoryGateException(conversation);
+    }
     final previous = _scene;
     currentConversation = conversation;
     _conversations[conversation.key] = conversation;
@@ -1120,8 +1402,13 @@ class RealFsseEngine extends FsseEngine {
       listener?.onNewScene(conversation.scene);
     }
     listener?.onConversationStarted(conversation);
+    if (enteredChapter != null && enteredChapter != _chapter) {
+      _chapter = enteredChapter;
+      _chapterPending = _entry == null && !_returning;
+    }
 
     if (conversation.checkpoint && index == 0) {
+      final first = !meta.unlockedCheckpoints.containsKey(conversation.key);
       final checkpoint = Checkpoint(
         conversationKey: conversation.key,
         chapter: conversation.chapterText,
@@ -1133,6 +1420,10 @@ class RealFsseEngine extends FsseEngine {
       meta.unlockedCheckpoints[conversation.key] = checkpoint;
       await _saveMetaNow();
       listener?.onCheckpointUnlocked(checkpoint);
+      if (_entry == null) {
+        _send(StoryEventType.checkpointUnlocked, {"checkpoint": conversation.key, "first": first},
+            at: _positionOf("${conversation.key}#0"));
+      }
     }
   }
 }

@@ -32,6 +32,20 @@ class StorySetup {
   /// a plain notice with a way back.
   final StoryGateBuilder? gateBuilder;
 
+  /// The built-in playtest log (presentation modes §9.3), when `playtestLog` is on. The developer panel and the
+  /// admin sheet export and clear it.
+  final PlaytestLog? playtestLog;
+
+  /// The app's share action for an exported playtest log. Null offers only Copy.
+  final Future<void> Function(String text)? sharePlaytestLog;
+
+  final List<StoryObserver> _observers;
+
+  /// Receive the story events of every story screen of this setup, with one session id (presentation modes §9).
+  /// Null without observers or a playtest log, and then no event is made.
+  late final StoryObservers? observers =
+      _observers.isEmpty && playtestLog == null ? null : StoryObservers([..._observers, ?playtestLog]);
+
   StorySetup({
     required this.config,
     required this.loader,
@@ -42,8 +56,13 @@ class StorySetup {
     LocalizedAssets? assets,
     this.gate,
     this.gateBuilder,
+    List<StoryObserver> observers = const [],
+    bool playtestLog = false,
+    this.sharePlaytestLog,
   })  : settings = settings ?? PlayerPrefs(storage),
-        assets = assets ?? LocalizedAssets();
+        assets = assets ?? LocalizedAssets(),
+        playtestLog = playtestLog ? PlaytestLog(storage) : null,
+        _observers = List.unmodifiable(observers);
 
   factory StorySetup.assets({
     LoaderConfig config = const LoaderConfig(),
@@ -54,6 +73,9 @@ class StorySetup {
     AssetBundle? bundle,
     StoryGate? gate,
     StoryGateBuilder? gateBuilder,
+    List<StoryObserver> observers = const [],
+    bool playtestLog = false,
+    Future<void> Function(String text)? sharePlaytestLog,
   }) {
     return StorySetup(
       config: config,
@@ -65,6 +87,9 @@ class StorySetup {
       assets: LocalizedAssets(bundle),
       gate: gate,
       gateBuilder: gateBuilder,
+      observers: observers,
+      playtestLog: playtestLog,
+      sharePlaytestLog: sharePlaytestLog,
     );
   }
 

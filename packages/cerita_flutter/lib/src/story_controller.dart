@@ -74,10 +74,11 @@ class StoryController extends ChangeNotifier with EngineListener {
     PlayerPrefs? settings,
     LocalizedAssets? assets,
     StoryGate? gate,
+    StoryObservers? observers,
   })  : audio = audio ?? AudioHelper(),
         settings = settings ?? PlayerPrefs(storage),
         assets = assets ?? LocalizedAssets(),
-        engine = RealFsseEngine(loader, storage: storage, gate: gate) {
+        engine = RealFsseEngine(loader, storage: storage, gate: gate, observers: observers) {
     engine.listener = this;
   }
 
@@ -102,8 +103,7 @@ class StoryController extends ChangeNotifier with EngineListener {
   void _close(StoryGateException gated, Future<void> Function()? reopen) {
     _epoch++;
     _autoTimer?.cancel();
-    autoMode = false;
-    skipMode = false;
+    _stopAutoSkip("gate");
     notification = null;
     typingProfile = null;
     _typingEntry = null;
@@ -117,7 +117,7 @@ class StoryController extends ChangeNotifier with EngineListener {
   /// from the autosave of the last line. A replay saves nothing, so it can only be left.
   Future<void> _closeMidStory(StoryGateException gated) async {
     final save = replay ? null : await engine.storage?.loadSlot(SaveSlot.autoSlotId);
-    _close(gated, save == null ? null : () => _begin(save: save));
+    _close(gated, save == null ? null : () => _begin(save: save, reopened: true));
   }
 
   Scene scene = const Scene();
@@ -352,6 +352,13 @@ class StoryController extends ChangeNotifier with EngineListener {
     _applySettings();
     settings.addListener(_applySettings);
     await _begin(save: save, checkpoint: checkpoint, replay: replay);
+    final value = settings.value;
+    engine.report(StoryEventType.settings, {
+      "text_ms_per_char": value.textMsPerChar,
+      "auto_delay_ms": value.autoDelayMs,
+      "skip_unread": value.skipUnread,
+      "chat_pacing": value.chatPacing,
+    });
   }
 
   /// Replaces the running story with [save].
@@ -375,14 +382,17 @@ class StoryController extends ChangeNotifier with EngineListener {
     _toast(strings.quickLoaded);
   }
 
-  /// Developer panel: continues the story at [target], keeping the variables.
-  Future<void> jumpTo(String target) async {
+  /// Developer panel: continues the story at [target], keeping the variables. The observer reports it as a
+  /// developer change.
+  Future<void> jumpTo(String target) => _moveTo(() => engine.jumpTo(target));
+
+  /// Continues the story after [move] put the engine somewhere else: a developer jump or a hang-up.
+  Future<void> _moveTo(Future<void> Function() move) async {
     if (_busy) return;
     _epoch++;
     _autoTimer?.cancel();
     _waitAdvancePending = false;
-    autoMode = false;
-    skipMode = false;
+    _stopAutoSkip("jump");
     _pacingHoldCount = 0;
     notification = null;
     rolledBack = false;
@@ -390,7 +400,7 @@ class StoryController extends ChangeNotifier with EngineListener {
     phase = StoryPhase.idle;
     await audio.stopVoice();
     try {
-      await engine.jumpTo(target);
+      await move();
     } on StoryGateException catch (gated) {
       await flushPendingAutoSave();
       return _closeMidStory(gated);
@@ -445,8 +455,7 @@ class StoryController extends ChangeNotifier with EngineListener {
     _historyEpoch++;
     _pendingAutoSave = null;
     _waitAdvancePending = false;
-    autoMode = false;
-    skipMode = false;
+    _stopAutoSkip("restore");
     _pacingHoldCount = 0;
     notification = null;
     direction = null;
@@ -464,14 +473,13 @@ class StoryController extends ChangeNotifier with EngineListener {
     }
   }
 
-  Future<void> _begin({SaveSlot? save, Checkpoint? checkpoint, bool replay = false}) async {
+  Future<void> _begin({SaveSlot? save, Checkpoint? checkpoint, bool replay = false, bool reopened = false}) async {
     _epoch++;
     _autoTimer?.cancel();
     _pendingAutoSave = null;
     _waitAdvancePending = false;
+    _stopAutoSkip("restore");
     this.replay = replay;
-    autoMode = false;
-    skipMode = false;
     _pacingHoldCount = 0;
     rolledBack = false;
     notification = null;
@@ -485,9 +493,9 @@ class StoryController extends ChangeNotifier with EngineListener {
     _reopen = null;
     await audio.stopVoice();
     try {
-      await engine.start(save: save, checkpoint: checkpoint, replay: replay);
+      await engine.start(save: save, checkpoint: checkpoint, replay: replay, reopened: reopened);
     } on StoryGateException catch (gated) {
-      _close(gated, () => _begin(save: save, checkpoint: checkpoint, replay: replay));
+      _close(gated, () => _begin(save: save, checkpoint: checkpoint, replay: replay, reopened: reopened));
       return;
     }
     _itemCache.clear();
@@ -540,6 +548,7 @@ class StoryController extends ChangeNotifier with EngineListener {
     currentProfile = engine.getProfile(item);
     _lineTyped = !_typesOut(item);
     phase = _phaseOf(item);
+    if (phase == StoryPhase.choice || phase == StoryPhase.input) _restartAnswerClock();
     _notify();
     _scheduleAutoAdvance();
   }
@@ -578,23 +587,25 @@ class StoryController extends ChangeNotifier with EngineListener {
     await _next();
   }
 
-  Future<void> choose(Choice choice) async {
+  /// Picks [choice]. [timedOut]: the choice's countdown ran out and picked it (`ChoiceList.onTimeout`).
+  Future<void> choose(Choice choice, {bool timedOut = false}) async {
     final item = current;
     if (_busy || phase != StoryPhase.choice || item is! ChoiceItemType || choice.locked) return;
-    await _next(ItemResult.choice(item.variable, choice));
+    await _next(_timed(ItemResult.choice(item.variable, choice), item, timedOut: timedOut));
   }
 
   /// Presents [clue] to the pending evidence question.
   Future<void> present(Clue clue) async {
     final item = current;
     if (_busy || phase != StoryPhase.choice || item is! EvidenceItemType) return;
-    await _next(ItemResult.present(item, clue));
+    await _next(_timed(ItemResult.present(item, clue), item));
   }
 
   /// The pending evidence question's countdown ran out.
   Future<void> evidenceTimedOut() async {
-    if (_busy || phase != StoryPhase.choice || current is! EvidenceItemType) return;
-    await _next(const ItemResult.evidenceTimeout());
+    final item = current;
+    if (_busy || phase != StoryPhase.choice || item is! EvidenceItemType) return;
+    await _next(_timed(const ItemResult.evidenceTimeout(), item, timedOut: true));
   }
 
   Future<void> submitInput(String value) async {
@@ -602,20 +613,74 @@ class StoryController extends ChangeNotifier with EngineListener {
     if (_busy || phase != StoryPhase.input || item is! InputItemType) return;
     // Too short, too long or not digits for a digits input: not sent, the prompt stays.
     if (!item.accepts(value.trim())) return;
-    final text = value.trim().isEmpty ? (item.defaultValue ?? "") : value.trim();
-    await _next(ItemResult.input(item.variable, text));
+    final blank = value.trim().isEmpty;
+    final text = blank ? (item.defaultValue ?? "") : value.trim();
+    await _next(_timed(ItemResult.input(item.variable, text, defaulted: blank), item));
+  }
+
+  /// Time on screen of the step waiting for the player, without time in the background or behind a sheet
+  /// (presentation modes §9.2).
+  final Stopwatch _answerClock = Stopwatch();
+  bool _inBackground = false;
+  DateTime? _backgroundSince;
+
+  void _restartAnswerClock() {
+    _answerClock.reset();
+    _updateAnswerClock();
+  }
+
+  void _updateAnswerClock() {
+    if (storyHeld || _inBackground) {
+      _answerClock.stop();
+    } else {
+      _answerClock.start();
+    }
+  }
+
+  /// [result] with how long the player took over [item], and for a step with a countdown whether it ran out.
+  ItemResult _timed(ItemResult result, ItemType item, {bool timedOut = false}) => result.withTiming(
+        seconds: (_answerClock.elapsedMilliseconds / 100).round() / 10,
+        timedOut: item is ChoiceItemType && (item.timeoutMs ?? 0) > 0 ? timedOut : null,
+      );
+
+  /// The app went to the background, or came back. The observer hears where the player stopped and how long
+  /// they were away.
+  void setInBackground(bool background) {
+    if (_inBackground == background || _disposed) return;
+    _inBackground = background;
+    _updateAnswerClock();
+    if (background) {
+      _backgroundSince = DateTime.now();
+      engine.report(StoryEventType.sessionPaused, {"reason": "background"});
+    } else {
+      final since = _backgroundSince;
+      final away = since == null ? 0 : DateTime.now().difference(since).inMilliseconds;
+      engine.report(StoryEventType.sessionResumed, {"away_seconds": (away / 100).round() / 10});
+    }
+  }
+
+  /// Turns Auto and Skip off for the story, and tells the observer which were on and why.
+  void _stopAutoSkip(String reason) {
+    if (autoMode) engine.report(StoryEventType.auto, {"on": false, "by": "story", "reason": reason});
+    if (skipMode) engine.report(StoryEventType.skip, {"on": false, "by": "story", "reason": reason});
+    autoMode = false;
+    skipMode = false;
   }
 
   void toggleAuto() {
+    if (skipMode) engine.report(StoryEventType.skip, {"on": false, "by": "player"});
     autoMode = !autoMode;
     skipMode = false;
+    engine.report(StoryEventType.auto, {"on": autoMode, "by": "player"});
     _scheduleAutoAdvance();
     _notify();
   }
 
   void toggleSkip() {
+    if (autoMode) engine.report(StoryEventType.auto, {"on": false, "by": "player"});
     skipMode = !skipMode;
     autoMode = false;
+    engine.report(StoryEventType.skip, {"on": skipMode, "by": "player"});
     if (!skipMode) unawaited(flushPendingAutoSave());
     _scheduleAutoAdvance();
     _notify();
@@ -659,8 +724,10 @@ class StoryController extends ChangeNotifier with EngineListener {
       case SaveSlot.autoSlotId:
         break;
       case SaveSlot.quickSlotId:
+        engine.report(StoryEventType.saved, {"slot": "quick"});
         _toast(strings.quickSaved);
       default:
+        engine.report(StoryEventType.saved, {"slot": "manual", "slot_id": slotId});
         _toast(strings.savedToSlot(slotId));
     }
   }
@@ -841,9 +908,13 @@ class StoryController extends ChangeNotifier with EngineListener {
     if (item is WaitItemType) notification = item.notificationText;
     // Stage directions keep Auto / Skip running. Anything else that is not a line stops them.
     if (phase != StoryPhase.showing && item is! StageItemType) {
-      autoMode = false;
-      skipMode = false;
+      _stopAutoSkip(switch (phase) {
+        StoryPhase.choice || StoryPhase.input => "choice",
+        StoryPhase.ending => "ending",
+        _ => "wait",
+      });
     }
+    if (phase == StoryPhase.choice || phase == StoryPhase.input) _restartAnswerClock();
     _notify();
   }
 
@@ -905,6 +976,7 @@ class StoryController extends ChangeNotifier with EngineListener {
     final wasHeld = storyHeld;
     _storyHoldCount = held ? _storyHoldCount + 1 : (_storyHoldCount > 0 ? _storyHoldCount - 1 : 0);
     if (storyHeld != wasHeld) {
+      _updateAnswerClock();
       if (!storyHeld && _waitAdvancePending) {
         _waitAdvancePending = false;
         unawaited(advance());
@@ -952,6 +1024,7 @@ class StoryController extends ChangeNotifier with EngineListener {
       return;
     }
     if (_busy) return;
+    final declined = callState == CallState.ringing;
     audio.stopRing();
     audio.stopVoice();
     _autoTimer?.cancel();
@@ -961,7 +1034,9 @@ class StoryController extends ChangeNotifier with EngineListener {
     _hangUp?.cancel();
     final epoch = _epoch;
     _hangUp = Timer(hangUpDelay, () {
-      if (!_disposed && epoch == _epoch && callState == CallState.ended) jumpTo(target);
+      if (!_disposed && epoch == _epoch && callState == CallState.ended) {
+        _moveTo(() => engine.hangUp(declined: declined));
+      }
     });
     _notify();
   }
@@ -1026,7 +1101,7 @@ class StoryController extends ChangeNotifier with EngineListener {
     if (autoMode && !_lineTyped) return;
     if (skipMode && !engine.lastItemPreviouslySeen && !settings.value.skipUnread) {
       // Skip only fast-forwards text read in an earlier playthrough, unless the player skips unread text too.
-      skipMode = false;
+      _stopAutoSkip("unread");
       unawaited(flushPendingAutoSave());
       _notify();
       return;
@@ -1072,6 +1147,8 @@ class StoryController extends ChangeNotifier with EngineListener {
   @override
   void dispose() {
     unawaited(flushPendingAutoSave());
+    // The story screen closes: where the player stopped. Already said if the app is in the background.
+    if (!_inBackground) engine.report(StoryEventType.sessionPaused, {"reason": "closed"});
     _disposed = true;
     _autoTimer?.cancel();
     _hangUp?.cancel();

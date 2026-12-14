@@ -7,6 +7,7 @@ class SharedPrefsStoryStorage extends StoryStorage {
   static const _metaKey = "fsse.meta";
   static const _slotPrefix = "fsse.slot.";
   static const _settingsKey = "fsse.settings";
+  static const _playtestKey = "fsse.playtest";
 
   final String namespace;
 
@@ -19,6 +20,8 @@ class SharedPrefsStoryStorage extends StoryStorage {
   String _slot(int id) => "$_slotPrefix$namespace.$id";
 
   String get _settings => "$_settingsKey.$namespace";
+
+  String get _playtest => "$_playtestKey.$namespace";
 
   @override
   Future<GlobalMetaState> loadMeta() async {
@@ -74,6 +77,16 @@ class SharedPrefsStoryStorage extends StoryStorage {
   Future<void> saveSettings(PlayerSettings settings) async =>
       (await _prefs).setString(_settings, jsonEncode(settings.toJson()));
 
+  @override
+  Future<String?> loadPlaytestLog() async => (await _prefs).getString(_playtest);
+
+  @override
+  Future<void> savePlaytestLog(String? log) async {
+    final prefs = await _prefs;
+    log == null ? await prefs.remove(_playtest) : await prefs.setString(_playtest, log);
+  }
+
+  /// Keeps the settings and the playtest log.
   @override
   Future<void> clear() async {
     final prefs = await _prefs;

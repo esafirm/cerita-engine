@@ -5,6 +5,7 @@ import '../common/story_sheet.dart';
 import '../l10n/story_language.dart';
 import '../story_controller.dart';
 import '../story_setup.dart';
+import 'playtest_log_tiles.dart';
 
 /// Developer panel of a running story: edit variables, jump to any conversation or label, check the
 /// story with [StoryLinter] and reload the story files. Shown when [StorySetup.developer] is on.
@@ -35,8 +36,9 @@ class DeveloperSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final log = setup.playtestLog != null;
     return DefaultTabController(
-      length: 3,
+      length: log ? 4 : 3,
       child: Column(
         children: [
           Align(
@@ -53,13 +55,19 @@ class DeveloperSheet extends StatelessWidget {
               ),
             ),
           ),
-          const TabBar(tabs: [Tab(text: "Variables"), Tab(text: "Jump"), Tab(text: "Check")]),
+          TabBar(tabs: [
+            const Tab(text: "Variables"),
+            const Tab(text: "Jump"),
+            const Tab(text: "Check"),
+            if (log) const Tab(text: "Log"),
+          ]),
           Expanded(
             child: TabBarView(
               children: [
                 _Variables(controller: controller),
                 _Jump(controller: controller, setup: setup),
                 _Check(setup: setup),
+                if (log) ListView(children: [PlaytestLogTiles(setup: setup)]),
               ],
             ),
           ),

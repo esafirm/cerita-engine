@@ -28,6 +28,16 @@ class ItemResult {
   /// An evidence question's countdown ran out. The engine plays its timeout outcome.
   final bool evidenceTimedOut;
 
+  /// Seconds from the step appearing to this answer, not counting time in the background or behind a sheet. Set
+  /// by the UI for the story observer, null in headless runs.
+  final double? seconds;
+
+  /// For a step with `timeout_ms`: whether its countdown ran out. Null for other steps and in headless runs.
+  final bool? timedOut;
+
+  /// An INPUT left blank, so its `default_value` is the answer. Only the observer reads it.
+  final bool defaulted;
+
   const ItemResult({
     this.variable,
     this.value,
@@ -38,16 +48,21 @@ class ItemResult {
     this.localizedText,
     this.presentedClue,
     this.evidenceTimedOut = false,
+    this.seconds,
+    this.timedOut,
+    this.defaulted = false,
   });
 
-  const ItemResult.input(this.variable, String this.value)
+  const ItemResult.input(this.variable, String this.value, {this.defaulted = false})
       : effects = const [],
         target = null,
         text = value,
         choiceIndex = null,
         localizedText = null,
         presentedClue = null,
-        evidenceTimedOut = false;
+        evidenceTimedOut = false,
+        seconds = null,
+        timedOut = null;
 
   /// A [Choice.silent] option has no [text], so nothing is sent as the player's reply.
   ItemResult.choice(this.variable, Choice choice)
@@ -58,7 +73,10 @@ class ItemResult {
         choiceIndex = choice.index,
         localizedText = choice.silent ? null : choice.localizedText?.map(TextMarkup.plain),
         presentedClue = null,
-        evidenceTimedOut = false;
+        evidenceTimedOut = false,
+        seconds = null,
+        timedOut = null,
+        defaulted = false;
 
   /// Presents [clue] to the evidence [question]. Its `variable` receives the clue `id`, and the transcript
   /// keeps the clue's title in every language.
@@ -71,7 +89,10 @@ class ItemResult {
         choiceIndex = null,
         localizedText = clue.title,
         presentedClue = clue.id,
-        evidenceTimedOut = false;
+        evidenceTimedOut = false,
+        seconds = null,
+        timedOut = null,
+        defaulted = false;
 
   /// The countdown of an evidence question ran out.
   const ItemResult.evidenceTimeout()
@@ -83,5 +104,24 @@ class ItemResult {
         choiceIndex = null,
         localizedText = null,
         presentedClue = null,
-        evidenceTimedOut = true;
+        evidenceTimedOut = true,
+        seconds = null,
+        timedOut = null,
+        defaulted = false;
+
+  /// A copy with the UI's measurements for the story observer.
+  ItemResult withTiming({double? seconds, bool? timedOut}) => ItemResult(
+        variable: variable,
+        value: value,
+        effects: effects,
+        target: target,
+        text: text,
+        choiceIndex: choiceIndex,
+        localizedText: localizedText,
+        presentedClue: presentedClue,
+        evidenceTimedOut: evidenceTimedOut,
+        seconds: seconds,
+        timedOut: timedOut,
+        defaulted: defaulted,
+      );
 }

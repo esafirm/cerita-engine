@@ -37,6 +37,9 @@ class SaveSlot {
   /// Retries used by evidence questions waiting for a final answer, by `<conversation_key>#<index>`.
   final Map<String, int> evidenceTries;
 
+  /// The playthrough id, developer mark and chapter, for the story observer. Null in older saves.
+  final PlaythroughInfo? playthrough;
+
   /// Display info for save/load menus, in every language.
   final LocalizedText? chapter;
   final LocalizedText? title;
@@ -55,6 +58,7 @@ class SaveSlot {
     this.rollback,
     this.viewedClues,
     this.evidenceTries = const {},
+    this.playthrough,
     this.chapter,
     this.title,
   });
@@ -73,6 +77,7 @@ class SaveSlot {
         rollback: rollback,
         viewedClues: viewedClues,
         evidenceTries: evidenceTries,
+        playthrough: playthrough,
         chapter: chapter,
         title: title,
       );
@@ -98,6 +103,9 @@ class SaveSlot {
           : RollbackLog.fromJson(Map<String, dynamic>.from(json["rollback"] as Map)),
       viewedClues: (json["viewed_clues"] as List<dynamic>?)?.map((e) => e.toString()).toSet(),
       evidenceTries: evidenceTriesFromJson(json["evidence_tries"]),
+      playthrough: json["playthrough"] is Map
+          ? PlaythroughInfo.fromJson(Map<String, dynamic>.from(json["playthrough"] as Map))
+          : null,
       chapter: LocalizedText.fromJson(json["chapter"]),
       title: LocalizedText.fromJson(json["title"]),
     );
@@ -117,6 +125,7 @@ class SaveSlot {
         if (rollback != null) "rollback": rollback!.toJson(),
         if (viewedClues != null) "viewed_clues": viewedClues!.toList(),
         if (evidenceTries.isNotEmpty) "evidence_tries": evidenceTries,
+        if (playthrough != null) "playthrough": playthrough!.toJson(),
         if (chapter != null) "chapter": chapter!.toJson(),
         if (title != null) "title": title!.toJson(),
       };
@@ -137,4 +146,26 @@ class CallFrame {
       CallFrame(json["conversation_key"] as String, json["dialog_index"] as int);
 
   Map<String, dynamic> toJson() => {"conversation_key": conversationKey, "dialog_index": dialogIndex};
+}
+
+/// What a save keeps for the story observer (engine §11.6).
+class PlaythroughInfo {
+  /// The playthrough id, made at New game, a checkpoint start or a replay.
+  final String id;
+
+  /// The developer panel changed this playthrough.
+  final bool modified;
+
+  /// The current chapter in the story's source language.
+  final String? chapter;
+
+  const PlaythroughInfo(this.id, {this.modified = false, this.chapter});
+
+  factory PlaythroughInfo.fromJson(Map<String, dynamic> json) => PlaythroughInfo(
+        json["id"] as String,
+        modified: json["modified"] as bool? ?? false,
+        chapter: json["chapter"] as String?,
+      );
+
+  Map<String, dynamic> toJson() => {"id": id, if (modified) "modified": true, if (chapter != null) "chapter": chapter};
 }

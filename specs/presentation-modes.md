@@ -348,3 +348,66 @@ with an uppercase title, a dotted rule and a CLOSE tag.
   VN stage, a chat, a call, the menu, the backlog and the meta screens, and plays them at 2x text. The anime skin's
   HUD, choices and title menu have the same check in `cerita_ui`. Seawall's screens were checked on an emulator
   (decisions log, "Device checks").
+
+---
+
+## 9. Story observer
+
+*Backlog CE-10.* The events, their fields and delivery are in [engine and state §11](engine-and-state.md#11-story-observer).
+This section is what `cerita_flutter` adds: the setup, the measurements only the UI has, and the playtest log.
+
+### 9.1 Setup
+
+- `StorySetup(observers: [...])` takes any number of `StoryObserver`s. The setup makes one `StoryObservers` from
+  them, so every story screen of the app run shares one session id, and passes it to each `StoryController`, which
+  gives it to its engine. No observers, no events.
+- `StorySetup(playtestLog: true)` adds the built-in playtest log (§9.3) to them. `sharePlaytestLog`, a
+  `Future<void> Function(String text)`, is the app's share action, when it has one.
+- The app decides on consent before it adds an observer that sends data anywhere. The engine adds no package for
+  it.
+
+### 9.2 What the UI adds
+
+- **Answer timing.** `StoryController` keeps a clock for the step on screen. It starts when a `CHOICE`, `INPUT` or
+  evidence question appears (delivered, or restored by a rollback), stops while `storyHeld` (the menu, backlog,
+  Case Board, gallery) or while the app is in the background, and is read when `choose`, `present`, `submitInput`
+  or `evidenceTimedOut` sends the answer. It goes into the `ItemResult` as `seconds`, with `timed_out` for a step
+  with `timeout_ms`: true when its countdown ran out (`ChoiceList.onTimeout`, which skins wire to
+  `choose(choice, timedOut: true)`, and `evidenceTimedOut`), else false.
+- **Inputs.** `submitInput` marks a blank answer that stored the `default_value` as `default`.
+- **Hang-ups.** `endCall` hands the hang-up to `RealFsseEngine.hangUp` (engine §8.2), with `declined` while the
+  phone rings, instead of the developer `jumpTo`.
+- **Player events**, sent through `RealFsseEngine.report` with the engine's envelope:
+
+  | `event` | Sent when | Fields |
+  | :--- | :--- | :--- |
+  | `skip`, `auto` | The mode turns on or off | `on`. `by`: `player` (the HUD toggle) or `story`. `reason`, when the story stopped it: `choice` (a choice, input or evidence question), `unread` (Skip reached an unread line), `ending`, `wait` (a `WAIT`), or `restore`, `jump` or `gate` when a load, rollback, jump or gate cleared it |
+  | `saved` | A quick save or manual save is written. Never the autosave | `slot`: `quick` or `manual`. `slot_id` for a manual slot |
+  | `session_paused` | The app goes to the background, or the story screen closes | `reason`: `background` or `closed`. `at` is where the player is |
+  | `session_resumed` | The app comes back from the background | `away_seconds` |
+  | `settings` | The story screen opens (PRD 10.6) | `text_ms_per_char`, `auto_delay_ms`, `skip_unread`, `chat_pacing` |
+
+- **Last position.** `session_paused` carries where the player is. An app killed in the background may never send
+  it, so the playtest log names the last event's position as the last observed one (§9.3). The player may have
+  read a few lines past it.
+
+### 9.3 Playtest log
+
+`PlaytestLog` (`cerita_core`, so it works headless and on every platform) is a `StoryObserver` that keeps events
+as JSON lines in the story's own storage.
+
+- **Storage.** `StoryStorage.loadPlaytestLog` / `savePlaytestLog` hold it as one string. Storages that don't
+  override them keep it in memory, like player settings. `SharedPrefsStoryStorage` writes `fsse.playtest.<namespace>`.
+  `StoryStorage.clear` (Reset progress) leaves it.
+- **Writes.** The log keeps new events in memory and writes the whole log when it gets `session_paused`, which
+  covers the app going to the background and the story screen closing. An app killed before that loses the events
+  since the last write.
+- **Size.** Up to `maxBytes` (default 256 KB, about 1,000 events). Past that the oldest events are dropped and
+  counted.
+- **Export.** `PlaytestLog.export()` returns text: a summary line
+  `{"playtest_log": 1, "events": n, "dropped": d, "last_position": {...}, "last_position_is": "session_paused" | "last_observed"}`,
+  then one event per line, oldest first. `clear()` empties it.
+- **Where.** The developer panel has a **Log** tab, and the admin sheet a **Playtest log** entry, both shown only
+  when `StorySetup.playtestLog` is on: the event count, **Copy** (to the clipboard), **Share** (when the app gave
+  `sharePlaytestLog`) and **Clear** (asks first). The admin sheet opens from the title screen, so the log belongs
+  to the setup, not to a playthrough.

@@ -1383,6 +1383,45 @@ All three PRDs are Approved after this round. CE-09 carries one condition: its d
 state count with D3's counter merging first, and if the 2-minute target can't be met, the target is revisited
 here before the design is approved.
 
+## Story observer design (CE-10)
+
+*2026-12-13. Engine §8.2, §11. Presentation modes §9.*
+
+- **One event class with a flat field map, not a class per event.** The wire form is JSON either way, analytics
+  forwarders want maps, and the UI's timing fields join core events without a second type tree. Event names and
+  fields are fixed in the spec instead. **Revisit if** apps keep switching on fields by string and ask for types.
+- **Timing travels in `ItemResult`.** D1 splits the source of an answer event between core (what was picked) and
+  the UI (how long it took). Putting the UI's two numbers on the answer keeps it one event, sent by core, in order
+  with what the answer causes. Headless runs leave them empty.
+- **Queues drain on the next event loop turn, 500 events each.** `Timer.run` keeps observers off the engine's call
+  stack. An observer that computes for a long time synchronously still blocks the isolate, as any Dart code does.
+  The spec says to do slow work asynchronously.
+- **The session id lives in `StorySetup`, one per app run.** Going to the background and back keeps it.
+  `session_paused` and `session_resumed` mark the gap, which is what "where players stop" needs.
+- **An entry sends one event and nothing else.** A checkpoint that New game or a checkpoint start enters is still
+  unlocked in the meta-state but not sent. Playthrough started already says it, and a funnel counting checkpoint
+  events would count it twice.
+- **Chapter started waits for the chapter's first delivered line.** Entering a conversation may pass items by
+  condition or jump on, so the first line is only known on delivery, and `seen_before` reads that line's seen
+  flag. A `RETURN` restores the caller's chapter without an event.
+- **"First" for clues and "again" for choices count from when the engine started or loaded the playthrough.** A
+  device-wide record per playthrough id would be needed to say more, and loading an older save of the same
+  playthrough, then finding its clue again, is rare. Gallery items, checkpoints and endings use the meta-state, so
+  they are exact.
+- **An old save gets a new id on every load.** The engine doesn't write to the slot it loads. The next autosave
+  keeps the new id, so Continue is stable from then on.
+- **Skip and Auto also report being cleared by a load, rollback, jump or gate.** Otherwise a log can't tell
+  whether Skip was still on after a restore.
+- **The playtest log is in `cerita_core` and stored as one string.** It works headless and on the web, and needs
+  no new storage API beyond a load and a save. It is written on `session_paused`, so a killed app loses what came
+  after the last pause (PRD 10.5). 256 KB keeps a SharedPreferences write cheap.
+- **`hangUp` doesn't check that End is on screen.** Whether End shows is the UI's rule, and CE-09 tries hang-ups
+  exactly where it shows. The engine checks only that the scene is a call with a `hangup` target.
+- **Custom step answered is reserved, not sent.** CE-11 isn't built. The name and fields are in the spec so CE-11
+  adds the sending, not the contract.
+- **Authoring tools §4 and §5 aren't updated yet.** CE-09 is editing that file. Presentation modes §9.3 holds the
+  developer panel and admin sheet changes until a cross-reference can be added there.
+
 ## Accessibility: names, system text size, no font option
 
 *2026-12-12. Presentation modes §8.*

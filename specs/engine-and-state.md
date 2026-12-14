@@ -179,6 +179,7 @@ erDiagram
         RollbackLog rollback
         Set_String viewed_clues
         Map_String_Int evidence_tries
+        Playthrough playthrough
         DateTime updated_at
     }
 ```
@@ -203,8 +204,9 @@ Persisted immediately whenever a player encounters a `MEDIA` item or a `STAGE` `
 - **Rollback (`rollback`)**: The rollback frames and recorded `random()` rolls, see §7.
 - **Language independence**: saves and checkpoints never depend on the active language, see §9.4.
 - **Clues (`viewed_clues`, `evidence_tries`)**: Clues already seen on the Case Board, and the retries used by pending evidence questions, see §10. Found clues are plain `clue_<id>` variables in `data_map`.
+- **Playthrough (`playthrough`)**: the playthrough id, the developer mark and the current chapter, for the story observer (§11.6). Null in older saves.
 
-**Reset progress** calls `StoryStorage.clear()`, which wipes the whole meta-state (gallery, endings, checkpoints, chosen choices, persistent variables, remembered facts) and every save slot.
+**Reset progress** calls `StoryStorage.clear()`, which wipes the whole meta-state (gallery, endings, checkpoints, chosen choices, persistent variables, remembered facts) and every save slot. It keeps player settings and the playtest log (presentation modes §9.3), which only its own Clear removes.
 
 Slot ids: `0` is the autosave, written after every delivered item and deleted when the playthrough reaches an `ENDING` (or runs out of items), so a finished story offers no Continue. `-1` is the quick save slot. `1` and up are manual slots. `StoryStorage.deleteSlot` removes one: the Save and Load screens offer it for the quick save and manual slots (presentation modes §4).
 
@@ -267,6 +269,18 @@ The engine remembers the last 100 delivered items with the full playthrough stat
 `RealFsseEngine.gate` (a `StoryGate`, `FutureOr<bool> Function(Conversation)`) is asked before the story enters any conversation: at `start` (fresh, save or checkpoint), on every jump, call and return in `next`, and on a developer `jumpTo`. False throws `StoryGateException` before anything changes for the new conversation, so it's never current and its checkpoint isn't unlocked. A story that sells part of itself decides there, by chapter or key, and the engine never knows about a store. A replay's chapter check comes first, so a replay ends as usual at the chapter's edge.
 
 The move that hit the gate may already have applied its effects and moved the pointer, so play doesn't go on with another `next`. It goes on from a save or a fresh `start`. In `cerita_flutter`, `StorySetup.gate` and `StorySetup.gateBuilder` set it up: `StoryController` stops in `StoryPhase.gated` and won't save or roll back there, and `StoryScreen` shows the app's screen (or a plain notice) over the story, taking every tap. `StoryController.reopen` plays on from the last autosave, or repeats the start it was asked for, so a choice that led to the gate is asked again. A replay saves nothing, so a gate inside one can only be left.
+
+### 8.2 Hanging up a call
+
+`RealFsseEngine.hangUp({bool declined = false})` ends the call of the current scene and continues at its `hangup`
+target, keeping the variables. It is the player's End or Decline button, without the UI: `StoryController.endCall`
+calls it after `hangUpDelay`, and headless tools (route coverage, CE-09) call it directly where a player could tap
+End. `declined` says the call was still ringing.
+
+- It throws `StateError` when the current scene isn't a `CALL` scene with a `hangup` target. The engine doesn't
+  check that End is on screen (that is the UI's rule: data schema `stay`, presentation modes §1.2).
+- A pending `CHOICE` or `INPUT` is dropped, as with `jumpTo`. The gate is asked as for any jump.
+- Unlike `jumpTo` (developer panel only), it is not a developer change (§11.6) and sends Call hung up instead.
 
 ---
 
@@ -382,3 +396,135 @@ UI can name it by its `title` (or `caption`) instead of its `unlock_id`. A CG he
 - Saves can't be made while the picker is open, as with any pending `CHOICE`: a save made then rewinds to the
   question and asks it again on load. Rolling back to the question restores the clues found and the retries
   used at that point.
+
+---
+
+## 11. Story observer
+
+*Backlog CE-10.* Observers receive what the player does in the story as events: which chapter they start, what
+they pick and how long it took, which ending they reach, where they stopped. The app forwards them to its
+analytics or keeps them as a playtest log (presentation modes §9). The engine sends nothing anywhere itself, and
+no event carries text the player typed or a value stored from them (§11.5).
+
+### 11.1 Types (`cerita_core`)
+
+| Type | Role |
+| :--- | :--- |
+| `StoryObserver` | What the app implements: `FutureOr<void> onEvent(StoryEvent event)`. It can't change the story |
+| `StoryObservers` | The observers of one app session, each with its own queue (§11.4), plus the session id. Created once by the app (`StorySetup`) and shared by every engine it runs |
+| `StoryEvent` | One event: its `type`, `kind`, the envelope below and its own `data`. `toJson()` is the wire form |
+| `StoryEventType` | The event names (§11.3). Each has a fixed snake_case `name` |
+| `StoryEventKind` | `action`, `restore` or `replay` (§11.2) |
+| `StoryPosition` | `conversation` key, item `index`, and `label` (the item's `id`) when it has one |
+
+`RealFsseEngine.observers` is null by default, so headless runs (the admin unlocker, route coverage, tests) send
+nothing unless a test gives it a `StoryObservers`. `RealFsseEngine.report(type, data)` lets the Flutter layer send
+its own events (§11.3, player events) through the same envelope. `RealFsseEngine.position` is the envelope's `at`
+for the current state.
+
+### 11.2 Envelope
+
+Every event carries:
+
+| Field | Value |
+| :--- | :--- |
+| `event` | The type's name |
+| `kind` | `action`: the player did it now. `restore`: a load, rollback or reopened gate put the playthrough back (Position restored, and Playthrough started for an old save). `replay`: any event of a Chapter replay |
+| `time` | UTC, ISO 8601 |
+| `seq` | Counts the session's events from 1, so a log keeps their order when two share a millisecond |
+| `session` | The `StoryObservers` session id: one per app run |
+| `playthrough` | The playthrough id (§11.6). Null only for Gate reached on a blocked entry |
+| `modified` | `true` once the developer panel changed this playthrough (§11.6) |
+| `locale` | The active language (`Localizer.activeLocale`) |
+| `chapter` | The current chapter in the story's source language, so a language switch doesn't split a funnel. Null before the story enters a conversation with a `chapter` |
+| `at` | `{conversation, index, label?}`: the item the event is about, else the last item delivered. Null only for Gate reached on a blocked entry |
+| `dropped` | Written only when this observer's queue lost events before this one (§11.4): how many |
+
+Event fields follow at the top level next to these names, which no event uses for its own fields. Names and
+fields are part of this spec and change like the save format: added to, never renamed.
+
+### 11.3 Events
+
+**What each entry sends.** `start` sends one of these, after the gate let it in, and nothing else: no Chapter
+started, no unlocks, no clues. A checkpoint unlocked by the entry itself is recorded in the meta-state as before,
+but not sent.
+
+| Entry | Events |
+| :--- | :--- |
+| New game (`start()`) | Playthrough started `how: new_game` |
+| Checkpoint start (`start(checkpoint:)`) | Playthrough started `how: checkpoint`, `checkpoint: <key>` |
+| Chapter replay (`start(checkpoint:, replay: true)`) | Playthrough started `how: replay`, `checkpoint: <key>`. Every event after it is `kind: replay` |
+| Load (`start(save:)`) | Position restored `why: load`, `slot: auto` (Continue), `quick` or `manual`. A save without a playthrough id first gets Playthrough started `how: old_save` with a new id, both `kind: restore` |
+| Rollback (`rollback()`) | Position restored `why: rollback`, `from`, `lines` |
+| Reopening after a gate hit during play (`start(save:, reopened: true)`) | Position restored `why: gate_reopened` |
+| Reopening after a gate that blocked an entry | What that entry sends, since it runs again |
+
+**Story events**, sent by `cerita_core`:
+
+| `event` | Sent when | Fields |
+| :--- | :--- | :--- |
+| `playthrough_started` | See the entry table | `how`: `new_game`, `checkpoint`, `replay`, `old_save`. `checkpoint`: its conversation key, for the checkpoint and replay starts |
+| `position_restored` | See the entry table | `why`: `load`, `rollback`, `gate_reopened`. `slot`: `auto`, `quick` or `manual`, for a load. `from` (a position) and `lines` (rollback targets gone back over), for a rollback |
+| `chapter_started` | The first item is delivered after the story entered a conversation whose source-language `chapter` differs from the current one. Not on an entry, a restore, or a `RETURN` (which puts the caller's chapter back without an event). A conversation without `chapter` keeps the current one | `seen_before`: the chapter's first delivered line was seen on this device before (`seenItems`) |
+| `choice_made` | A `CHOICE` is answered | `option`: the picked option's authored position (`Choice.index`). `value`: the option's `value` as written in the JSON, only when it is a number, a boolean, or a string without `{{` (§11.5). `memory`: the option's or the item's `condition` reads `meta.*`. `again`: this choice was answered earlier in this engine's run and a rollback went back past that answer. Plus the timing fields |
+| `evidence_answered` | An evidence question is answered, times out, or is passed because no clue is found | `result`: `presented`, `timeout`, `no_clues`. `clue`: the presented clue's id. `played`: `response`, `retry`, `fallback`, `timeout`, `ask_again` (a wrong clue with retries left and no `retry` target), `none` (no outcome to play). `attempt`: 1 for the first answer, null for `no_clues`. Plus the timing fields |
+| `input_answered` | An `INPUT` is answered | `result`: `answered` or `default` (blank, so its `default_value` was stored). Nothing about the answer. Plus the timing fields |
+| `custom_step_answered` | Reserved for CE-11. Not sent until custom steps exist | `step`: the registered name. `played`: `outcome`, `fallback` or `none`. `outcome`: its position. Never the result |
+| `clue_found` | Beside `EngineListener.onClueFound` | `clue`: the id. `first`: not found earlier since this engine started or loaded the playthrough. Rolled back and found again is not first |
+| `gallery_unlocked` | A `MEDIA` item or `STAGE` `cg` action with an `unlock_id` is delivered, every time | `item`: the `unlock_id`. `first`: first time on this device |
+| `checkpoint_unlocked` | The story enters a checkpoint conversation at its start during play | `checkpoint`: the conversation key. `first`: first time on this device |
+| `ending_reached` | An `ENDING` is delivered | `ending`: the `ending_id`. `first`: first time on this device |
+| `gate_reached` | The gate keeps the story out of a conversation | `closed`: that conversation's key. `during`: `play` (a `next`, a jump, a hang-up), or the entry it blocked: `new_game`, `checkpoint`, `replay`, `load`. During play it has the playthrough and `at`. A blocked entry has no `at`, and a `playthrough` only for a load of a save that has one |
+| `call_hung_up` | `hangUp` (§8.2) | `call`: the call scene's conversation key. `declined`: it was still ringing |
+| `developer_change` | `setVariable` or `jumpTo` (developer panel) | `change`: `variable` or `jump`. `variable`: its name, or `target`: the jump target. Never the value. The event is the first one marked `modified` |
+
+**Timing fields.** `ItemResult` carries two measurements only the UI has: `seconds`, from the step appearing to
+the answer, not counting time in the background or behind a sheet (one decimal), and `timed_out`, for a `CHOICE`
+or evidence question with `timeout_ms` only. The answer events copy them. Both are null in headless runs and for
+`no_clues`.
+
+**Player events** come from `cerita_flutter` through `report` (presentation modes §9.2): `skip`, `auto`, `saved`,
+`session_paused`, `session_resumed` and `settings`.
+
+### 11.4 Delivery
+
+- `StoryObservers.add` never waits. Each observer has its own queue, drained on a later turn of the event loop
+  (`Timer.run`), one event at a time, in order. An observer that returns a `Future` gets its next event when the
+  future completes, so a slow observer only slows its own queue.
+- A queue holds `queueSize` events (default 500). When it is full the oldest event is dropped, and the next event
+  that observer gets carries `dropped: <n>`.
+- An observer that throws is logged (`dart:developer`) and keeps getting events.
+- Slow work belongs in the returned `Future`. An observer that computes for long synchronously blocks the isolate,
+  like any Dart code.
+- `StoryObservers.flush()` completes once every queue is empty. Tests and the playtest log use it.
+- Ids (session and playthrough) are 32 hex digits from `Random.secure()`. `StoryObservers(random:)` makes them
+  repeatable in tests.
+
+### 11.5 Privacy
+
+Events carry ids and numbers that the story or engine owns, and nothing the player typed or was shown:
+
+- No shown text: no line, option text, prompt, title or caption, in any language. Clues, gallery items, endings,
+  conversations and items are named by their ids and keys.
+- No stored results: an `INPUT`'s answer, an evidence question's stored clue (the event names the presented clue
+  by id, which the story owns), a custom step's result.
+- An option's `value` is sent only as the story wrote it, read from the item JSON, never from `ItemResult.value`,
+  which falls back to the option's text. A string with `{{` is left out, since it may hold `{{NAME}}`.
+- A developer change names the variable or target, never the value.
+
+A test (`observer_test.dart`) plays a story that asks a name and a PIN, has an option whose `value` is
+`{{NAME}}` and a localized option without a `value`, and checks that neither answer, nor the option text, appears
+in any event's JSON or in the exported playtest log.
+
+### 11.6 Playthrough id and developer mark
+
+- New game, a checkpoint start and a Chapter replay make a new id. A load keeps the save's id. A save without one
+  (made before this) gets a new id on load, sent as Playthrough started `how: old_save`; loading that same old
+  save again makes another id, since the engine doesn't write to the slot it loaded.
+- `setVariable` and `jumpTo` set the developer mark: every later event of the playthrough has `modified: true`.
+  Rollback doesn't clear it. `hangUp` doesn't set it.
+- `SaveSlot.playthrough` (`"playthrough"` in JSON) keeps `id`, `modified` (written when true) and `chapter`, the
+  current source-language chapter, so a load into a conversation without `chapter` still knows it. Older saves have
+  none and load as before, with the chapter read from the save's own `chapter`. Checkpoints don't keep an id.
+- Rollback frames keep the chapter too (`chapter` in the frame JSON), so rolling back over a chapter's start and
+  playing on sends Chapter started again.

@@ -8,12 +8,23 @@ import '../skin/story_skin.dart';
 class ChoiceList extends StatefulWidget {
   final ChoiceItemType item;
   final ValueChanged<Choice> onSelected;
+
+  /// Picks the timeout option when the countdown runs out, so the story observer can tell it from a tap: wire it to
+  /// `controller.choose(choice, timedOut: true)`. Null calls [onSelected].
+  final ValueChanged<Choice>? onTimeout;
   final bool dark;
 
   /// Stops the countdown while the story is held, e.g. under the Case Board.
   final bool paused;
 
-  const ChoiceList({super.key, required this.item, required this.onSelected, this.dark = false, this.paused = false});
+  const ChoiceList({
+    super.key,
+    required this.item,
+    required this.onSelected,
+    this.onTimeout,
+    this.dark = false,
+    this.paused = false,
+  });
 
   @override
   State<ChoiceList> createState() => _ChoiceListState();
@@ -34,7 +45,8 @@ class _ChoiceListState extends State<ChoiceList> with SingleTickerProviderStateM
       )
         ..addStatusListener((status) {
           final fallback = widget.item.timeoutChoice;
-          if (status == AnimationStatus.completed && fallback != null) widget.onSelected(fallback);
+          if (status != AnimationStatus.completed || fallback == null) return;
+          (widget.onTimeout ?? widget.onSelected)(fallback);
         })
         ..forward();
       if (widget.paused) _countdown!.stop();

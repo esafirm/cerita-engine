@@ -294,6 +294,7 @@ class _CallViewState extends State<CallView> {
                               dark: true,
                               paused: controller.storyHeld || controller.onHold,
                               onSelected: controller.choose,
+                              onTimeout: (choice) => controller.choose(choice, timedOut: true),
                             ),
                           ],
                         ),
