@@ -223,7 +223,11 @@ class ScriptParser {
       scene.day = int.tryParse(day);
       if (scene.day == null) _error(st.span, "day must be a whole number, not '$day'");
     }
-    for (final (set, name) in [(scene.ring != null, "ring"), (hangUp != null, "hangup"), (scene.stay != null, "stay")]) {
+    for (final (set, name) in [
+      (scene.ring != null, "ring"),
+      (hangUp != null, "hangup"),
+      (scene.stay != null, "stay"),
+    ]) {
       if (set && mode != "CALL") _error(st.span, "$name is only for CALL scenes");
     }
     if (hangUp != null && scene.stay != null) {
@@ -236,7 +240,10 @@ class ScriptParser {
 
   TargetRef? _target(String? raw, SourceSpan span, String what) {
     if (raw == null || raw.isEmpty || !_targetPattern.hasMatch(raw)) {
-      _error(span, raw == null || raw.isEmpty ? "$what needs a target" : "Invalid target '$raw'. Use day2, #label or day2#label");
+      _error(
+        span,
+        raw == null || raw.isEmpty ? "$what needs a target" : "Invalid target '$raw'. Use day2, #label or day2#label",
+      );
       return null;
     }
     return TargetRef(raw, span);
@@ -312,7 +319,10 @@ class ScriptParser {
   ItemNode? _customItem(_Statement st) {
     final name = st.next();
     if (name == null || !_keyPattern.hasMatch(name)) {
-      _error(st.span, name == null ? "custom needs a name, e.g. custom lock_screen" : "Invalid custom step name '$name'");
+      _error(
+        st.span,
+        name == null ? "custom needs a name, e.g. custom lock_screen" : "Invalid custom step name '$name'",
+      );
       return null;
     }
     final variable = st.next();
@@ -732,7 +742,9 @@ class ScriptParser {
     void cgCamera() {
       final zoom = number("zoom");
       if (zoom != null) {
-        zoom >= 1 ? fields["zoom"] = zoom : _error(span, "zoom must be 1 or more: below 1 the CG no longer fills the screen");
+        zoom >= 1
+            ? fields["zoom"] = zoom
+            : _error(span, "zoom must be 1 or more: below 1 the CG no longer fills the screen");
       }
       final focus = st.take("focus");
       if (focus != null) {
@@ -829,7 +841,11 @@ class ScriptParser {
     final computed = _computedEffectPattern.firstMatch(content);
     if (computed != null) {
       final head = computed.group(1)!.trim();
-      final op = switch (head) { "set" => "set", "+" => "add", _ => "subtract" };
+      final op = switch (head) {
+        "set" => "set",
+        "+" => "add",
+        _ => "subtract",
+      };
       if (!_checkVariable(computed.group(2)!, span)) return null;
       return EffectNode(computed.group(2)!, op, span, expr: computed.group(3)!.trim());
     }
@@ -880,7 +896,9 @@ class ScriptParser {
     for (final item in conversation.items) {
       final problem = missing(item);
       if (problem != null) _error(item.span, "Missing text: $problem, e.g. '  ${config.sourceLocale}: ...'");
-      if (item is StageItem && !_stagesWithActions.contains(item)) _error(item.span, "A stage needs at least one action");
+      if (item is StageItem && !_stagesWithActions.contains(item)) {
+        _error(item.span, "A stage needs at least one action");
+      }
       if (item is SetItem && item.effects.isEmpty) _error(item.span, "A set needs at least one effect");
       // The core linter reports an evidence question without responses.
       if (item is ChoiceItem && item is! EvidenceItem) {

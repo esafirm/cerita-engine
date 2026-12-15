@@ -70,22 +70,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // The text sliders share one value column, so they line up and keep their length when the value changes.
     final textValues = [...speedLabels, ...strings.chatPacings, seconds(3000)];
     Widget header(String text) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-          child: Text(text, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
-        );
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+      child: Text(text, style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.primary)),
+    );
 
-    Widget volume(String label, IconData icon, double value, PlayerSettings Function(double value) change) =>
-        ListTile(
-          leading: Icon(icon),
-          title: Text(label),
-          subtitle: Slider(
-            value: value,
-            divisions: 10,
-            label: "${(value * 100).round()}%",
-            onChanged: (value) => prefs.update(change(value)),
-          ),
-          trailing: _SliderValue("${(value * 100).round()}%", options: const ["100%"]),
-        );
+    Widget volume(String label, IconData icon, double value, PlayerSettings Function(double value) change) => ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      subtitle: Slider(
+        value: value,
+        divisions: 10,
+        label: "${(value * 100).round()}%",
+        onChanged: (value) => prefs.update(change(value)),
+      ),
+      trailing: _SliderValue("${(value * 100).round()}%", options: const ["100%"]),
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -93,9 +92,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           // The language and developer tools toggle shouldn't be wiped when resetting player preferences.
           TextButton(
-            onPressed: () => prefs.update(
-              PlayerSettings(locale: prefs.value.locale, developerTools: prefs.value.developerTools),
-            ),
+            onPressed: () =>
+                prefs.update(PlayerSettings(locale: prefs.value.locale, developerTools: prefs.value.developerTools)),
             child: Text(strings.reset),
           ),
         ],
@@ -169,12 +167,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: _SliderValue(strings.chatPacings[pacing], options: textValues),
               ),
               header(strings.sound),
-              volume(strings.music, Icons.music_note_outlined, settings.musicVolume,
-                  (value) => settings.copyWith(musicVolume: value)),
-              volume(strings.soundEffects, Icons.notifications_none, settings.soundVolume,
-                  (value) => settings.copyWith(soundVolume: value)),
-              volume(strings.voice, Icons.record_voice_over_outlined, settings.voiceVolume,
-                  (value) => settings.copyWith(voiceVolume: value)),
+              volume(
+                strings.music,
+                Icons.music_note_outlined,
+                settings.musicVolume,
+                (value) => settings.copyWith(musicVolume: value),
+              ),
+              volume(
+                strings.soundEffects,
+                Icons.notifications_none,
+                settings.soundVolume,
+                (value) => settings.copyWith(soundVolume: value),
+              ),
+              volume(
+                strings.voice,
+                Icons.record_voice_over_outlined,
+                settings.voiceVolume,
+                (value) => settings.copyWith(voiceVolume: value),
+              ),
               FutureBuilder(
                 future: _voiced,
                 builder: (context, snapshot) {

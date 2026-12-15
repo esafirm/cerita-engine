@@ -426,7 +426,11 @@ class _CallButton extends StatelessWidget {
           ),
           if (label != null) ...[
             const SizedBox(height: 8),
-            Text(label!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            Text(
+              label!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
           ],
         ],
       ),
@@ -634,10 +638,7 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
     if (!widget.active || animation == null || reduceMotion) return RepaintBoundary(child: ring(0));
     return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: animation,
-        builder: (context, _) => ring(animation.value),
-      ),
+      child: AnimatedBuilder(animation: animation, builder: (context, _) => ring(animation.value)),
     );
   }
 }

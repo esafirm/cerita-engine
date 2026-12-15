@@ -124,8 +124,9 @@ void main() {
     expect(find.text("You hung up.", findRichText: true), findsOneWidget);
   });
 
-  testWidgets('hold stops the call until it is taken off hold, mute and speaker toggle, the keypad dials',
-      (tester) async {
+  testWidgets('hold stops the call until it is taken off hold, mute and speaker toggle, the keypad dials', (
+    tester,
+  ) async {
     final controller = await call(tester);
     await tester.tap(find.text("Answer"));
     await tester.pump(const Duration(milliseconds: 500));

@@ -11,10 +11,10 @@ class Credits {
   const Credits({this.sections = const [], this.assets = const [], this.rollAfter = const {}});
 
   factory Credits.fromJson(Map<String, dynamic> json) => Credits(
-        sections: [for (final section in _list(json, "sections")) CreditSection.fromJson(section)],
-        assets: [for (final asset in _list(json, "assets")) AssetCredit.fromJson(asset)],
-        rollAfter: {for (final id in json["roll_after"] as List<dynamic>? ?? const []) id as String},
-      );
+    sections: [for (final section in _list(json, "sections")) CreditSection.fromJson(section)],
+    assets: [for (final asset in _list(json, "assets")) AssetCredit.fromJson(asset)],
+    rollAfter: {for (final id in json["roll_after"] as List<dynamic>? ?? const []) id as String},
+  );
 
   /// Whether the credits roll after the ending [endingId].
   bool rollsAfter(String endingId) => rollAfter.contains(endingId);
@@ -30,9 +30,9 @@ class CreditSection {
   const CreditSection({required this.title, this.people = const []});
 
   factory CreditSection.fromJson(Map<String, dynamic> json) => CreditSection(
-        title: _required(json, "title"),
-        people: [for (final person in Credits._list(json, "people")) PersonCredit.fromJson(person)],
-      );
+    title: _required(json, "title"),
+    people: [for (final person in Credits._list(json, "people")) PersonCredit.fromJson(person)],
+  );
 }
 
 class PersonCredit {

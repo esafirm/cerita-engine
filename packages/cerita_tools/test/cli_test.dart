@@ -24,7 +24,10 @@ void main() {
     final (code, stdout, _) = await _run(["compile", wrongNumberDir, out]);
     expect(code, exitOk);
     expect(stdout, contains("Compiled 12 files"));
-    expect(File(p.join(out, "cvn_day1.json")).readAsStringSync(), compileStory(loadWrongNumber()).files["cvn_day1.json"]);
+    expect(
+      File(p.join(out, "cvn_day1.json")).readAsStringSync(),
+      compileStory(loadWrongNumber()).files["cvn_day1.json"],
+    );
 
     expect((await _run(["compile", "--check", wrongNumberDir, out])).$1, exitOk);
 
@@ -49,10 +52,13 @@ void main() {
     final story = _writeStory(temp, "@conversation index\n-> nowhere\n");
     final (code, _, stderr) = await _run(["lint", story]);
     expect(code, exitProblems);
-    expect(stderr.split("\n"), containsAll([
-      "${p.join(story, "a.cerita")}:2: error: Target 'nowhere' doesn't exist",
-      "1 problem (1 error, 0 warnings)",
-    ]));
+    expect(
+      stderr.split("\n"),
+      containsAll([
+        "${p.join(story, "a.cerita")}:2: error: Target 'nowhere' doesn't exist",
+        "1 problem (1 error, 0 warnings)",
+      ]),
+    );
     expect((await _run(["lint", wrongNumberDir])).$1, exitOk);
   });
 

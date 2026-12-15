@@ -32,27 +32,27 @@ class GlobalMetaState {
     Map<String, dynamic>? persistent,
     Set<String>? rememberedFacts,
     Set<String>? heardMusic,
-  })  : unlockedMediaIds = unlockedMediaIds ?? {},
-        unlockedEndingIds = unlockedEndingIds ?? {},
-        unlockedCheckpoints = unlockedCheckpoints ?? {},
-        seenItems = seenItems ?? {},
-        chosenChoices = chosenChoices ?? {},
-        persistent = persistent ?? {},
-        rememberedFacts = rememberedFacts ?? {},
-        heardMusic = heardMusic ?? {};
+  }) : unlockedMediaIds = unlockedMediaIds ?? {},
+       unlockedEndingIds = unlockedEndingIds ?? {},
+       unlockedCheckpoints = unlockedCheckpoints ?? {},
+       seenItems = seenItems ?? {},
+       chosenChoices = chosenChoices ?? {},
+       persistent = persistent ?? {},
+       rememberedFacts = rememberedFacts ?? {},
+       heardMusic = heardMusic ?? {};
 
   /// A copy whose sets and maps can change without touching this one. [seenItems] is left empty with
   /// [withSeenItems] false, for headless runs that never read it.
   GlobalMetaState copy({bool withSeenItems = true}) => GlobalMetaState(
-        unlockedMediaIds: {...unlockedMediaIds},
-        unlockedEndingIds: {...unlockedEndingIds},
-        unlockedCheckpoints: {...unlockedCheckpoints},
-        seenItems: withSeenItems ? {...seenItems} : {},
-        chosenChoices: {...chosenChoices},
-        persistent: {...persistent},
-        rememberedFacts: {...rememberedFacts},
-        heardMusic: {...heardMusic},
-      );
+    unlockedMediaIds: {...unlockedMediaIds},
+    unlockedEndingIds: {...unlockedEndingIds},
+    unlockedCheckpoints: {...unlockedCheckpoints},
+    seenItems: withSeenItems ? {...seenItems} : {},
+    chosenChoices: {...chosenChoices},
+    persistent: {...persistent},
+    rememberedFacts: {...rememberedFacts},
+    heardMusic: {...heardMusic},
+  );
 
   factory GlobalMetaState.fromJson(Map<String, dynamic> json) {
     Set<String> stringSet(String key) => (json[key] as List<dynamic>? ?? const []).map((e) => e.toString()).toSet();
@@ -72,15 +72,15 @@ class GlobalMetaState {
   }
 
   Map<String, dynamic> toJson() => {
-        "unlocked_media_ids": unlockedMediaIds.toList(),
-        "unlocked_ending_ids": unlockedEndingIds.toList(),
-        "seen_items": seenItems.toList(),
-        "chosen_choices": chosenChoices.toList(),
-        "persistent": persistent,
-        "remembered_facts": rememberedFacts.toList(),
-        "heard_music": heardMusic.toList(),
-        "unlocked_checkpoints": unlockedCheckpoints.map((key, value) => MapEntry(key, value.toJson())),
-      };
+    "unlocked_media_ids": unlockedMediaIds.toList(),
+    "unlocked_ending_ids": unlockedEndingIds.toList(),
+    "seen_items": seenItems.toList(),
+    "chosen_choices": chosenChoices.toList(),
+    "persistent": persistent,
+    "remembered_facts": rememberedFacts.toList(),
+    "heard_music": heardMusic.toList(),
+    "unlocked_checkpoints": unlockedCheckpoints.map((key, value) => MapEntry(key, value.toJson())),
+  };
 }
 
 /// Variable snapshot taken when entering a conversation marked `"checkpoint": true`.
@@ -113,11 +113,11 @@ class Checkpoint {
   }
 
   Map<String, dynamic> toJson() => {
-        "conversation_key": conversationKey,
-        if (chapter != null) "chapter": chapter!.toJson(),
-        if (title != null) "title": title!.toJson(),
-        if (day != null) "day": day,
-        "data_map": dataMap,
-        "unlocked_at": unlockedAt.toIso8601String(),
-      };
+    "conversation_key": conversationKey,
+    if (chapter != null) "chapter": chapter!.toJson(),
+    if (title != null) "title": title!.toJson(),
+    if (day != null) "day": day,
+    "data_map": dataMap,
+    "unlocked_at": unlockedAt.toIso8601String(),
+  };
 }

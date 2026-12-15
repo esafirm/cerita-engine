@@ -9,8 +9,9 @@ const _bilingual = "source_locale: id\nlocales: [id, en]\n";
 
 void main() {
   test('MediaItem title is preserved when compiling', () {
-    final result = compileStory(story({
-      "a.cerita": """
+    final result = compileStory(
+      story({
+        "a.cerita": """
 @conversation index
 media IMAGE photo.png unlock=p1
   title id: Foto Kafe
@@ -18,7 +19,8 @@ media IMAGE photo.png unlock=p1
   caption id: Lihat ini
   caption en: Look at this
 """,
-    }, config: _bilingual));
+      }, config: _bilingual),
+    );
     expect(result.ok, isTrue);
     final index = jsonDecode(result.files["index.json"]!) as Map<String, dynamic>;
     final media = (index["conversations"] as List).first as Map<String, dynamic>;
@@ -26,9 +28,9 @@ media IMAGE photo.png unlock=p1
   });
 
   test('quoted attributes preserve \\n escapes', () {
-    final result = compileStory(story({
-      "a.cerita": '@conversation index title="Line 1\\nLine 2"\nnarration\n  en: Hi\n',
-    }));
+    final result = compileStory(
+      story({"a.cerita": '@conversation index title="Line 1\\nLine 2"\nnarration\n  en: Hi\n'}),
+    );
     expect(result.ok, isTrue);
     final index = jsonDecode(result.files["index.json"]!) as Map<String, dynamic>;
     expect(index["title"], "Line 1\nLine 2");

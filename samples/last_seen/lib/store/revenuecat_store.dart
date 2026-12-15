@@ -55,11 +55,11 @@ class RevenueCatStore implements GameStore {
 
   @override
   Future<StoreOffer?> offer() => _call(() async {
-        final offering = (await Purchases.getOfferings()).current;
-        final package = offering?.lifetime ?? offering?.availablePackages.firstOrNull;
-        if (package == null) return null;
-        return StoreOffer(package.storeProduct.priceString, handle: package);
-      });
+    final offering = (await Purchases.getOfferings()).current;
+    final package = offering?.lifetime ?? offering?.availablePackages.firstOrNull;
+    if (package == null) return null;
+    return StoreOffer(package.storeProduct.priceString, handle: package);
+  });
 
   @override
   Future<PurchaseOutcome> buy(StoreOffer offer) async {

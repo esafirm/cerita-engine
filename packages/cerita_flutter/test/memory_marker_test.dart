@@ -16,8 +16,12 @@ class _StarSkin extends StorySkin {
   Widget? memoryMarker(BuildContext context, Choice choice, {required bool dark}) => const Icon(Icons.star);
 }
 
-Widget _wrap(Widget child, {StorySkin skin = const StorySkin()}) =>
-    MaterialApp(home: StorySkinScope(skin: skin, child: Scaffold(body: child)));
+Widget _wrap(Widget child, {StorySkin skin = const StorySkin()}) => MaterialApp(
+  home: StorySkinScope(
+    skin: skin,
+    child: Scaffold(body: child),
+  ),
+);
 
 final _item = ChoiceItemType.fromJson({
   "type": "CHOICE",
@@ -45,11 +49,21 @@ void main() {
   });
 
   testWidgets('skins restyle or hide the marker', (tester) async {
-    await tester.pumpWidget(_wrap(ChoiceList(item: _item, onSelected: (_) {}), skin: const _StarSkin()));
+    await tester.pumpWidget(
+      _wrap(
+        ChoiceList(item: _item, onSelected: (_) {}),
+        skin: const _StarSkin(),
+      ),
+    );
     expect(find.byIcon(Icons.star), findsOneWidget);
     expect(find.byIcon(Icons.auto_awesome), findsNothing);
 
-    await tester.pumpWidget(_wrap(ChoiceList(item: _item, onSelected: (_) {}), skin: const _NoMarkerSkin()));
+    await tester.pumpWidget(
+      _wrap(
+        ChoiceList(item: _item, onSelected: (_) {}),
+        skin: const _NoMarkerSkin(),
+      ),
+    );
     expect(find.byIcon(Icons.star), findsNothing);
     expect(find.byIcon(Icons.auto_awesome), findsNothing);
     expect(find.text('Mention the storm'), findsOneWidget);

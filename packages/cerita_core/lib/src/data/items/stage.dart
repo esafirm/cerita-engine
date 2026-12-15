@@ -15,10 +15,10 @@ class StageItemType extends ItemType {
   final int? waitMs;
 
   StageItemType.fromJson(super.json)
-      : actions = (json["actions"] as List<dynamic>? ?? const [])
-            .map((e) => StageAction.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-        waitMs = (json["wait_ms"] as num?)?.toInt();
+    : actions = (json["actions"] as List<dynamic>? ?? const [])
+          .map((e) => StageAction.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      waitMs = (json["wait_ms"] as num?)?.toInt();
 
   /// [waitMs], or the longest [StageAction.blockingMs].
   int get effectiveWaitMs =>
@@ -99,46 +99,46 @@ sealed class StageAction {
 
     return switch (action) {
       "show" => ShowAction(
-          ProfileInfo.fromIdentifier(json["profile"] as String),
-          position: position(),
-          transition: transition,
-          durationMs: durationMs,
-        ),
+        ProfileInfo.fromIdentifier(json["profile"] as String),
+        position: position(),
+        transition: transition,
+        durationMs: durationMs,
+      ),
       "hide" => HideAction(profileId(), transition: transition, durationMs: durationMs),
       "clear" => HideAction(null, transition: transition, durationMs: durationMs),
       "move" => MoveAction(profileId(), position()!, durationMs: durationMs),
       "background" => BackgroundAction(json["image"] as String?, transition: transition, durationMs: durationMs),
       "cg" => CgAction(
-          json["image"] as String?,
-          unlockId: json["unlock_id"] as String?,
-          title: LocalizedText.fromJson(json["title"]),
-          caption: LocalizedText.fromJson(json["caption"]),
-          zoom: (json["zoom"] as num?)?.toDouble(),
-          focus: CgFocus.fromName(json["focus"] as String?),
-          transition: transition,
-          durationMs: durationMs,
-        ),
+        json["image"] as String?,
+        unlockId: json["unlock_id"] as String?,
+        title: LocalizedText.fromJson(json["title"]),
+        caption: LocalizedText.fromJson(json["caption"]),
+        zoom: (json["zoom"] as num?)?.toDouble(),
+        focus: CgFocus.fromName(json["focus"] as String?),
+        transition: transition,
+        durationMs: durationMs,
+      ),
       "cg_move" => CgMoveAction(
-          zoom: (json["zoom"] as num?)?.toDouble(),
-          focus: CgFocus.fromName(json["focus"] as String?),
-          durationMs: durationMs,
-        ),
+        zoom: (json["zoom"] as num?)?.toDouble(),
+        focus: CgFocus.fromName(json["focus"] as String?),
+        durationMs: durationMs,
+      ),
       "music" => MusicAction(json["file"] as String?, fadeMs: (json["fade_ms"] as num?)?.toInt()),
       "ambience" => AmbienceAction(json["file"] as String?, fadeMs: (json["fade_ms"] as num?)?.toInt()),
       "textbox" => TextboxAction(
-          TextboxStyle.fromName(json["style"] as String?) ??
-              (throw Exception("Unknown textbox style '${json["style"]}', use 'adv' or 'nvl'")),
-        ),
+        TextboxStyle.fromName(json["style"] as String?) ??
+            (throw Exception("Unknown textbox style '${json["style"]}', use 'adv' or 'nvl'")),
+      ),
       "page" => const PageAction(),
       "sound" => SoundAction(json["file"] as String),
       "weather" => WeatherAction(json["name"] as String?),
       "shake" => ShakeAction(intensity: (json["intensity"] as num? ?? 10).toDouble(), durationMs: duration ?? 400),
       "flash" => FlashAction(color: json["color"] as String? ?? "#FFFFFF", durationMs: duration ?? 400),
       "zoom" => ZoomAction(
-          scale: (json["scale"] as num? ?? 1).toDouble(),
-          focus: position("focus") ?? SpritePosition.center,
-          durationMs: durationMs,
-        ),
+        scale: (json["scale"] as num? ?? 1).toDouble(),
+        focus: position("focus") ?? SpritePosition.center,
+        durationMs: durationMs,
+      ),
       _ => throw Exception("Unknown stage action '$action'"),
     };
   }

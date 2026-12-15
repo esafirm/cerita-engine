@@ -80,26 +80,26 @@ class CreditsList extends StatelessWidget {
     final detail = theme.textTheme.bodySmall?.copyWith(color: muted);
 
     Widget section(String title, List<Widget> entries) => Padding(
-          padding: const EdgeInsets.only(bottom: 28),
-          child: Column(
-            children: [
-              Text(title.toUpperCase(), style: heading, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              ...entries,
-            ],
-          ),
-        );
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(
+        children: [
+          Text(title.toUpperCase(), style: heading, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          ...entries,
+        ],
+      ),
+    );
 
     Widget entry(String title, List<String?> lines) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Column(
-            children: [
-              if (lines.first case final role?) Text(role, style: detail, textAlign: TextAlign.center),
-              Text(title, style: name, textAlign: TextAlign.center),
-              for (final line in lines.skip(1).nonNulls) Text(line, style: detail, textAlign: TextAlign.center),
-            ],
-          ),
-        );
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        children: [
+          if (lines.first case final role?) Text(role, style: detail, textAlign: TextAlign.center),
+          Text(title, style: name, textAlign: TextAlign.center),
+          for (final line in lines.skip(1).nonNulls) Text(line, style: detail, textAlign: TextAlign.center),
+        ],
+      ),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

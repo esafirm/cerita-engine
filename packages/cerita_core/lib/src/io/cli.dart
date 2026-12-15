@@ -83,9 +83,7 @@ Future<int> runCli(List<String> args, {required StringSink out, StringSink? err}
 
   switch (positional.first) {
     case "graph":
-      final conversations = [
-        for (final key in await loader.listConversationKeys()) await loader.loadConversation(key),
-      ];
+      final conversations = [for (final key in await loader.listConversationKeys()) await loader.loadConversation(key)];
       out.write(StoryGraph(conversations).toMermaid());
       return 0;
     case "coverage":

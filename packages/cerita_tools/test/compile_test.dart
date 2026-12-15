@@ -38,8 +38,9 @@ void main() {
   });
 
   test('a bilingual line compiles to an object of locale to text, in locales order', () {
-    final json = _compileOne(story({
-      "a.cerita": """
+    final json = _compileOne(
+      story({
+        "a.cerita": """
 @conversation index chapter="Hari 1" chapter.en="Day 1"
 nora:smile
   en: Hi
@@ -52,7 +53,8 @@ choice
 ? Tidak
   -> index
 """,
-    }, config: _bilingual));
+      }, config: _bilingual),
+    );
     expect(json["source_locale"], "id");
     expect(json["locales"], ["id", "en"]);
     expect(json["chapter"], {"id": "Hari 1", "en": "Day 1"});
@@ -64,13 +66,15 @@ choice
   });
 
   test('a held cg compiles its Gallery title and caption per locale', () {
-    final json = _compileOne(story({
-      "a.cerita": """
+    final json = _compileOne(
+      story({
+        "a.cerita": """
 @conversation index
 stage
   cg cg_storm.png unlock=cg_storm title="Badai" title.en="The Storm" caption.en="Pluit, 2 AM"
 """,
-    }, config: _bilingual));
+      }, config: _bilingual),
+    );
     final [stage] = json["conversations"] as List;
     expect(stage["actions"], [
       {
@@ -84,21 +88,28 @@ stage
   });
 
   test('expressions by name compile to <id>:<index> and the cast to profiles.json', () {
-    final result = compileStory(story({
-      "a.cerita": "@conversation index\nnora:smile\n  en: Hi\nnora\n  en: Yo\nplayer\n  en: Hey\n",
-    }, profiles: "nora:\n  id: 123aaa\n  name: Nora\n  expressions:\n    open: o.png\n    smile: s.png\n"));
+    final result = compileStory(
+      story({
+        "a.cerita": "@conversation index\nnora:smile\n  en: Hi\nnora\n  en: Yo\nplayer\n  en: Hey\n",
+      }, profiles: "nora:\n  id: 123aaa\n  name: Nora\n  expressions:\n    open: o.png\n    smile: s.png\n"),
+    );
     final items = jsonDecode(result.files["index.json"]!)["conversations"] as List;
     expect(items.map((i) => i["profile"]), ["123aaa:1", "123aaa:0", "player"]);
     expect(jsonDecode(result.files["profiles.json"]!), {
       "profiles": [
-        {"id": "123aaa", "name": "Nora", "sprites": ["o.png", "s.png"]},
+        {
+          "id": "123aaa",
+          "name": "Nora",
+          "sprites": ["o.png", "s.png"],
+        },
       ],
     });
   });
 
   test('remember compiles to meta_set and meta conditions pass through', () {
-    final json = _compileOne(story({
-      "a.cerita": """
+    final json = _compileOne(
+      story({
+        "a.cerita": """
 @conversation index
 narration [if meta.ending.end_a && !meta.flag.saw_boat]
   en: Again?
@@ -110,7 +121,8 @@ narration [if meta.ending.end_a && !meta.flag.saw_boat]
 ending end_a GOOD
   en: A
 """,
-    }));
+      }),
+    );
     final narration = (json["conversations"] as List).first;
     expect(narration["condition"], "meta.ending.end_a && !meta.flag.saw_boat");
     expect(narration["effects"], [
@@ -123,9 +135,12 @@ ending end_a GOOD
   });
 
   test('voice stays one file name, which the player tries per locale first (CE-01)', () {
-    final json = _compileOne(story({
-      "a.cerita": "@conversation index\nnora voice=vo_01.mp3\n  id: Hai\n  en: Hi\nmedia AUDIO vn_01.mp3 by=nora\n  id: Halo\n",
-    }, config: _bilingual));
+    final json = _compileOne(
+      story({
+        "a.cerita":
+            "@conversation index\nnora voice=vo_01.mp3\n  id: Hai\n  en: Hi\nmedia AUDIO vn_01.mp3 by=nora\n  id: Halo\n",
+      }, config: _bilingual),
+    );
     final [line, note] = json["conversations"] as List;
     expect(line["voice"], "vo_01.mp3");
     expect(note["uri"], "vn_01.mp3");
@@ -133,8 +148,9 @@ ending end_a GOOD
   });
 
   test('every engine item has a script form', () {
-    final json = _compileOne(story({
-      "a.cerita": """
+    final json = _compileOne(
+      story({
+        "a.cerita": """
 @conversation index
 @scene VN bg=room.png music=theme.mp3 ambience=rain.mp3 textbox=nvl
 +persistent.runs
@@ -178,9 +194,16 @@ narration label=start
   en: Shared
 return
 """,
-    }));
+      }),
+    );
     final items = json["conversations"] as List;
-    expect(json["scene"], {"mode": "VN", "background": "room.png", "music": "theme.mp3", "ambience": "rain.mp3", "textbox": "nvl"});
+    expect(json["scene"], {
+      "mode": "VN",
+      "background": "room.png",
+      "music": "theme.mp3",
+      "ambience": "rain.mp3",
+      "textbox": "nvl",
+    });
     // Effect lines that follow each other at column 0 share one SET.
     expect(items.take(2), [
       {
@@ -195,7 +218,10 @@ return
         "type": "SET",
         "id": "lucky",
         "condition": "coin == 1",
-        "effects": [{"variable": "mood", "op": "set", "value": "very happy"}, {"variable": "trust", "op": "subtract", "value": 2}],
+        "effects": [
+          {"variable": "mood", "op": "set", "value": "very happy"},
+          {"variable": "trust", "op": "subtract", "value": 2},
+        ],
       },
     ]);
     expect(items[2], {
@@ -220,7 +246,9 @@ return
         {"action": "textbox", "style": "adv"},
         {"action": "page"},
       ],
-      "effects": [{"variable": "staged", "op": "add", "value": 1}],
+      "effects": [
+        {"variable": "staged", "op": "add", "value": 1},
+      ],
     });
     expect(items[3]["choices"], [
       {"text": "Again", "once": true, "target": "#hub"},
@@ -247,8 +275,9 @@ clues:
   harbor_log:
     title: Harbor log
 """;
-    final project = story({
-      "a.cerita": """
+    final project = story(
+      {
+        "a.cerita": """
 @conversation index
 clue pier_photo
 choice
@@ -276,7 +305,10 @@ ending caught GOOD label=caught
   id: Ketahuan
   en: Caught
 """,
-    }, config: _bilingual, clues: clues);
+      },
+      config: _bilingual,
+      clues: clues,
+    );
     final result = compileStory(project);
     expect(result.diagnostics.items, isEmpty);
     expect(jsonDecode(result.files["clues.json"]!), {
@@ -297,10 +329,14 @@ ending caught GOOD label=caught
     final items = (jsonDecode(result.files["index.json"]!) as Map)["conversations"] as List;
     expect(items[0], {
       "type": "SET",
-      "effects": [{"variable": "clue_pier_photo", "op": "set", "value": true}],
+      "effects": [
+        {"variable": "clue_pier_photo", "op": "set", "value": true},
+      ],
     });
     final harbor = (items[1]["choices"] as List).first as Map;
-    expect(harbor["effects"], [{"variable": "clue_harbor_log", "op": "set", "value": true}]);
+    expect(harbor["effects"], [
+      {"variable": "clue_harbor_log", "op": "set", "value": true},
+    ]);
     expect(items[2], {
       "type": "CHOICE",
       "id": "ask",
@@ -311,11 +347,22 @@ ending caught GOOD label=caught
       "timeout_ms": 20000,
       "retries": 1,
       "responses": [
-        {"clue": "harbor_log", "effects": [{"variable": "trust", "op": "subtract", "value": 2}], "target": "#caught"},
+        {
+          "clue": "harbor_log",
+          "effects": [
+            {"variable": "trust", "op": "subtract", "value": 2},
+          ],
+          "target": "#caught",
+        },
         {"clue": "pier_photo"},
       ],
       "retry": {},
-      "fallback": {"effects": [{"variable": "trust", "op": "subtract", "value": 5}], "target": "#caught"},
+      "fallback": {
+        "effects": [
+          {"variable": "trust", "op": "subtract", "value": 5},
+        ],
+        "target": "#caught",
+      },
       "timeout": {"target": "#caught"},
     });
 
@@ -328,22 +375,27 @@ ending caught GOOD label=caught
   });
 
   test('[offstage] compiles to "offstage": true and has no position', () {
-    final json = _compileOne(story({
-      "a.cerita": "@conversation index\nnora:smile [offstage] voice=tape.mp3\n  en: Hello?\nnora\n  en: Hi\n",
-    }));
+    final json = _compileOne(
+      story({"a.cerita": "@conversation index\nnora:smile [offstage] voice=tape.mp3\n  en: Hello?\nnora\n  en: Hi\n"}),
+    );
     final [offstage, onStage] = json["conversations"] as List;
     expect(offstage["offstage"], isTrue);
     expect(offstage["voice"], "tape.mp3");
     expect(onStage.containsKey("offstage"), isFalse);
 
     final result = compileStory(story({"a.cerita": "@conversation index\nnora [offstage] [left]\n  en: Hi\n"}));
-    expect(result.diagnostics.sorted().map((d) => d.format()), ["a.cerita:2: error: An [offstage] line has no position"]);
+    expect(result.diagnostics.sorted().map((d) => d.format()), [
+      "a.cerita:2: error: An [offstage] line has no position",
+    ]);
   });
 
   test('a choice timeout and [default] compile to timeout_ms and default_choice', () {
-    final json = _compileOne(story({
-      "a.cerita": "@conversation index\nchoice PICK timeout=10s\n  en: Pick\n? A\n  value 1\n? B [default]\n  value b\n",
-    }));
+    final json = _compileOne(
+      story({
+        "a.cerita":
+            "@conversation index\nchoice PICK timeout=10s\n  en: Pick\n? A\n  value 1\n? B [default]\n  value b\n",
+      }),
+    );
     final choice = (json["conversations"] as List).single;
     expect(choice["timeout_ms"], 10000);
     expect(choice["default_choice"], 1);
@@ -351,10 +403,13 @@ ending caught GOOD label=caught
   });
 
   test('[silent] marks one option and a silent choice marks them all', () {
-    final json = _compileOne(story({
-      "a.cerita": "@conversation index\nchoice PICK\n  en: Pick\n? Say hi\n? Say nothing [silent]\n"
-          "choice silent\n  en: Reply?\n? Type \"sorry\"\n? Close the app\n",
-    }));
+    final json = _compileOne(
+      story({
+        "a.cerita":
+            "@conversation index\nchoice PICK\n  en: Pick\n? Say hi\n? Say nothing [silent]\n"
+            "choice silent\n  en: Reply?\n? Type \"sorry\"\n? Close the app\n",
+      }),
+    );
     final [one, all] = json["conversations"] as List;
     expect(one["variable"], "PICK");
     expect(one.containsKey("silent"), isFalse);
@@ -364,10 +419,13 @@ ending caught GOOD label=caught
   });
 
   test('`silent` on a choice line is a keyword: never a variable, and a silent choice needs none', () {
-    final json = _compileOne(story({
-      "a.cerita": "@conversation index\nchoice silent by=nora timeout=5s\n  en: Reply?\n? Ok\n"
-          "choice PICK silent\n  en: Pick\n? A\n",
-    }));
+    final json = _compileOne(
+      story({
+        "a.cerita":
+            "@conversation index\nchoice silent by=nora timeout=5s\n  en: Reply?\n? Ok\n"
+            "choice PICK silent\n  en: Pick\n? A\n",
+      }),
+    );
     final [bySpeaker, named] = json["conversations"] as List;
     expect(bySpeaker["silent"], isTrue);
     expect(bySpeaker.containsKey("variable"), isFalse);
@@ -376,14 +434,13 @@ ending caught GOOD label=caught
     expect(named["silent"], isTrue);
 
     final result = compileStory(story({"a.cerita": "@conversation index\nchoice silent silent\n  en: Pick\n? A\n"}));
-    expect(result.diagnostics.sorted().map((d) => d.format()),
-        ["a.cerita:2: error: `silent` is a keyword here, name the variable differently"]);
+    expect(result.diagnostics.sorted().map((d) => d.format()), [
+      "a.cerita:2: error: `silent` is a keyword here, name the variable differently",
+    ]);
   });
 
   test('ring= makes a CALL scene ring in, and only a CALL scene', () {
-    final json = _compileOne(story({
-      "a.cerita": "@conversation index\n@scene CALL ring=ring.mp3\nnora\n  en: Hi\n",
-    }));
+    final json = _compileOne(story({"a.cerita": "@conversation index\n@scene CALL ring=ring.mp3\nnora\n  en: Hi\n"}));
     expect(json["scene"], {"mode": "CALL", "ring": "ring.mp3"});
     expect(core.Scene.fromJson(json["scene"] as Map<String, dynamic>).ring, "ring.mp3");
 
@@ -392,9 +449,9 @@ ending caught GOOD label=caught
   });
 
   test('fails without output on syntax errors and unknown speakers or expressions', () {
-    final result = compileStory(story({
-      "a.cerita": "@conversation index\nnora:sad\n  en: Hi\nbob\n  en: Hi\nwait soon\n",
-    }));
+    final result = compileStory(
+      story({"a.cerita": "@conversation index\nnora:sad\n  en: Hi\nbob\n  en: Hi\nwait soon\n"}),
+    );
     expect(result.ok, isFalse);
     expect(result.files, isEmpty);
     expect(result.diagnostics.sorted().map((d) => d.format()), [

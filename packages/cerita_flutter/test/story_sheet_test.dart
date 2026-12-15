@@ -24,10 +24,12 @@ void main() {
     tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => DefaultAssetBundle(bundle: _PixelBundle(), child: child!),
-      home: const Scaffold(body: SizedBox.expand()),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => DefaultAssetBundle(bundle: _PixelBundle(), child: child!),
+        home: const Scaffold(body: SizedBox.expand()),
+      ),
+    );
     return tester.element(find.byType(Scaffold));
   }
 
@@ -76,22 +78,26 @@ void main() {
   testWidgets('a picture grows out of its thumbnail and shrinks back into it', (tester) async {
     await pumpHost(tester);
     const thumbnail = Rect.fromLTWH(40, 500, 120, 90);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => DefaultAssetBundle(bundle: _PixelBundle(), child: child!),
-      home: Scaffold(
-        body: Stack(children: [
-          Positioned.fromRect(
-            rect: thumbnail,
-            child: Builder(
-              builder: (thumb) => GestureDetector(
-                onTap: () => ImageViewerPage.open(thumb, "photo.png", from: thumb),
-                child: const ColoredBox(color: Colors.red),
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => DefaultAssetBundle(bundle: _PixelBundle(), child: child!),
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned.fromRect(
+                rect: thumbnail,
+                child: Builder(
+                  builder: (thumb) => GestureDetector(
+                    onTap: () => ImageViewerPage.open(thumb, "photo.png", from: thumb),
+                    child: const ColoredBox(color: Colors.red),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ]),
+        ),
       ),
-    ));
+    );
     Rect flight() => tester.getRect(find.byKey(ImageViewerPage.flightKey));
 
     await tester.tapAt(thumbnail.center);

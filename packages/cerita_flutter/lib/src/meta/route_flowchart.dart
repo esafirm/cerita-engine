@@ -34,9 +34,8 @@ class RouteFlowchart extends StatelessWidget {
 
   const RouteFlowchart({super.key, required this.map, required this.meta, required this.onSelect, this.onReplay});
 
-  bool _reached(RouteNode node) => node.isEnding
-      ? meta.unlockedEndingIds.contains(node.id)
-      : meta.unlockedCheckpoints.containsKey(node.id);
+  bool _reached(RouteNode node) =>
+      node.isEnding ? meta.unlockedEndingIds.contains(node.id) : meta.unlockedCheckpoints.containsKey(node.id);
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +58,10 @@ class RouteFlowchart extends StatelessWidget {
         // The gaps between the columns of a full line, or the left margin with one column.
         final lineLeft = (width - columns * nodeWidth - (columns - 1) * columnGap) / 2;
         final gutters = columns > 1
-            ? [for (var column = 1; column < columns; column++) lineLeft + column * (nodeWidth + columnGap) - columnGap / 2]
+            ? [
+                for (var column = 1; column < columns; column++)
+                  lineLeft + column * (nodeWidth + columnGap) - columnGap / 2,
+              ]
             : [lineLeft - columnGap / 2];
         double gutterNear(double x) =>
             gutters.reduce((best, gutter) => (gutter - x).abs() < (best - x).abs() ? gutter : best);
@@ -122,9 +124,8 @@ class RouteFlowchart extends StatelessWidget {
           return path;
         }
 
-        final lines = [
-          for (final (from, to) in map.edges) (edge(from, to), _reached(from) && _reached(to)),
-        ]..sort((a, b) => (a.$2 ? 1 : 0) - (b.$2 ? 1 : 0));
+        final lines = [for (final (from, to) in map.edges) (edge(from, to), _reached(from) && _reached(to))]
+          ..sort((a, b) => (a.$2 ? 1 : 0) - (b.$2 ? 1 : 0));
 
         return SingleChildScrollView(
           child: SizedBox(
@@ -180,7 +181,10 @@ class RouteFlowchart extends StatelessWidget {
       if (node.ending case final ending?) {
         final localized = ending.localized(language.localizer);
         final badge = measure(language.strings.endingBadge(localized.category), EndingBadge.textStyle, wraps: false);
-        content = max(content, badge + EndingBadge.padding.vertical + 4 + measure(localized.title, styles.small, maxLines: 2));
+        content = max(
+          content,
+          badge + EndingBadge.padding.vertical + 4 + measure(localized.title, styles.small, maxLines: 2),
+        );
       } else {
         final (chapter, title, found) = checkpointTextOf(node);
         content = max(
@@ -204,11 +208,7 @@ class RouteFlowchart extends StatelessWidget {
     return (chapter, conversation.title, endings.isEmpty ? null : language.strings.endingsFound(found, endings.length));
   }
 
-  Widget _node(
-    BuildContext context,
-    RouteNode node,
-    (String, String?, String?) Function(RouteNode) checkpointTextOf,
-  ) {
+  Widget _node(BuildContext context, RouteNode node, (String, String?, String?) Function(RouteNode) checkpointTextOf) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final language = StoryLanguage.of(context);
@@ -216,23 +216,30 @@ class RouteFlowchart extends StatelessWidget {
     final styles = _Styles.of(context);
 
     Widget card({required Widget child, Color? color, VoidCallback? onTap, String? label}) => Semantics(
-          label: label,
-          button: onTap != null,
-          child: Card(
-            margin: EdgeInsets.zero,
-            color: color,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(padding: _nodePadding, child: Center(child: child)),
-            ),
+      label: label,
+      button: onTap != null,
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: color,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: _nodePadding,
+            child: Center(child: child),
           ),
-        );
+        ),
+      ),
+    );
 
     final locked = scheme.surfaceContainerHighest.withAlpha(140);
     if (!_reached(node)) {
       return node.isEnding
-          ? card(color: locked, label: strings.lockedEnding, child: Icon(Icons.lock_outline, color: scheme.outline))
+          ? card(
+              color: locked,
+              label: strings.lockedEnding,
+              child: Icon(Icons.lock_outline, color: scheme.outline),
+            )
           : card(
               color: locked,
               label: strings.notReachedYet,
@@ -253,7 +260,10 @@ class RouteFlowchart extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            FittedBox(fit: BoxFit.scaleDown, child: EndingBadge(category: localized.category)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: EndingBadge(category: localized.category),
+            ),
             const SizedBox(height: 4),
             Text(
               localized.title,

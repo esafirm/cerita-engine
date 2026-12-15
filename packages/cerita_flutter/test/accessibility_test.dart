@@ -80,14 +80,19 @@ void main() {
   largeTextTests();
 
   StorySetup setupFor(Map<String, Map<String, dynamic>> story, {StoryStorage? storage}) => StorySetup(
-        config: const LoaderConfig(),
-        loader: FakeEngineLoader(story),
-        storage: storage ?? InMemoryStoryStorage(),
-        audio: SilentAudio.new,
-      );
+    config: const LoaderConfig(),
+    loader: FakeEngineLoader(story),
+    storage: storage ?? InMemoryStoryStorage(),
+    audio: SilentAudio.new,
+  );
 
   Future<void> pump(WidgetTester tester, Widget home) async {
-    await tester.pumpWidget(DefaultAssetBundle(bundle: _PixelBundle(), child: MaterialApp(home: home)));
+    await tester.pumpWidget(
+      DefaultAssetBundle(
+        bundle: _PixelBundle(),
+        child: MaterialApp(home: home),
+      ),
+    );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
   }
@@ -128,7 +133,9 @@ void main() {
     await tester.pumpWidget(
       DefaultAssetBundle(
         bundle: _PixelBundle(),
-        child: MaterialApp(home: StoryScreen(setup: setupFor(_chatStory, storage: storage))),
+        child: MaterialApp(
+          home: StoryScreen(setup: setupFor(_chatStory, storage: storage)),
+        ),
       ),
     );
     for (var i = 0; i < 100 && find.text("yes").evaluate().isEmpty; i++) {
@@ -228,11 +235,11 @@ void largeTextTests() {
   }
 
   StorySetup setupFor(Map<String, Map<String, dynamic>> story, {StoryStorage? storage}) => StorySetup(
-        config: const LoaderConfig(),
-        loader: FakeEngineLoader(story),
-        storage: storage ?? InMemoryStoryStorage(),
-        audio: SilentAudio.new,
-      );
+    config: const LoaderConfig(),
+    loader: FakeEngineLoader(story),
+    storage: storage ?? InMemoryStoryStorage(),
+    audio: SilentAudio.new,
+  );
 
   testWidgets('large text: the VN stage, a choice and the menu', (tester) async {
     await atLargeText(tester, StoryScreen(setup: setupFor(_vnStory)));
@@ -289,7 +296,9 @@ void largeTextTests() {
     await tester.pumpWidget(
       DefaultAssetBundle(
         bundle: _PixelBundle(),
-        child: MaterialApp(home: StoryScreen(setup: setupFor(_chatStory, storage: storage))),
+        child: MaterialApp(
+          home: StoryScreen(setup: setupFor(_chatStory, storage: storage)),
+        ),
       ),
     );
     for (var i = 0; i < 100 && find.text("yes").evaluate().isEmpty; i++) {

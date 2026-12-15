@@ -15,14 +15,18 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "tasya", "name": "Tasya", "sprites": ["tasya.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-        clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "tasya",
+          "name": "Tasya",
+          "sprites": ["tasya.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+    clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -58,18 +62,27 @@ const _clues = {
   ],
 };
 
-Map<String, dynamic> _conversation(List<Map<String, dynamic>> items,
-        {String? chapter, bool checkpoint = false, String mode = "VN"}) =>
-    {
-      "conversation_id": "cvn",
-      "chapter": ?chapter,
-      "checkpoint": checkpoint,
-      "scene": {"mode": mode, if (mode == "CHAT") "channel_id": "thread_tasya"},
-      "conversations": items,
-    };
+Map<String, dynamic> _conversation(
+  List<Map<String, dynamic>> items, {
+  String? chapter,
+  bool checkpoint = false,
+  String mode = "VN",
+}) => {
+  "conversation_id": "cvn",
+  "chapter": ?chapter,
+  "checkpoint": checkpoint,
+  "scene": {"mode": mode, if (mode == "CHAT") "channel_id": "thread_tasya"},
+  "conversations": items,
+};
 
-Map<String, dynamic> _text(String text, {String? id, String? condition, List<Map<String, dynamic>>? effects}) =>
-    {"type": "TEXT", "id": ?id, "text": text, "profile": "tasya:0", "condition": ?condition, "effects": ?effects};
+Map<String, dynamic> _text(String text, {String? id, String? condition, List<Map<String, dynamic>>? effects}) => {
+  "type": "TEXT",
+  "id": ?id,
+  "text": text,
+  "profile": "tasya:0",
+  "condition": ?condition,
+  "effects": ?effects,
+};
 
 Map<String, dynamic> _award(String clue) => {"variable": "clue_$clue", "op": "set", "value": true};
 
@@ -78,47 +91,71 @@ const _endWrong = {"type": "ENDING", "ending_id": "wrong", "title": "Wrong", "ca
 /// Tasya asks which clue proves Sekar knew. One retry. The unsent message is right, the pier photo gets a
 /// specific dismissive reply that leads back to the question.
 Map<String, dynamic> _question({int retries = 1, Map<String, dynamic>? retry, int? timeoutMs}) => {
-      "type": "CHOICE",
-      "id": "ask",
-      "source": "clues",
-      "text": "What makes you think Sekar knew?",
-      "profile": "tasya:0",
-      "variable": "presented",
-      "retries": retries,
-      "timeout_ms": ?timeoutMs,
-      "responses": [
-        {"clue": "unsent_message", "effects": [{"variable": "trust", "op": "add", "value": 1}], "target": "#right"},
-        {"clue": "pier_photo", "target": "#pier"},
+  "type": "CHOICE",
+  "id": "ask",
+  "source": "clues",
+  "text": "What makes you think Sekar knew?",
+  "profile": "tasya:0",
+  "variable": "presented",
+  "retries": retries,
+  "timeout_ms": ?timeoutMs,
+  "responses": [
+    {
+      "clue": "unsent_message",
+      "effects": [
+        {"variable": "trust", "op": "add", "value": 1},
       ],
-      "retry": ?retry,
-      "fallback": {"effects": [{"variable": "trust", "op": "subtract", "value": 5}], "target": "#wrong"},
-      "timeout": {"target": "#late"},
-    };
+      "target": "#right",
+    },
+    {"clue": "pier_photo", "target": "#pier"},
+  ],
+  "retry": ?retry,
+  "fallback": {
+    "effects": [
+      {"variable": "trust", "op": "subtract", "value": 5},
+    ],
+    "target": "#wrong",
+  },
+  "timeout": {"target": "#late"},
+};
 
 Map<String, Map<String, dynamic>> _story({Map<String, dynamic>? question, bool award = true}) => {
-      "index": _conversation([
-        _text("Day two.", effects: [if (award) ...[_award("pier_photo"), _award("unsent_message")]]),
+  "index": _conversation([
+    _text(
+      "Day two.",
+      effects: [
+        if (award) ...[_award("pier_photo"), _award("unsent_message")],
+      ],
+    ),
+    {
+      "type": "CHOICE",
+      "text": "Check the receipt?",
+      "choices": [
         {
-          "type": "CHOICE",
-          "text": "Check the receipt?",
-          "choices": [
-            {"text": "Yes", "effects": [_award("receipt")]},
-            {"text": "No"},
-          ],
+          "text": "Yes",
+          "effects": [_award("receipt")],
         },
-        question ?? _question(),
-        _text("Fine, try again.", id: "try_again"),
-        {"type": "JUMP", "target": "#ask"},
-        _text("Just a pier.", id: "pier"),
-        {"type": "JUMP", "target": "#ask"},
-        _text("You're right.", id: "right"),
-        _text("Too slow.", id: "late"),
-        {"id": "wrong", ..._endWrong},
-      ], chapter: "Day 2"),
-    };
+        {"text": "No"},
+      ],
+    },
+    question ?? _question(),
+    _text("Fine, try again.", id: "try_again"),
+    {"type": "JUMP", "target": "#ask"},
+    _text("Just a pier.", id: "pier"),
+    {"type": "JUMP", "target": "#ask"},
+    _text("You're right.", id: "right"),
+    _text("Too slow.", id: "late"),
+    {"id": "wrong", ..._endWrong},
+  ], chapter: "Day 2"),
+};
 
-Future<RealFsseEngine> _start(Map<String, Map<String, dynamic>> files,
-    {StoryStorage? storage, SaveSlot? save, Checkpoint? checkpoint, EngineListener? listener}) async {
+Future<RealFsseEngine> _start(
+  Map<String, Map<String, dynamic>> files, {
+  StoryStorage? storage,
+  SaveSlot? save,
+  Checkpoint? checkpoint,
+  EngineListener? listener,
+}) async {
   final engine = RealFsseEngine(_FakeEngineLoader(files), storage: storage, listener: listener);
   await engine.start(save: save, checkpoint: checkpoint);
   return engine;
@@ -150,8 +187,22 @@ void main() {
     });
 
     test('a clue needs an id and a title', () {
-      expect(() => ClueCatalog.fromJson({"clues": [{"title": "x"}]}), throwsFormatException);
-      expect(() => ClueCatalog.fromJson({"clues": [{"id": "x"}]}), throwsFormatException);
+      expect(
+        () => ClueCatalog.fromJson({
+          "clues": [
+            {"title": "x"},
+          ],
+        }),
+        throwsFormatException,
+      );
+      expect(
+        () => ClueCatalog.fromJson({
+          "clues": [
+            {"id": "x"},
+          ],
+        }),
+        throwsFormatException,
+      );
     });
 
     test('the file loader reads clues.json when it exists', () async {
@@ -261,7 +312,10 @@ void main() {
       expect(engine.dataMap["presented"], "unsent_message");
       expect(engine.dataMap["trust"], 1);
       final reply = engine.history[engine.history.length - 2];
-      expect((reply.isPlayer, reply.clueId, reply.playerText), (true, "unsent_message", const LocalizedText("Unsent message")));
+      expect(
+        (reply.isPlayer, reply.clueId, reply.playerText),
+        (true, "unsent_message", const LocalizedText("Unsent message")),
+      );
       expect(TranscriptEntry.fromJson(jsonDecode(jsonEncode(reply.toJson()))).clueId, "unsent_message");
     });
 
@@ -367,44 +421,63 @@ void main() {
     });
 
     test('undeclared clues, bad ids and bad evidence questions', () async {
-      final issues = await lint({
-        "index": _conversation([
-          _text("?", condition: "clue_boat == true", effects: [
-            for (final clue in ["pier_photo", "harbor_log", "receipt", "unsent_message"]) _award(clue),
+      final issues = await lint(
+        {
+          "index": _conversation([
+            _text(
+              "?",
+              condition: "clue_boat == true",
+              effects: [
+                for (final clue in ["pier_photo", "harbor_log", "receipt", "unsent_message"]) _award(clue),
+              ],
+            ),
+            {
+              "type": "CHOICE",
+              "source": "clues",
+              "text": "?",
+              "default_choice": 0,
+              "retries": -1,
+              "responses": [
+                {"clue": "pier"},
+                {"clue": "pier"},
+              ],
+            },
+            {"type": "CHOICE", "source": "clues", "text": "?"},
           ]),
-          {
-            "type": "CHOICE",
-            "source": "clues",
-            "text": "?",
-            "default_choice": 0,
-            "retries": -1,
-            "responses": [{"clue": "pier"}, {"clue": "pier"}],
-          },
-          {"type": "CHOICE", "source": "clues", "text": "?"},
+        },
+        clues: {
+          "clues": [
+            ..._clues["clues"] as List,
+            {"id": "bad id", "title": "x"},
+            {"id": "receipt", "title": "x"},
+          ],
+        },
+      );
+      expect(
+        issues,
+        containsAll([
+          "error   clues.json  Clue id 'bad id' can only use letters, digits and _",
+          "error   clues.json  Duplicate clue id 'receipt'",
+          "error   index.json #0  Clue 'boat' isn't declared in clues.json (used as 'clue_boat')",
+          "error   index.json #1  An evidence question takes no default_choice. Use a timeout outcome",
+          "error   index.json #1  retries can't be negative",
+          "error   index.json #1 responses[1]  Two responses for clue 'pier'",
+          "error   index.json #1 responses[0]  Clue 'pier' isn't declared in clues.json",
+          "error   index.json #1  No clue with a response can be found before this evidence question",
+          "error   index.json #2  Evidence question without responses",
         ]),
-      }, clues: {
-        "clues": [..._clues["clues"] as List, {"id": "bad id", "title": "x"}, {"id": "receipt", "title": "x"}],
-      });
-      expect(issues, containsAll([
-        "error   clues.json  Clue id 'bad id' can only use letters, digits and _",
-        "error   clues.json  Duplicate clue id 'receipt'",
-        "error   index.json #0  Clue 'boat' isn't declared in clues.json (used as 'clue_boat')",
-        "error   index.json #1  An evidence question takes no default_choice. Use a timeout outcome",
-        "error   index.json #1  retries can't be negative",
-        "error   index.json #1 responses[1]  Two responses for clue 'pier'",
-        "error   index.json #1 responses[0]  Clue 'pier' isn't declared in clues.json",
-        "error   index.json #1  No clue with a response can be found before this evidence question",
-        "error   index.json #2  Evidence question without responses",
-      ]));
+      );
     });
 
     test('a clue counts when awarded earlier, before the conversation or in a called one', () async {
       Map<String, dynamic> ask(String clue) => {
-            "type": "CHOICE",
-            "source": "clues",
-            "text": "?",
-            "responses": [{"clue": clue}],
-          };
+        "type": "CHOICE",
+        "source": "clues",
+        "text": "?",
+        "responses": [
+          {"clue": clue},
+        ],
+      };
       final issues = await lint({
         "index": _conversation([
           {"type": "CALL", "target": "shared"},
@@ -413,8 +486,14 @@ void main() {
           _text("Later.", effects: [_award("unsent_message")]),
           {"type": "JUMP", "target": "day3"},
         ]),
-        "shared": _conversation([_text("Here.", effects: [_award("receipt"), _award("pier_photo")])]),
-        "day3": _conversation([ask("pier_photo"), ask("harbor_log"), _text("x", effects: [_award("harbor_log")])]),
+        "shared": _conversation([
+          _text("Here.", effects: [_award("receipt"), _award("pier_photo")]),
+        ]),
+        "day3": _conversation([
+          ask("pier_photo"),
+          ask("harbor_log"),
+          _text("x", effects: [_award("harbor_log")]),
+        ]),
       });
       final answers = issues.where((issue) => issue.contains("before this evidence question")).toList();
       expect(answers, [
@@ -426,7 +505,13 @@ void main() {
     test('without clues.json, clue_ variables are ordinary', () async {
       final issues = await lint({
         "index": _conversation([
-          _text("?", condition: "clue_count > 1", effects: [{"variable": "clue_count", "op": "add", "value": 1}]),
+          _text(
+            "?",
+            condition: "clue_count > 1",
+            effects: [
+              {"variable": "clue_count", "op": "add", "value": 1},
+            ],
+          ),
         ]),
       }, clues: null);
       expect(issues, isEmpty);
@@ -434,12 +519,15 @@ void main() {
 
     test('the graph shows evidence outcomes', () async {
       final links = StoryLink.of(Conversation.fromJson(_story()["index"]!, key: "index")).toList();
-      expect([for (final link in links) (link.target, link.label)], containsAll([
-        ("#right", "Present unsent_message"),
-        ("#pier", "Present pier_photo"),
-        ("#wrong", null),
-        ("#late", "time out"),
-      ]));
+      expect(
+        [for (final link in links) (link.target, link.label)],
+        containsAll([
+          ("#right", "Present unsent_message"),
+          ("#pier", "Present pier_photo"),
+          ("#wrong", null),
+          ("#late", "time out"),
+        ]),
+      );
     });
   });
 }

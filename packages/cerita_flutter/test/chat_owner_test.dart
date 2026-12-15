@@ -27,19 +27,22 @@ void main() {
     await storage.saveSettings(const PlayerSettings(textMsPerChar: 0));
     final setup = StorySetup(
       config: const LoaderConfig(),
-      loader: _ChannelLoader({
-        "index": {
-          "conversation_id": "cvn",
-          "scene": {"mode": "CHAT", "channel_id": "nora_miki"},
-          "conversations": [
-            _text("you there?", "miki"),
-            _text("yeah. what's up", "nora"),
-            {..._text("ok", "nora"), "typing_delay_ms": 800},
-            _text("they called me", "miki"),
-            {"type": "INPUT", "text": "Reply", "variable": "R"},
-          ],
+      loader: _ChannelLoader(
+        {
+          "index": {
+            "conversation_id": "cvn",
+            "scene": {"mode": "CHAT", "channel_id": "nora_miki"},
+            "conversations": [
+              _text("you there?", "miki"),
+              _text("yeah. what's up", "nora"),
+              {..._text("ok", "nora"), "typing_delay_ms": 800},
+              _text("they called me", "miki"),
+              {"type": "INPUT", "text": "Reply", "variable": "R"},
+            ],
+          },
         },
-      }, [Channel(id: "nora_miki", name: "Miki", members: members, owner: owner)]),
+        [Channel(id: "nora_miki", name: "Miki", members: members, owner: owner)],
+      ),
       storage: storage,
       audio: SilentAudio.new,
     );
@@ -58,7 +61,10 @@ void main() {
   }
 
   bool outgoing(WidgetTester tester, String text) => find
-      .ancestor(of: find.text(text), matching: find.byWidgetPredicate((w) => w is Align && w.alignment == Alignment.centerRight))
+      .ancestor(
+        of: find.text(text),
+        matching: find.byWidgetPredicate((w) => w is Align && w.alignment == Alignment.centerRight),
+      )
       .evaluate()
       .isNotEmpty;
 

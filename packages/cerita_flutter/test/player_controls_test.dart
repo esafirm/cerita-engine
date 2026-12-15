@@ -194,8 +194,12 @@ void main() {
   });
 
   testWidgets('chat pacing speeds up typing, down to instant', (tester) async {
-    Map<String, dynamic> message(String text) =>
-        {"type": "TEXT", "text": text, "profile": "nora:0", "typing_delay_ms": 2000};
+    Map<String, dynamic> message(String text) => {
+      "type": "TEXT",
+      "text": text,
+      "profile": "nora:0",
+      "typing_delay_ms": 2000,
+    };
     final storage = InMemoryStoryStorage();
     await storage.saveSettings(const PlayerSettings(chatPacing: 0.5));
     final setup = StorySetup(
@@ -267,11 +271,16 @@ void main() {
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final prefs = PlayerPrefs(InMemoryStoryStorage());
-    final language = StoryLanguage(locale: "en", locales: const StoryLocales(locales: ["en", "id"]));
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => StoryLanguageScope(language: language, child: child!),
-      home: SettingsScreen(settings: prefs),
-    ));
+    final language = StoryLanguage(
+      locale: "en",
+      locales: const StoryLocales(locales: ["en", "id"]),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => StoryLanguageScope(language: language, child: child!),
+        home: SettingsScreen(settings: prefs),
+      ),
+    );
     await tester.pumpAndSettle();
 
     Future<void> expectOneLine(String row, String value) async {
@@ -320,25 +329,31 @@ void main() {
   testWidgets('save slots list the quick save, with stage thumbnails for VN saves', (tester) async {
     final storage = InMemoryStoryStorage();
     SaveSlot slot(int id, Scene scene, StageState stage) => SaveSlot(
-          slotId: id,
-          conversationKey: "index",
-          dialogIndex: 1,
-          dataMap: const {},
-          history: const [],
-          updatedAt: DateTime(2026),
-          scene: scene,
-          stage: stage,
-          chapter: const LocalizedText("Prologue"),
-        );
-    await storage.saveSlot(slot(
-      SaveSlot.quickSlotId,
-      const Scene(),
-      StageState(sprites: {SpritePosition.center: ProfileInfo.fromIdentifier("nora:0")}),
-    ));
+      slotId: id,
+      conversationKey: "index",
+      dialogIndex: 1,
+      dataMap: const {},
+      history: const [],
+      updatedAt: DateTime(2026),
+      scene: scene,
+      stage: stage,
+      chapter: const LocalizedText("Prologue"),
+    );
+    await storage.saveSlot(
+      slot(
+        SaveSlot.quickSlotId,
+        const Scene(),
+        StageState(sprites: {SpritePosition.center: ProfileInfo.fromIdentifier("nora:0")}),
+      ),
+    );
     await storage.saveSlot(slot(1, const Scene(mode: SceneMode.chat), StageState()));
     final setup = StorySetup(config: const LoaderConfig(), loader: FakeEngineLoader(_story), storage: storage);
 
-    await tester.pumpWidget(MaterialApp(home: SaveSlotsScreen(setup: setup, onLoad: (_) {})));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SaveSlotsScreen(setup: setup, onLoad: (_) {}),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text("Quick save"), findsOneWidget);
@@ -349,22 +364,26 @@ void main() {
 
   testWidgets('a save made under a held CG shows the CG and the weather in its thumbnail', (tester) async {
     final storage = InMemoryStoryStorage();
-    await storage.saveSlot(SaveSlot(
-      slotId: 2,
-      conversationKey: "index",
-      dialogIndex: 1,
-      dataMap: const {},
-      history: const [],
-      updatedAt: DateTime(2026),
-      scene: const Scene(),
-      stage: StageState(weather: "rain", cg: "cg_storm.png", cgZoom: 1.3, cgFocus: CgFocus.right),
-    ));
+    await storage.saveSlot(
+      SaveSlot(
+        slotId: 2,
+        conversationKey: "index",
+        dialogIndex: 1,
+        dataMap: const {},
+        history: const [],
+        updatedAt: DateTime(2026),
+        scene: const Scene(),
+        stage: StageState(weather: "rain", cg: "cg_storm.png", cgZoom: 1.3, cgFocus: CgFocus.right),
+      ),
+    );
     final setup = StorySetup(config: const LoaderConfig(), loader: FakeEngineLoader(_story), storage: storage);
 
     await tester.pumpWidget(
       DefaultAssetBundle(
         bundle: _PixelBundle(),
-        child: MaterialApp(home: SaveSlotsScreen(setup: setup, onLoad: (_) {})),
+        child: MaterialApp(
+          home: SaveSlotsScreen(setup: setup, onLoad: (_) {}),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -381,15 +400,21 @@ void main() {
     final storage = InMemoryStoryStorage();
     final setup = StorySetup(config: const LoaderConfig(), loader: FakeEngineLoader(_story), storage: storage);
     var saves = 0;
-    Future<void> save(int id) => storage.saveSlot(SaveSlot(
-          slotId: id,
-          conversationKey: "index",
-          dialogIndex: ++saves,
-          dataMap: const {},
-          history: const [],
-          updatedAt: DateTime(2026),
-        ));
-    await tester.pumpWidget(MaterialApp(home: SaveSlotsScreen(setup: setup, onSave: save, slots: const [1, 2])));
+    Future<void> save(int id) => storage.saveSlot(
+      SaveSlot(
+        slotId: id,
+        conversationKey: "index",
+        dialogIndex: ++saves,
+        dataMap: const {},
+        history: const [],
+        updatedAt: DateTime(2026),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SaveSlotsScreen(setup: setup, onSave: save, slots: const [1, 2]),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text("Slot 3"), findsNothing);
 

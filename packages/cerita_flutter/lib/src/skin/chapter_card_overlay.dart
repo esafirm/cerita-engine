@@ -116,8 +116,9 @@ class _ChapterCardOverlayState extends State<ChapterCardOverlay> with SingleTick
 
   @override
   Widget build(BuildContext context) {
-    final card =
-        widget.conversation.chapter == null ? null : StorySkin.of(context).chapterCard(context, widget.conversation);
+    final card = widget.conversation.chapter == null
+        ? null
+        : StorySkin.of(context).chapterCard(context, widget.conversation);
     return Stack(
       fit: StackFit.expand,
       children: [

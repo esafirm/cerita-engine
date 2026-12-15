@@ -8,14 +8,22 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "nora", "name": "Nora", "sprites": ["a.png"]},
-            {"id": "miki", "name": "Miki", "sprites": ["c.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "nora",
+          "name": "Nora",
+          "sprites": ["a.png"],
+        },
+        {
+          "id": "miki",
+          "name": "Miki",
+          "sprites": ["c.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -25,8 +33,12 @@ class _FakeEngineLoader extends EngineLoader {
   Future<List<String>> listConversationKeys() async => files.keys.toList();
 }
 
-Map<String, dynamic> _text(String text, {String profile = "nora:0", String? voice}) =>
-    {"type": "TEXT", "text": text, "profile": profile, "voice": ?voice};
+Map<String, dynamic> _text(String text, {String profile = "nora:0", String? voice}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": profile,
+  "voice": ?voice,
+};
 
 Map<String, dynamic> _stage(List<Map<String, dynamic>> actions) => {"type": "STAGE", "actions": actions};
 
@@ -59,8 +71,10 @@ void main() {
     });
 
     test('unknown tags, bad values and stray closings are shown as written', () {
-      expect(TextMarkup.plain("{draft} {color=red}x{/color} {/b} {size=big}y {w=soon}"),
-          "{draft} {color=red}x{/color} {/b} {size=big}y {w=soon}");
+      expect(
+        TextMarkup.plain("{draft} {color=red}x{/color} {/b} {size=big}y {w=soon}"),
+        "{draft} {color=red}x{/color} {/b} {size=big}y {w=soon}",
+      );
       expect(TextMarkup.parse("{draft}{b}x").tokens, [
         const MarkupText("{draft}", MarkupStyle()),
         const MarkupText("x", MarkupStyle(bold: true)),
@@ -74,24 +88,26 @@ void main() {
     });
 
     test('tags in a typed name are shown as written, and choice tags stay out of the reply', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": {
-          "conversation_id": "cvn",
-          "scene": {"mode": "VN"},
-          "conversations": [
-            {"type": "INPUT", "text": "Name?", "variable": "NAME"},
-            _text("Hi {b}{{NAME}}{/b}"),
-            {
-              "type": "CHOICE",
-              "text": "Pick",
-              "variable": "PICK",
-              "choices": [
-                {"text": "{i}Wave{/i} at {{NAME}}"},
-              ],
-            },
-          ],
-        },
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": {
+            "conversation_id": "cvn",
+            "scene": {"mode": "VN"},
+            "conversations": [
+              {"type": "INPUT", "text": "Name?", "variable": "NAME"},
+              _text("Hi {b}{{NAME}}{/b}"),
+              {
+                "type": "CHOICE",
+                "text": "Pick",
+                "variable": "PICK",
+                "choices": [
+                  {"text": "{i}Wave{/i} at {{NAME}}"},
+                ],
+              },
+            ],
+          },
+        }),
+      );
       await engine.next();
       final hi = await engine.next(prevResult: const ItemResult.input("NAME", "{w}Bo{color=#FF0000}"));
       expect(TextMarkup.parse(hi.getText()!).tokens, [
@@ -109,23 +125,33 @@ void main() {
 
   group('NVL page', () {
     test('starts with the conversation, a switch to NVL and a page action', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": {
-          "conversation_id": "cvn",
-          "scene": {"mode": "VN", "textbox": "nvl"},
-          "conversations": [
-            _text("one"),
-            _stage([{"action": "page"}]),
-            _text("two"),
-            _stage([{"action": "textbox", "style": "adv"}]),
-            _text("three"),
-            _stage([{"action": "textbox", "style": "nvl"}]),
-            _text("four"),
-            _stage([{"action": "textbox", "style": "nvl"}]),
-            _text("five"),
-          ],
-        },
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": {
+            "conversation_id": "cvn",
+            "scene": {"mode": "VN", "textbox": "nvl"},
+            "conversations": [
+              _text("one"),
+              _stage([
+                {"action": "page"},
+              ]),
+              _text("two"),
+              _stage([
+                {"action": "textbox", "style": "adv"},
+              ]),
+              _text("three"),
+              _stage([
+                {"action": "textbox", "style": "nvl"},
+              ]),
+              _text("four"),
+              _stage([
+                {"action": "textbox", "style": "nvl"},
+              ]),
+              _text("five"),
+            ],
+          },
+        }),
+      );
 
       await engine.next();
       expect(engine.stage.textbox, TextboxStyle.nvl);
@@ -165,19 +191,21 @@ void main() {
 
   group('Audio', () {
     test('scene and stage ambience, and music fades', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": {
-          "conversation_id": "cvn",
-          "scene": {"mode": "VN", "music": "theme.mp3", "ambience": "rain.mp3"},
-          "conversations": [
-            _text("one"),
-            _stage([
-              {"action": "music", "file": "night.mp3", "fade_ms": 3000},
-              {"action": "ambience", "file": null},
-            ]),
-          ],
-        },
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": {
+            "conversation_id": "cvn",
+            "scene": {"mode": "VN", "music": "theme.mp3", "ambience": "rain.mp3"},
+            "conversations": [
+              _text("one"),
+              _stage([
+                {"action": "music", "file": "night.mp3", "fade_ms": 3000},
+                {"action": "ambience", "file": null},
+              ]),
+            ],
+          },
+        }),
+      );
       await engine.next();
       expect(engine.stage.ambience, "rain.mp3");
       final stage = await engine.next() as StageItemType;
@@ -192,22 +220,29 @@ void main() {
       expect(settings.voiceVolumeOf("nora"), 0.5);
       expect(settings.voiceVolumeOf(null), 0.5);
       expect(PlayerSettings.fromJson(settings.toJson()), settings);
-      expect(PlayerSettings.fromJson({"voice_volumes": {"miki": 3}}).voiceVolumes, {"miki": 1.0});
+      expect(
+        PlayerSettings.fromJson({
+          "voice_volumes": {"miki": 3},
+        }).voiceVolumes,
+        {"miki": 1.0},
+      );
       expect(const PlayerSettings().toJson().containsKey("voice_volumes"), isFalse);
     });
 
     test('the catalog lists voiced characters', () async {
-      final catalog = await StoryCatalog.load(_FakeEngineLoader({
-        "index": {
-          "conversation_id": "cvn",
-          "conversations": [
-            _text("a", profile: "miki:0", voice: "m1.mp3"),
-            _text("b", profile: "nora:0"),
-            _text("c", profile: "player", voice: "p.mp3"),
-            _text("d", profile: "miki:0", voice: "m2.mp3"),
-          ],
-        },
-      }));
+      final catalog = await StoryCatalog.load(
+        _FakeEngineLoader({
+          "index": {
+            "conversation_id": "cvn",
+            "conversations": [
+              _text("a", profile: "miki:0", voice: "m1.mp3"),
+              _text("b", profile: "nora:0"),
+              _text("c", profile: "player", voice: "p.mp3"),
+              _text("d", profile: "miki:0", voice: "m2.mp3"),
+            ],
+          },
+        }),
+      );
       expect(catalog.voicedProfiles, ["miki"]);
     });
   });

@@ -50,24 +50,24 @@ class Profile {
   }) : _json = null;
 
   Profile._fromJson(Map<String, dynamic> json, Localizer localizer)
-      : id = json["id"] as String,
-        name = localizer.required(json, "name"),
-        handle = json["handle"] as String?,
-        bio = localizer.json(json["bio"]),
-        avatar = json["avatar"] as String?,
-        sprites = [for (final sprite in json["sprites"] as List<dynamic>? ?? const []) sprite.toString()],
-        height = (json["height"] as num?)?.toDouble(),
-        head = SpriteHead.fromJson(json["head"]),
-        _json = json;
+    : id = json["id"] as String,
+      name = localizer.required(json, "name"),
+      handle = json["handle"] as String?,
+      bio = localizer.json(json["bio"]),
+      avatar = json["avatar"] as String?,
+      sprites = [for (final sprite in json["sprites"] as List<dynamic>? ?? const []) sprite.toString()],
+      height = (json["height"] as num?)?.toDouble(),
+      head = SpriteHead.fromJson(json["head"]),
+      _json = json;
 
   factory Profile.fromJson(Map<String, dynamic> json, {Localizer localizer = const Localizer()}) =>
       Profile._fromJson(json, localizer);
 
   /// The same profile with [name] and [bio] in [localizer]'s language.
   Profile localized(Localizer localizer) => switch (_json) {
-        final json? => Profile._fromJson(json, localizer),
-        null => this,
-      };
+    final json? => Profile._fromJson(json, localizer),
+    null => this,
+  };
 
   bool get isPlayer => id == ProfileInfo.playerId;
 
@@ -97,9 +97,9 @@ class SpriteHead {
   const SpriteHead({required this.top, required this.chin});
 
   static SpriteHead? fromJson(Object? json) => switch (json) {
-        {"top": final num top, "chin": final num chin} => SpriteHead(top: top.toDouble(), chin: chin.toDouble()),
-        _ => null,
-      };
+    {"top": final num top, "chin": final num chin} => SpriteHead(top: top.toDouble(), chin: chin.toDouble()),
+    _ => null,
+  };
 
   Map<String, dynamic> toJson() => {"top": top, "chin": chin};
 }

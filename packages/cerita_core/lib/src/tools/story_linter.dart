@@ -145,7 +145,9 @@ class StoryLinter {
     final byKey = {for (final conversation in conversations) conversation.key: conversation};
     final profilesById = {for (final profile in profiles.profiles) profile.id: profile};
     final channelIds = {for (final channel in channels) channel.id};
-    final linksByKey = {for (final conversation in conversations) conversation.key: StoryLink.of(conversation).toList()};
+    final linksByKey = {
+      for (final conversation in conversations) conversation.key: StoryLink.of(conversation).toList(),
+    };
     final idsByKey = {
       for (final conversation in conversations)
         conversation.key: {for (final item in conversation.conversations) ?item.id},

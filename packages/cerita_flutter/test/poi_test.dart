@@ -316,9 +316,15 @@ void main() {
 
   testWidgets('a hidden character plays its exit transition, or leaves at once when instant', (tester) async {
     await tester.pumpWidget(_wrap(Poi(actors: [_actor("nora", SpritePosition.center)])));
-    await tester.pumpWidget(_wrap(Poi(
-      direction: _direction([{"action": "hide", "profile": "nora", "transition": "slide_left", "duration_ms": 800}]),
-    )));
+    await tester.pumpWidget(
+      _wrap(
+        Poi(
+          direction: _direction([
+            {"action": "hide", "profile": "nora", "transition": "slide_left", "duration_ms": 800},
+          ]),
+        ),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey("nora")), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 500));
@@ -331,17 +337,21 @@ void main() {
 
   testWidgets('weather, shake, flash and zoom render', (tester) async {
     await tester.pumpWidget(_wrap(const Poi()));
-    await tester.pumpWidget(_wrap(Poi(
-      weather: "rain",
-      zoom: 1.3,
-      zoomFocus: SpritePosition.left,
-      direction: _direction([
-        {"action": "shake", "intensity": 8},
-        {"action": "flash", "color": "#FF0000"},
-        {"action": "weather", "name": "rain"},
-        {"action": "zoom", "scale": 1.3, "focus": "left"},
-      ]),
-    )));
+    await tester.pumpWidget(
+      _wrap(
+        Poi(
+          weather: "rain",
+          zoom: 1.3,
+          zoomFocus: SpritePosition.left,
+          direction: _direction([
+            {"action": "shake", "intensity": 8},
+            {"action": "flash", "color": "#FF0000"},
+            {"action": "weather", "name": "rain"},
+            {"action": "zoom", "scale": 1.3, "focus": "left"},
+          ]),
+        ),
+      ),
+    );
     expect(find.byType(WeatherLayer), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byWidgetPredicate((w) => w is ColoredBox && w.color.r == 1 && w.color.a > 0), findsOneWidget);
@@ -358,51 +368,60 @@ void main() {
     Widget wrap(Poi poi) => DefaultAssetBundle(bundle: bundle, child: _wrap(poi));
 
     await tester.pumpWidget(wrap(const Poi()));
-    await tester.pumpWidget(wrap(Poi(
-      weather: "snow",
-      cg: "cg.png",
-      cgZoom: 1.5,
-      cgFocus: CgFocus.right,
-      direction: _direction([
-        {"action": "shake", "intensity": 8},
-        {"action": "flash", "color": "#FF0000"},
-        {"action": "cg", "image": "cg.png", "focus": "left"},
-        {"action": "cg_move", "zoom": 1.5, "focus": "right", "duration_ms": 4000},
-      ]),
-    )));
+    await tester.pumpWidget(
+      wrap(
+        Poi(
+          weather: "snow",
+          cg: "cg.png",
+          cgZoom: 1.5,
+          cgFocus: CgFocus.right,
+          direction: _direction([
+            {"action": "shake", "intensity": 8},
+            {"action": "flash", "color": "#FF0000"},
+            {"action": "cg", "image": "cg.png", "focus": "left"},
+            {"action": "cg_move", "zoom": 1.5, "focus": "right", "duration_ms": 4000},
+          ]),
+        ),
+      ),
+    );
     // Flutter already cuts animation times to a twentieth with reduced motion, so the flash is over in 20 ms.
     await tester.pump(const Duration(milliseconds: 5));
     final shake = find.descendant(of: find.byType(Poi), matching: find.byType(Transform)).first;
     expect(tester.widget<Transform>(shake).transform.getTranslation().x, 0);
-    final flash =
-        tester.widget<ColoredBox>(find.byWidgetPredicate((w) => w is ColoredBox && w.color.r == 1 && w.color.a > 0));
+    final flash = tester.widget<ColoredBox>(
+      find.byWidgetPredicate((w) => w is ColoredBox && w.color.r == 1 && w.color.a > 0),
+    );
     expect(flash.color.a, lessThanOrEqualTo(0.3));
-    final camera =
-        tester.widget<Transform>(find.descendant(of: find.byType(CgLayer), matching: find.byType(Transform)).first);
+    final camera = tester.widget<Transform>(
+      find.descendant(of: find.byType(CgLayer), matching: find.byType(Transform)).first,
+    );
     expect((camera.transform.getMaxScaleOnAxis(), camera.alignment), (1.5, Alignment.centerRight));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.binding.hasScheduledFrame, isFalse, reason: "the weather doesn't fall");
   });
 
   testWidgets('a CG covers the stage and its camera pans on under the lines that follow', (tester) async {
-    Transform camera() => tester.widget<Transform>(
-          find.descendant(of: find.byType(CgLayer), matching: find.byType(Transform)).first,
-        );
+    Transform camera() =>
+        tester.widget<Transform>(find.descendant(of: find.byType(CgLayer), matching: find.byType(Transform)).first);
     double zoom() => camera().transform.getMaxScaleOnAxis();
     // The image never loads: only the camera is under test.
     final bundle = _SlowBundle();
     Widget wrap(Poi poi) => DefaultAssetBundle(bundle: bundle, child: _wrap(poi));
 
     await tester.pumpWidget(wrap(const Poi()));
-    await tester.pumpWidget(wrap(Poi(
-      cg: "cg.png",
-      cgZoom: 1.5,
-      cgFocus: CgFocus.right,
-      direction: _direction([
-        {"action": "cg", "image": "cg.png", "focus": "left", "duration_ms": 500},
-        {"action": "cg_move", "zoom": 1.5, "focus": "right", "duration_ms": 4000},
-      ]),
-    )));
+    await tester.pumpWidget(
+      wrap(
+        Poi(
+          cg: "cg.png",
+          cgZoom: 1.5,
+          cgFocus: CgFocus.right,
+          direction: _direction([
+            {"action": "cg", "image": "cg.png", "focus": "left", "duration_ms": 500},
+            {"action": "cg_move", "zoom": 1.5, "focus": "right", "duration_ms": 4000},
+          ]),
+        ),
+      ),
+    );
     expect(find.descendant(of: find.byType(CgLayer), matching: find.byType(Image)), findsOneWidget);
     expect(zoom(), 1, reason: "the move starts from the framing the cg action gave");
     expect(camera().alignment, Alignment.centerLeft);
@@ -416,11 +435,15 @@ void main() {
     expect(zoom(), 1.5);
     expect(camera().alignment, Alignment.centerRight);
 
-    await tester.pumpWidget(wrap(Poi(
-      direction: _direction([
-        {"action": "cg", "image": null, "transition": "fade_black", "duration_ms": 400},
-      ]),
-    )));
+    await tester.pumpWidget(
+      wrap(
+        Poi(
+          direction: _direction([
+            {"action": "cg", "image": null, "transition": "fade_black", "duration_ms": 400},
+          ]),
+        ),
+      ),
+    );
     expect(zoom(), 1.5, reason: "a leaving CG keeps its camera");
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(CgLayer), matching: find.byType(Image)), findsNothing);

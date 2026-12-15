@@ -37,14 +37,14 @@ class _EndingViewState extends State<EndingView> {
 
   /// Runs [leave], after the credits when they roll after this ending.
   VoidCallback _leave(VoidCallback leave) => () {
-        final ending = widget.ending;
-        final rolls = ending != null && (widget.credits?.rollsAfter(ending.endingId) ?? false);
-        if (rolls) {
-          setState(() => _afterCredits = leave);
-        } else {
-          leave();
-        }
-      };
+    final ending = widget.ending;
+    final rolls = ending != null && (widget.credits?.rollsAfter(ending.endingId) ?? false);
+    if (rolls) {
+      setState(() => _afterCredits = leave);
+    } else {
+      leave();
+    }
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -112,15 +112,20 @@ class EndingBadge extends StatelessWidget {
   const EndingBadge({super.key, required this.category});
 
   static const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 4);
-  static const textStyle = TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 1.2, fontSize: 12);
+  static const textStyle = TextStyle(
+    color: Colors.white,
+    fontWeight: FontWeight.bold,
+    letterSpacing: 1.2,
+    fontSize: 12,
+  );
 
   static Color colorOf(EndingCategory category) => switch (category) {
-        EndingCategory.trueEnding => const Color(0xFFE0A100),
-        EndingCategory.good => const Color(0xFF2E9E5B),
-        EndingCategory.normal => const Color(0xFF5B7DB1),
-        EndingCategory.bad => const Color(0xFFC0392B),
-        EndingCategory.secret => const Color(0xFF8E44AD),
-      };
+    EndingCategory.trueEnding => const Color(0xFFE0A100),
+    EndingCategory.good => const Color(0xFF2E9E5B),
+    EndingCategory.normal => const Color(0xFF5B7DB1),
+    EndingCategory.bad => const Color(0xFFC0392B),
+    EndingCategory.secret => const Color(0xFF8E44AD),
+  };
 
   @override
   Widget build(BuildContext context) {

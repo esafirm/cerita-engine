@@ -286,9 +286,9 @@ class _NextIndicatorState extends State<_NextIndicator> with SingleTickerProvide
     final bob = _bob;
     if (!widget.active || bob == null || _reduced) return icon;
     return SlideTransition(
-      position: bob.drive(CurveTween(curve: Curves.easeInOut)).drive(
-        Tween(begin: Offset.zero, end: const Offset(0, 0.25)),
-      ),
+      position: bob
+          .drive(CurveTween(curve: Curves.easeInOut))
+          .drive(Tween(begin: Offset.zero, end: const Offset(0, 0.25))),
       child: icon,
     );
   }

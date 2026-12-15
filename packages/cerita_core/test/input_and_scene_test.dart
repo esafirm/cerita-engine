@@ -70,7 +70,10 @@ void main() {
     test('saves and rollback frames keep the status, hidden included', () {
       for (final json in [
         {"mode": "CHAT", "status": null},
-        {"mode": "CHAT", "status": {"id": "daring", "en": "online"}},
+        {
+          "mode": "CHAT",
+          "status": {"id": "daring", "en": "online"},
+        },
         {"mode": "CHAT"},
       ]) {
         final scene = Scene.fromJson(json);

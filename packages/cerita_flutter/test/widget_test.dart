@@ -50,10 +50,11 @@ void main() {
       await tester.pump();
       expect(styleOf('Night falls.')?.fontStyle, FontStyle.italic);
 
-      await tester.pumpWidget(_wrap(const StorySkinScope(
-        skin: _UprightSkin(),
-        child: DialogueBox('Night falls.', italic: true, instant: true),
-      )));
+      await tester.pumpWidget(
+        _wrap(
+          const StorySkinScope(skin: _UprightSkin(), child: DialogueBox('Night falls.', italic: true, instant: true)),
+        ),
+      );
       await tester.pump();
       expect(styleOf('Night falls.')?.fontStyle, isNot(FontStyle.italic));
       expect(styleOf('Night falls.')?.color, Colors.lightBlue);
@@ -62,16 +63,16 @@ void main() {
 
   group('ChoiceList', () {
     ChoiceItemType choiceItem({int? timeoutMs}) => ChoiceItemType.fromJson({
-          "type": "CHOICE",
-          "text": "Reply?",
-          "timeout_ms": ?timeoutMs,
-          "default_choice": 1,
-          "choices": [
-            {"text": "Kind"},
-            {"text": "Rude"},
-            {"text": "Secret", "condition": "has_photo"},
-          ],
-        }).withAvailability((condition) => condition == null);
+      "type": "CHOICE",
+      "text": "Reply?",
+      "timeout_ms": ?timeoutMs,
+      "default_choice": 1,
+      "choices": [
+        {"text": "Kind"},
+        {"text": "Rude"},
+        {"text": "Secret", "condition": "has_photo"},
+      ],
+    }).withAvailability((condition) => condition == null);
 
     testWidgets('locked choices show a lock and ignore taps', (tester) async {
       final selected = <String>[];

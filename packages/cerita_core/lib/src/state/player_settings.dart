@@ -59,19 +59,18 @@ class PlayerSettings {
     Map<String, double>? voiceVolumes,
     String? locale,
     bool? developerTools,
-  }) =>
-      PlayerSettings(
-        textMsPerChar: textMsPerChar ?? this.textMsPerChar,
-        autoDelayMs: autoDelayMs ?? this.autoDelayMs,
-        skipUnread: skipUnread ?? this.skipUnread,
-        chatPacing: chatPacing ?? this.chatPacing,
-        musicVolume: musicVolume ?? this.musicVolume,
-        soundVolume: soundVolume ?? this.soundVolume,
-        voiceVolume: voiceVolume ?? this.voiceVolume,
-        voiceVolumes: voiceVolumes ?? this.voiceVolumes,
-        locale: locale ?? this.locale,
-        developerTools: developerTools ?? this.developerTools,
-      );
+  }) => PlayerSettings(
+    textMsPerChar: textMsPerChar ?? this.textMsPerChar,
+    autoDelayMs: autoDelayMs ?? this.autoDelayMs,
+    skipUnread: skipUnread ?? this.skipUnread,
+    chatPacing: chatPacing ?? this.chatPacing,
+    musicVolume: musicVolume ?? this.musicVolume,
+    soundVolume: soundVolume ?? this.soundVolume,
+    voiceVolume: voiceVolume ?? this.voiceVolume,
+    voiceVolumes: voiceVolumes ?? this.voiceVolumes,
+    locale: locale ?? this.locale,
+    developerTools: developerTools ?? this.developerTools,
+  );
 
   factory PlayerSettings.fromJson(Map<String, dynamic> json) {
     const defaults = PlayerSettings();
@@ -86,7 +85,9 @@ class PlayerSettings {
       soundVolume: volume("sound_volume", defaults.soundVolume),
       voiceVolume: volume("voice_volume", defaults.voiceVolume),
       voiceVolumes: {
-        for (final MapEntry(:key, :value) in Map<String, dynamic>.from(json["voice_volumes"] as Map? ?? const {}).entries)
+        for (final MapEntry(:key, :value) in Map<String, dynamic>.from(
+          json["voice_volumes"] as Map? ?? const {},
+        ).entries)
           key: clamp(value, 1),
       },
       locale: json["locale"] as String?,
@@ -95,17 +96,17 @@ class PlayerSettings {
   }
 
   Map<String, dynamic> toJson() => {
-        "text_ms_per_char": textMsPerChar,
-        "auto_delay_ms": autoDelayMs,
-        "skip_unread": skipUnread,
-        "chat_pacing": chatPacing,
-        "music_volume": musicVolume,
-        "sound_volume": soundVolume,
-        "voice_volume": voiceVolume,
-        if (voiceVolumes.isNotEmpty) "voice_volumes": voiceVolumes,
-        if (locale != null) "locale": locale,
-        if (developerTools) "developer_tools": true,
-      };
+    "text_ms_per_char": textMsPerChar,
+    "auto_delay_ms": autoDelayMs,
+    "skip_unread": skipUnread,
+    "chat_pacing": chatPacing,
+    "music_volume": musicVolume,
+    "sound_volume": soundVolume,
+    "voice_volume": voiceVolume,
+    if (voiceVolumes.isNotEmpty) "voice_volumes": voiceVolumes,
+    if (locale != null) "locale": locale,
+    if (developerTools) "developer_tools": true,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -126,15 +127,15 @@ class PlayerSettings {
 
   @override
   int get hashCode => Object.hash(
-        textMsPerChar,
-        autoDelayMs,
-        skipUnread,
-        chatPacing,
-        musicVolume,
-        soundVolume,
-        voiceVolume,
-        locale,
-        developerTools,
-        Object.hashAllUnordered(voiceVolumes.entries.map((entry) => Object.hash(entry.key, entry.value))),
-      );
+    textMsPerChar,
+    autoDelayMs,
+    skipUnread,
+    chatPacing,
+    musicVolume,
+    soundVolume,
+    voiceVolume,
+    locale,
+    developerTools,
+    Object.hashAllUnordered(voiceVolumes.entries.map((entry) => Object.hash(entry.key, entry.value))),
+  );
 }

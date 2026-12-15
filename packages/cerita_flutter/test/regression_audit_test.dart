@@ -13,11 +13,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: RouteFlowchart(
-            map: RouteMap(const StoryGraph([])),
-            meta: GlobalMetaState(),
-            onSelect: (_) {},
-          ),
+          body: RouteFlowchart(map: RouteMap(const StoryGraph([])), meta: GlobalMetaState(), onSelect: (_) {}),
         ),
       ),
     );
@@ -73,11 +69,23 @@ void main() {
     final first = InputItemType.fromJson({"type": "INPUT", "text": "First?", "variable": "A"});
     final second = InputItemType.fromJson({"type": "INPUT", "text": "Second?", "variable": "B"});
 
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: InputPrompt(item: first, onSubmit: (_) {}))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InputPrompt(item: first, onSubmit: (_) {}),
+        ),
+      ),
+    );
     await tester.enterText(find.byType(TextField), "hello");
     expect(find.text("hello"), findsOneWidget);
 
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: InputPrompt(item: second, onSubmit: (_) {}))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: InputPrompt(item: second, onSubmit: (_) {}),
+        ),
+      ),
+    );
     expect(find.text("hello"), findsNothing);
   });
 
@@ -332,47 +340,50 @@ void main() {
     controller.dispose();
   });
 
-  test('entering a ringing call updates autosave to the ringing call instead of keeping a stale deferred slot', () async {
-    final storage = InMemoryStoryStorage();
-    final settings = PlayerPrefs(storage);
-    await settings.update(const PlayerSettings(skipUnread: true));
-    final controller = StoryController(
-      loader: FakeEngineLoader({
-        "index": {
-          "conversation_id": "index",
-          "scene": {"mode": "VN"},
-          "conversations": [
-            {"type": "TEXT", "text": "Line 1"},
-            {"type": "TEXT", "text": "Line 2"},
-            {"type": "JUMP", "target": "call_in"},
-          ],
-        },
-        "call_in": {
-          "conversation_id": "call_in",
-          "scene": {"mode": "CALL", "ring": "ring.mp3"},
-          "conversations": [
-            {"type": "TEXT", "text": "Hello?"},
-          ],
-        },
-      }),
-      storage: storage,
-      config: const LoaderConfig(),
-      settings: settings,
-      audio: SilentAudio(),
-    );
-    await controller.start();
-    controller.toggleSkip();
-    await controller.advance(); // Line 2 buffered in _pendingAutoSave
-    controller.toggleSkip(); // Stop skip before entering ringing call
-    await controller.advance(); // Enters call_in and rings
+  test(
+    'entering a ringing call updates autosave to the ringing call instead of keeping a stale deferred slot',
+    () async {
+      final storage = InMemoryStoryStorage();
+      final settings = PlayerPrefs(storage);
+      await settings.update(const PlayerSettings(skipUnread: true));
+      final controller = StoryController(
+        loader: FakeEngineLoader({
+          "index": {
+            "conversation_id": "index",
+            "scene": {"mode": "VN"},
+            "conversations": [
+              {"type": "TEXT", "text": "Line 1"},
+              {"type": "TEXT", "text": "Line 2"},
+              {"type": "JUMP", "target": "call_in"},
+            ],
+          },
+          "call_in": {
+            "conversation_id": "call_in",
+            "scene": {"mode": "CALL", "ring": "ring.mp3"},
+            "conversations": [
+              {"type": "TEXT", "text": "Hello?"},
+            ],
+          },
+        }),
+        storage: storage,
+        config: const LoaderConfig(),
+        settings: settings,
+        audio: SilentAudio(),
+      );
+      await controller.start();
+      controller.toggleSkip();
+      await controller.advance(); // Line 2 buffered in _pendingAutoSave
+      controller.toggleSkip(); // Stop skip before entering ringing call
+      await controller.advance(); // Enters call_in and rings
 
-    expect(controller.callState, CallState.ringing);
-    await controller.flushPendingAutoSave();
-    final auto = (await storage.loadSlot(SaveSlot.autoSlotId))!;
-    expect(auto.conversationKey, "call_in");
-    expect(auto.dialogIndex, 0);
-    controller.dispose();
-  });
+      expect(controller.callState, CallState.ringing);
+      await controller.flushPendingAutoSave();
+      final auto = (await storage.loadSlot(SaveSlot.autoSlotId))!;
+      expect(auto.conversationKey, "call_in");
+      expect(auto.dialogIndex, 0);
+      controller.dispose();
+    },
+  );
 }
 
 class _CountingStorage extends InMemoryStoryStorage {

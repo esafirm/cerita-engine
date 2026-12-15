@@ -620,7 +620,8 @@ class IndonesianCeritaStrings extends CeritaStrings {
   @override
   String get allEndings => "Semua ending";
   @override
-  String endingBadge(EndingCategory category) => "ENDING ${switch (category) {
+  String endingBadge(EndingCategory category) =>
+      "ENDING ${switch (category) {
         EndingCategory.trueEnding => "SEJATI",
         EndingCategory.good => "BAIK",
         EndingCategory.normal => "BIASA",

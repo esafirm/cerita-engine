@@ -46,10 +46,10 @@ class Effect {
   }
 
   num _number(dynamic raw) => switch (raw) {
-        num n => n,
-        String s => num.tryParse(s) ?? 0,
-        _ => 0,
-      };
+    num n => n,
+    String s => num.tryParse(s) ?? 0,
+    _ => 0,
+  };
 }
 
 enum EffectOp {

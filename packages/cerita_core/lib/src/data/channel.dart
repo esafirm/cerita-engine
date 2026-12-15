@@ -16,25 +16,25 @@ class Channel {
   final Map<String, dynamic>? _json;
 
   const Channel({required this.id, required this.name, this.avatar, this.status, this.members = const [], this.owner})
-      : _json = null;
+    : _json = null;
 
   Channel._fromJson(Map<String, dynamic> json, Localizer localizer)
-      : id = json["id"] as String,
-        name = localizer.required(json, "name"),
-        avatar = json["avatar"] as String?,
-        status = localizer.json(json["status"]),
-        members = [for (final member in json["members"] as List<dynamic>? ?? const []) member.toString()],
-        owner = json["owner"] as String?,
-        _json = json;
+    : id = json["id"] as String,
+      name = localizer.required(json, "name"),
+      avatar = json["avatar"] as String?,
+      status = localizer.json(json["status"]),
+      members = [for (final member in json["members"] as List<dynamic>? ?? const []) member.toString()],
+      owner = json["owner"] as String?,
+      _json = json;
 
   factory Channel.fromJson(Map<String, dynamic> json, {Localizer localizer = const Localizer()}) =>
       Channel._fromJson(json, localizer);
 
   /// The same channel with [name] and [status] in [localizer]'s language.
   Channel localized(Localizer localizer) => switch (_json) {
-        final json? => Channel._fromJson(json, localizer),
-        null => this,
-      };
+    final json? => Channel._fromJson(json, localizer),
+    null => this,
+  };
 
   static List<Channel> listFromJson(Map<String, dynamic> json) {
     final list = json["channels"] as List<dynamic>? ?? const [];

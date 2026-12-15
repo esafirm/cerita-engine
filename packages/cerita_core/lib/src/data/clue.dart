@@ -52,10 +52,9 @@ class Clue {
   String get variable => "$variablePrefix$id";
 
   /// The clue a `clue_<id>` [variable] name stands for, or null for other names.
-  static String? idOf(String variable) =>
-      variable.startsWith(variablePrefix) && variable.length > variablePrefix.length
-          ? variable.substring(variablePrefix.length)
-          : null;
+  static String? idOf(String variable) => variable.startsWith(variablePrefix) && variable.length > variablePrefix.length
+      ? variable.substring(variablePrefix.length)
+      : null;
 }
 
 /// Clues declared under one chapter, in file order.
@@ -78,13 +77,10 @@ class ClueCatalog {
 
   const ClueCatalog(this.clues, {this.showCounts = false});
 
-  factory ClueCatalog.fromJson(Map<String, dynamic> json) => ClueCatalog(
-        [
-          for (final (index, raw) in (json["clues"] as List<dynamic>? ?? const []).indexed)
-            Clue.fromJson(Map<String, dynamic>.from(raw as Map), index: index),
-        ],
-        showCounts: json["show_counts"] as bool? ?? false,
-      );
+  factory ClueCatalog.fromJson(Map<String, dynamic> json) => ClueCatalog([
+    for (final (index, raw) in (json["clues"] as List<dynamic>? ?? const []).indexed)
+      Clue.fromJson(Map<String, dynamic>.from(raw as Map), index: index),
+  ], showCounts: json["show_counts"] as bool? ?? false);
 
   bool get isEmpty => clues.isEmpty;
 
@@ -105,9 +101,7 @@ class ClueCatalog {
         byChapter.putIfAbsent(chapter, () => []).add(clue);
       }
     }
-    final groups = [
-      for (final MapEntry(:key, :value) in byChapter.entries) ClueGroup(key, value),
-    ];
+    final groups = [for (final MapEntry(:key, :value) in byChapter.entries) ClueGroup(key, value)];
     return [...groups.reversed, if (loose != null) ClueGroup(null, loose)];
   }
 }

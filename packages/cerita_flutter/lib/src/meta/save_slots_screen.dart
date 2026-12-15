@@ -29,8 +29,10 @@ class _SaveSlotsScreenState extends State<SaveSlotsScreen> {
   late Future<List<SaveSlot>> _slots = widget.setup.storage.listSlots();
 
   /// For the thumbnails. Null if the story can't be loaded, then the thumbnails show the mode only.
-  late final Future<ProfileData?> _profiles =
-      widget.setup.loader.initialLoad().then<ProfileData?>((package) => package.profiles).catchError((_) => null);
+  late final Future<ProfileData?> _profiles = widget.setup.loader
+      .initialLoad()
+      .then<ProfileData?>((package) => package.profiles)
+      .catchError((_) => null);
 
   late Future<List<Object?>> _loaded = Future.wait([_slots, _profiles]);
 
@@ -46,15 +48,15 @@ class _SaveSlotsScreenState extends State<SaveSlotsScreen> {
   String _two(int value) => value.toString().padLeft(2, "0");
 
   String _name(int id, CeritaStrings strings) => switch (id) {
-        SaveSlot.autoSlotId => strings.autosave,
-        SaveSlot.quickSlotId => strings.quickSave,
-        _ => strings.slot(id),
-      };
+    SaveSlot.autoSlotId => strings.autosave,
+    SaveSlot.quickSlotId => strings.quickSave,
+    _ => strings.slot(id),
+  };
 
   void _reload() => setState(() {
-        _slots = widget.setup.storage.listSlots();
-        _loaded = Future.wait([_slots, _profiles]);
-      });
+    _slots = widget.setup.storage.listSlots();
+    _loaded = Future.wait([_slots, _profiles]);
+  });
 
   /// Asks before [action] replaces or removes the save in a slot. True when the player agrees.
   Future<bool> _confirm(String title, String body, String action) async {
@@ -103,7 +105,10 @@ class _SaveSlotsScreenState extends State<SaveSlotsScreen> {
           final data = snapshot.data!;
           final slots = {for (final slot in data[0] as List<SaveSlot>) slot.slotId: slot};
           final profiles = data[1] as ProfileData?;
-          final ids = [if (!_saving) ...[SaveSlot.autoSlotId, SaveSlot.quickSlotId], ...widget.slots];
+          final ids = [
+            if (!_saving) ...[SaveSlot.autoSlotId, SaveSlot.quickSlotId],
+            ...widget.slots,
+          ];
           return ListView(
             padding: const EdgeInsets.all(12),
             children: [
@@ -175,15 +180,12 @@ class SaveThumbnail extends StatelessWidget {
     if (slot == null || stage == null || mode != SceneMode.vn) {
       child = ColoredBox(
         color: scheme.surfaceContainerHighest,
-        child: Icon(
-          switch (slot) {
-            null => Icons.bookmark_outline,
-            _ when mode == SceneMode.chat => Icons.chat_bubble_outline,
-            _ when mode == SceneMode.call => Icons.call_outlined,
-            _ => Icons.auto_stories_outlined,
-          },
-          color: scheme.outline,
-        ),
+        child: Icon(switch (slot) {
+          null => Icons.bookmark_outline,
+          _ when mode == SceneMode.chat => Icons.chat_bubble_outline,
+          _ when mode == SceneMode.call => Icons.call_outlined,
+          _ => Icons.auto_stories_outlined,
+        }, color: scheme.outline),
       );
     } else {
       final config = setup.config;

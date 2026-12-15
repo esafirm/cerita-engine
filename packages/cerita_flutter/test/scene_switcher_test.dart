@@ -21,9 +21,9 @@ class _SceneState extends State<_Scene> {
 }
 
 Widget _switcher(String scene, SceneMode mode, Widget child) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: SceneSwitcher(scene: scene, mode: mode, child: child),
-    );
+  textDirection: TextDirection.ltr,
+  child: SceneSwitcher(scene: scene, mode: mode, child: child),
+);
 
 void main() {
   testWidgets('the outgoing scene keeps its state during the transition', (tester) async {
@@ -44,11 +44,8 @@ void main() {
 
   testWidgets('only the incoming scene takes taps', (tester) async {
     final taps = <String>[];
-    Widget scene(String name) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => taps.add(name),
-          child: const SizedBox.expand(),
-        );
+    Widget scene(String name) =>
+        GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => taps.add(name), child: const SizedBox.expand());
 
     await tester.pumpWidget(_switcher("a", SceneMode.vn, scene("a")));
     await tester.pumpWidget(_switcher("b", SceneMode.vn, scene("b")));

@@ -24,15 +24,15 @@ class EvidenceItemType extends ChoiceItemType {
   final EvidenceOutcome? timeout;
 
   EvidenceItemType.fromJson(super.json, {super.localizer})
-      : responses = [
-          for (final raw in json["responses"] as List<dynamic>? ?? const [])
-            EvidenceResponse.fromJson(Map<String, dynamic>.from(raw as Map)),
-        ],
-        retries = (json["retries"] as num?)?.toInt() ?? 0,
-        retry = EvidenceOutcome.maybe(json["retry"]),
-        fallback = EvidenceOutcome.maybe(json["fallback"]),
-        timeout = EvidenceOutcome.maybe(json["timeout"]),
-        super.fromJson(choices: const []);
+    : responses = [
+        for (final raw in json["responses"] as List<dynamic>? ?? const [])
+          EvidenceResponse.fromJson(Map<String, dynamic>.from(raw as Map)),
+      ],
+      retries = (json["retries"] as num?)?.toInt() ?? 0,
+      retry = EvidenceOutcome.maybe(json["retry"]),
+      fallback = EvidenceOutcome.maybe(json["fallback"]),
+      timeout = EvidenceOutcome.maybe(json["timeout"]),
+      super.fromJson(choices: const []);
 
   /// Evidence questions have no listed options to replace.
   @override
@@ -66,8 +66,8 @@ class EvidenceResponse extends EvidenceOutcome {
   const EvidenceResponse(this.clue, {super.effects, super.target});
 
   factory EvidenceResponse.fromJson(Map<String, dynamic> json) => EvidenceResponse(
-        json["clue"] as String? ?? (throw FormatException("An evidence response needs a 'clue'", json)),
-        effects: Effect.listFromJson(json["effects"]),
-        target: json["target"] as String?,
-      );
+    json["clue"] as String? ?? (throw FormatException("An evidence response needs a 'clue'", json)),
+    effects: Effect.listFromJson(json["effects"]),
+    target: json["target"] as String?,
+  );
 }

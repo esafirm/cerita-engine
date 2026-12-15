@@ -31,20 +31,20 @@ class _FakeEngineLoader extends EngineLoader {
 }
 
 Map<String, dynamic> _conversation(String id, List<Map<String, dynamic>> items, {bool checkpoint = false}) => {
-      "conversation_id": "cvn_$id",
-      "chapter": id,
-      "checkpoint": checkpoint,
-      "scene": {"mode": "CHAT", "channel_id": "thread", "day": 1},
-      "conversations": items,
-    };
+  "conversation_id": "cvn_$id",
+  "chapter": id,
+  "checkpoint": checkpoint,
+  "scene": {"mode": "CHAT", "channel_id": "thread", "day": 1},
+  "conversations": items,
+};
 
 Map<String, dynamic> _text(String text, {String? condition, List<Map<String, dynamic>>? effects}) => {
-      "type": "TEXT",
-      "text": text,
-      "profile": "123aaa:1",
-      "condition": ?condition,
-      "effects": ?effects,
-    };
+  "type": "TEXT",
+  "text": text,
+  "profile": "123aaa:1",
+  "condition": ?condition,
+  "effects": ?effects,
+};
 
 void main() {
   group('VariableReplacer', () {
@@ -60,14 +60,17 @@ void main() {
     });
 
     test('interpolates text fields but not logic fields', () {
-      final json = interpolateItemJson({
-        "type": "CHOICE",
-        "text": "Hi {{NAME}}",
-        "condition": "NAME == '{{NAME}}'",
-        "choices": [
-          {"text": "I am {{NAME}}", "value": "{{NAME}}", "target": "{{NAME}}"},
-        ],
-      }, {"NAME": "Alex"});
+      final json = interpolateItemJson(
+        {
+          "type": "CHOICE",
+          "text": "Hi {{NAME}}",
+          "condition": "NAME == '{{NAME}}'",
+          "choices": [
+            {"text": "I am {{NAME}}", "value": "{{NAME}}", "target": "{{NAME}}"},
+          ],
+        },
+        {"NAME": "Alex"},
+      );
 
       expect(json["text"], "Hi Alex");
       expect(json["condition"], "NAME == '{{NAME}}'");
@@ -122,21 +125,23 @@ void main() {
 
   group('RealFsseEngine', () {
     test('progresses through items, stores variables, and loads target conversation', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation("index", [
-          {"type": "INPUT", "text": "What is your name?", "variable": "NAME", "default_value": "Alex"},
-          _text("Hello {{NAME}}"),
-          {
-            "type": "CHOICE",
-            "text": "Pick one",
-            "variable": "CHOICE",
-            "choices": [
-              {"text": "Go next", "value": "A", "target": "target_2"},
-            ],
-          },
-        ]),
-        "target_2": _conversation("target_2", [_text("Branched to {{CHOICE}}")]),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation("index", [
+            {"type": "INPUT", "text": "What is your name?", "variable": "NAME", "default_value": "Alex"},
+            _text("Hello {{NAME}}"),
+            {
+              "type": "CHOICE",
+              "text": "Pick one",
+              "variable": "CHOICE",
+              "choices": [
+                {"text": "Go next", "value": "A", "target": "target_2"},
+              ],
+            },
+          ]),
+          "target_2": _conversation("target_2", [_text("Branched to {{CHOICE}}")]),
+        }),
+      );
 
       final first = await engine.next();
       expect(first, isA<InputItemType>());
@@ -154,15 +159,20 @@ void main() {
     });
 
     test('skips items whose condition fails and applies item effects', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation("index", [
-          _text("hidden", condition: "trust > 0"),
-          _text("gain", effects: [
-            {"variable": "trust", "op": "add", "value": 5},
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation("index", [
+            _text("hidden", condition: "trust > 0"),
+            _text(
+              "gain",
+              effects: [
+                {"variable": "trust", "op": "add", "value": 5},
+              ],
+            ),
+            _text("visible {{trust}}", condition: "trust > 0"),
           ]),
-          _text("visible {{trust}}", condition: "trust > 0"),
-        ]),
-      }));
+        }),
+      );
 
       expect((await engine.next()).getText(), "gain");
       expect((await engine.next()).getText(), "visible 5");
@@ -170,27 +180,29 @@ void main() {
     });
 
     test('choice effects apply and conditional choices are locked', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation("index", [
-          {
-            "type": "CHOICE",
-            "text": "Reply?",
-            "timeout_ms": 1000,
-            "default_choice": 2,
-            "choices": [
-              {
-                "text": "Kind",
-                "effects": [
-                  {"variable": "trust", "op": "add", "value": 5},
-                ],
-              },
-              {"text": "Rude"},
-              {"text": "Secret", "condition": "has_photo == true"},
-            ],
-          },
-          _text("trust is {{trust}}"),
-        ]),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation("index", [
+            {
+              "type": "CHOICE",
+              "text": "Reply?",
+              "timeout_ms": 1000,
+              "default_choice": 2,
+              "choices": [
+                {
+                  "text": "Kind",
+                  "effects": [
+                    {"variable": "trust", "op": "add", "value": 5},
+                  ],
+                },
+                {"text": "Rude"},
+                {"text": "Secret", "condition": "has_photo == true"},
+              ],
+            },
+            _text("trust is {{trust}}"),
+          ]),
+        }),
+      );
 
       final choice = await engine.next() as ChoiceItemType;
       expect(choice.choices.map((c) => c.locked), [false, false, true]);
@@ -202,27 +214,27 @@ void main() {
 
     test('BRANCH routes to the first matching target or fallback', () async {
       Map<String, Map<String, dynamic>> files(int trust) => {
-            "index": _conversation("index", [
-              {
-                "type": "TEXT",
-                "text": "start",
-                "effects": [
-                  {"variable": "trust", "op": "set", "value": trust},
-                ],
-              },
-              {
-                "type": "BRANCH",
-                "branches": [
-                  {"condition": "trust >= 20", "target": "end_true"},
-                  {"condition": "trust >= 10", "target": "end_good"},
-                ],
-                "fallback_target": "end_bad",
-              },
-            ]),
-            "end_true": _conversation("end_true", [_text("true")]),
-            "end_good": _conversation("end_good", [_text("good")]),
-            "end_bad": _conversation("end_bad", [_text("bad")]),
-          };
+        "index": _conversation("index", [
+          {
+            "type": "TEXT",
+            "text": "start",
+            "effects": [
+              {"variable": "trust", "op": "set", "value": trust},
+            ],
+          },
+          {
+            "type": "BRANCH",
+            "branches": [
+              {"condition": "trust >= 20", "target": "end_true"},
+              {"condition": "trust >= 10", "target": "end_good"},
+            ],
+            "fallback_target": "end_bad",
+          },
+        ]),
+        "end_true": _conversation("end_true", [_text("true")]),
+        "end_good": _conversation("end_good", [_text("good")]),
+        "end_bad": _conversation("end_bad", [_text("bad")]),
+      };
 
       for (final (trust, expected) in [(25, "true"), (10, "good"), (3, "bad")]) {
         final engine = RealFsseEngine(_FakeEngineLoader(files(trust)));
@@ -260,9 +272,12 @@ void main() {
       final storage = InMemoryStoryStorage();
       final loader = _FakeEngineLoader({
         "index": _conversation("index", [
-          _text("one", effects: [
-            {"variable": "trust", "op": "add", "value": 1},
-          ]),
+          _text(
+            "one",
+            effects: [
+              {"variable": "trust", "op": "add", "value": 1},
+            ],
+          ),
           {
             "type": "CHOICE",
             "text": "Pick",
@@ -321,11 +336,13 @@ void main() {
     });
 
     test('resolves player profile name from NAME', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation("index", [
-          {"type": "TEXT", "text": "hi", "profile": "player"},
-        ]),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation("index", [
+            {"type": "TEXT", "text": "hi", "profile": "player"},
+          ]),
+        }),
+      );
       await engine.start();
       engine.dataMap["NAME"] = "Alex";
       final item = await engine.next();

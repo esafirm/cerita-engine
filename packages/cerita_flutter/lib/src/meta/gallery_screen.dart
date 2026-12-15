@@ -39,12 +39,12 @@ class GalleryScreen extends StatelessWidget {
                 (label, icon, entries),
           ];
           Widget grid(String label, List<CatalogEntry<MediaItemType>> entries, {bool titled = false}) => _GalleryGrid(
-                setup: setup,
-                audio: audio,
-                entries: entries,
-                unlocked: meta.unlockedMediaIds,
-                title: titled ? label : null,
-              );
+            setup: setup,
+            audio: audio,
+            entries: entries,
+            unlocked: meta.unlockedMediaIds,
+            title: titled ? label : null,
+          );
 
           if (tabs.isEmpty) return _Empty(strings.galleryEmpty);
           if (tabs.length == 1) return grid(tabs.single.$1, tabs.single.$3, titled: true);
@@ -52,7 +52,9 @@ class GalleryScreen extends StatelessWidget {
             length: tabs.length,
             child: Column(
               children: [
-                TabBar(tabs: [for (final (label, icon, _) in tabs) Tab(text: label, icon: Icon(icon))]),
+                TabBar(
+                  tabs: [for (final (label, icon, _) in tabs) Tab(text: label, icon: Icon(icon))],
+                ),
                 Expanded(child: TabBarView(children: [for (final (label, _, entries) in tabs) grid(label, entries)])),
               ],
             ),
@@ -79,7 +81,11 @@ class _Empty extends StatelessWidget {
           children: [
             Icon(Icons.photo_library_outlined, size: 48, color: scheme.outline),
             const SizedBox(height: 12),
-            Text(text, textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.outline),
+            ),
           ],
         ),
       ),
@@ -154,7 +160,11 @@ class _LockedTile extends StatelessWidget {
         children: [
           Icon(Icons.lock_outline, size: 36, color: scheme.outline),
           const SizedBox(height: 8),
-          Text(hint, textAlign: TextAlign.center, style: TextStyle(color: scheme.outline, fontSize: 12)),
+          Text(
+            hint,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: scheme.outline, fontSize: 12),
+          ),
         ],
       ),
     );
@@ -175,28 +185,34 @@ class _UnlockedTile extends StatelessWidget {
 
     final (Widget preview, VoidCallback onTap) = switch (item.mediaType) {
       MediaType.image || MediaType.cg => (
-          Image.asset(path, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-          () => ImageViewerPage.open(context, path, caption: item.caption, from: context),
-        ),
+        Image.asset(path, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+        () => ImageViewerPage.open(context, path, caption: item.caption, from: context),
+      ),
       MediaType.audio => (
-          ColoredBox(color: scheme.primaryContainer, child: Icon(Icons.graphic_eq, size: 48, color: scheme.primary)),
-          () => showDialog<void>(
-                context: context,
-                builder: (_) => AlertDialog(
-                  content: VoiceNotePlayer(
-                    asset: path,
-                    transcript: item.transcript,
-                    audio: audio,
-                    volume: setup.settings.value.voiceVolume,
-                    assets: setup.assets,
-                  ),
-                ),
-              ),
+        ColoredBox(
+          color: scheme.primaryContainer,
+          child: Icon(Icons.graphic_eq, size: 48, color: scheme.primary),
         ),
+        () => showDialog<void>(
+          context: context,
+          builder: (_) => AlertDialog(
+            content: VoiceNotePlayer(
+              asset: path,
+              transcript: item.transcript,
+              audio: audio,
+              volume: setup.settings.value.voiceVolume,
+              assets: setup.assets,
+            ),
+          ),
+        ),
+      ),
       MediaType.video => (
-          const ColoredBox(color: Color(0xFF1B2440), child: Icon(Icons.play_circle_outline, size: 48, color: Colors.white)),
-          () => VideoPlayerPage.open(context, path, caption: item.caption, audio: audio),
+        const ColoredBox(
+          color: Color(0xFF1B2440),
+          child: Icon(Icons.play_circle_outline, size: 48, color: Colors.white),
         ),
+        () => VideoPlayerPage.open(context, path, caption: item.caption, audio: audio),
+      ),
     };
 
     return ClipRRect(

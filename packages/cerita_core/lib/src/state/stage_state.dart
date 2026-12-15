@@ -46,20 +46,20 @@ class StageState {
   }) : sprites = sprites ?? {};
 
   StageState copy() => StageState(
-        background: background,
-        music: music,
-        ambience: ambience,
-        weather: weather,
-        zoom: zoom,
-        zoomFocus: zoomFocus,
-        cg: cg,
-        cgZoom: cgZoom,
-        cgFocus: cgFocus,
-        speakerId: speakerId,
-        textbox: textbox,
-        pageStart: pageStart,
-        sprites: Map.of(sprites),
-      );
+    background: background,
+    music: music,
+    ambience: ambience,
+    weather: weather,
+    zoom: zoom,
+    zoomFocus: zoomFocus,
+    cg: cg,
+    cgZoom: cgZoom,
+    cgFocus: cgFocus,
+    speakerId: speakerId,
+    textbox: textbox,
+    pageStart: pageStart,
+    sprites: Map.of(sprites),
+  );
 
   SpritePosition? slotOf(String profileId) =>
       sprites.entries.where((entry) => entry.value.id == profileId).firstOrNull?.key;
@@ -83,10 +83,10 @@ class StageState {
 
   /// Whether applying [action] starts a new NVL page.
   bool startsPage(StageAction action) => switch (action) {
-        PageAction() => true,
-        TextboxAction(:final style) => style == TextboxStyle.nvl && textbox != TextboxStyle.nvl,
-        _ => false,
-      };
+    PageAction() => true,
+    TextboxAction(:final style) => style == TextboxStyle.nvl && textbox != TextboxStyle.nvl,
+    _ => false,
+  };
 
   /// Puts [info] at [position], or keeps it in its current slot, or centers it.
   void place(ProfileInfo info, [SpritePosition? position]) {
@@ -167,18 +167,18 @@ class StageState {
   }
 
   Map<String, dynamic> toJson() => {
-        "background": ?background,
-        "music": ?music,
-        "ambience": ?ambience,
-        "weather": ?weather,
-        if (zoom != 1) "zoom": zoom,
-        if (zoomFocus != SpritePosition.center) "zoom_focus": zoomFocus.key,
-        "cg": ?cg,
-        if (cgZoom != 1) "cg_zoom": cgZoom,
-        if (cgFocus != CgFocus.center) "cg_focus": cgFocus.key,
-        "speaker": ?speakerId,
-        if (textbox != TextboxStyle.adv) "textbox": textbox.name,
-        if (pageStart != 0) "page_start": pageStart,
-        "sprites": sprites.map((position, info) => MapEntry(position.key, "${info.id}:${info.spriteIndex}")),
-      };
+    "background": ?background,
+    "music": ?music,
+    "ambience": ?ambience,
+    "weather": ?weather,
+    if (zoom != 1) "zoom": zoom,
+    if (zoomFocus != SpritePosition.center) "zoom_focus": zoomFocus.key,
+    "cg": ?cg,
+    if (cgZoom != 1) "cg_zoom": cgZoom,
+    if (cgFocus != CgFocus.center) "cg_focus": cgFocus.key,
+    "speaker": ?speakerId,
+    if (textbox != TextboxStyle.adv) "textbox": textbox.name,
+    if (pageStart != 0) "page_start": pageStart,
+    "sprites": sprites.map((position, info) => MapEntry(position.key, "${info.id}:${info.spriteIndex}")),
+  };
 }

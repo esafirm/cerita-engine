@@ -72,6 +72,7 @@ The code is formatted by hand to 120 columns, and `dart format --line-length 120
 Match the style around your change instead of formatting whole files.
 
 - **Revisit if** we want a formatter in CI. Then format everything in one commit of its own.
+- **Superseded** on 2026-12-15 by "The codebase is formatted with `dart format`" at the end of this file.
 
 ## Remembered facts are their own set, not `persistent.*` variables
 
@@ -1652,3 +1653,18 @@ Two points in the approved PRD read differently from the code:
 - **New code follows the files' current layout, without `dart format`.** The repo's files aren't in the
   formatter's current style, so running it on a file rewrites all of it. That would bury the change and collide
   with CE-09's edits to `fsse_engine.dart`.
+
+## The codebase is formatted with `dart format`
+
+*2026-12-15. Replaces "The codebase is not run through `dart format`".*
+
+Every Dart file went through `dart format` in one commit of its own, after CE-09 and CE-11 merged. Each package's
+`analysis_options.yaml` sets `formatter: page_width: 120`, so a plain `dart format .` and the IDEs keep the old
+120 columns without a flag. Run it on the files you change.
+
+- **Why:** hand formatting drifted between files, and two branches editing the same files made it worse. With both
+  merged, one formatting commit no longer collides with work in progress.
+- **Lint fixes in the same commit.** The formatter moved 8 one-line `if` statements onto two lines, which the
+  `curly_braces_in_flow_control_structures` lint reports. `dart fix` added the braces.
+- **Long strings and comments stay over 120.** The formatter doesn't break them. 24 lines are over today.
+- **Revisit if** we want CI to check it: `dart format --output=none --set-exit-if-changed .`.

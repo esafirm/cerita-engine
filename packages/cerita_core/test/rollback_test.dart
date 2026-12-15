@@ -10,14 +10,22 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "nora", "name": "Nora", "sprites": ["a.png"]},
-            {"id": "miki", "name": "Miki", "sprites": ["c.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "nora",
+          "name": "Nora",
+          "sprites": ["a.png"],
+        },
+        {
+          "id": "miki",
+          "name": "Miki",
+          "sprites": ["c.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -61,16 +69,19 @@ Map<String, dynamic> _conversation(
   String? music = "theme.mp3",
   String? chapter,
   bool scene = true,
-}) =>
-    {
-      "conversation_id": "cvn",
-      "chapter": ?chapter,
-      if (scene) "scene": {"mode": mode, "background": background, "music": ?music},
-      "conversations": items,
-    };
+}) => {
+  "conversation_id": "cvn",
+  "chapter": ?chapter,
+  if (scene) "scene": {"mode": mode, "background": background, "music": ?music},
+  "conversations": items,
+};
 
-Map<String, dynamic> _text(String text, {String profile = "nora:0", List<Map<String, dynamic>>? effects}) =>
-    {"type": "TEXT", "text": text, "profile": profile, "effects": ?effects};
+Map<String, dynamic> _text(String text, {String profile = "nora:0", List<Map<String, dynamic>>? effects}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": profile,
+  "effects": ?effects,
+};
 
 Map<String, dynamic> _add(String variable, int value) => {"variable": variable, "op": "add", "value": value};
 
@@ -116,8 +127,14 @@ void main() {
             "type": "CHOICE",
             "text": "Pick",
             "choices": [
-              {"text": "Kind", "effects": [_add("trust", 1)]},
-              {"text": "Rude", "effects": [_add("trust", -1)]},
+              {
+                "text": "Kind",
+                "effects": [_add("trust", 1)],
+              },
+              {
+                "text": "Rude",
+                "effects": [_add("trust", -1)],
+              },
             ],
           },
           _text("Trust {{trust}}"),
@@ -168,7 +185,10 @@ void main() {
 
     test('rolls back to a transcript index, but not into a chat thread', () async {
       final engine = _engine({
-        "index": _conversation([_text("chat line"), {"type": "JUMP", "target": "vn"}], mode: "CHAT"),
+        "index": _conversation([
+          _text("chat line"),
+          {"type": "JUMP", "target": "vn"},
+        ], mode: "CHAT"),
         "vn": _conversation([_text("a"), _text("b"), _text("c")]),
       });
       for (var i = 0; i < 4; i++) {
@@ -188,7 +208,10 @@ void main() {
       final engine = _engine({
         "index": _conversation([
           _text("one"),
-          {"type": "SET", "effects": [_add("persistent.runs", 1)]},
+          {
+            "type": "SET",
+            "effects": [_add("persistent.runs", 1)],
+          },
           _text("two"),
         ]),
       }, storage: storage);
@@ -205,7 +228,10 @@ void main() {
     test('reaches back past a loaded save, into an earlier conversation and to a pending choice', () async {
       final storage = InMemoryStoryStorage();
       final files = {
-        "index": _conversation([_text("one"), {"type": "JUMP", "target": "street"}]),
+        "index": _conversation([
+          _text("one"),
+          {"type": "JUMP", "target": "street"},
+        ]),
         "street": _conversation([
           _text("two"),
           {
@@ -248,21 +274,30 @@ void main() {
       final files = {
         "index": _conversation([
           _text("before"),
-          _text("Dice {{dice}}", effects: [
-            {"variable": "dice", "op": "set", "expr": "random(1, 100)"},
-          ]),
+          _text(
+            "Dice {{dice}}",
+            effects: [
+              {"variable": "dice", "op": "set", "expr": "random(1, 100)"},
+            ],
+          ),
         ]),
       };
-      final engine = RealFsseEngine(_FakeEngineLoader(files),
-          storage: storage, evaluator: ConditionEvaluator(_CountingRandom()));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader(files),
+        storage: storage,
+        evaluator: ConditionEvaluator(_CountingRandom()),
+      );
       await engine.next();
       expect(await _nextText(engine), "Dice 1");
       engine.rollback();
       expect(await _nextText(engine), "Dice 1");
       await engine.saveTo(1);
 
-      final loaded = RealFsseEngine(_FakeEngineLoader(files),
-          storage: storage, evaluator: ConditionEvaluator(_CountingRandom(50)));
+      final loaded = RealFsseEngine(
+        _FakeEngineLoader(files),
+        storage: storage,
+        evaluator: ConditionEvaluator(_CountingRandom(50)),
+      );
       await loaded.start(save: await storage.loadSlot(1));
       expect(loaded.rollback()?.getText(), "before");
       expect(await _nextText(loaded), "Dice 1");
@@ -271,7 +306,10 @@ void main() {
 
   group('Replay', () {
     final files = {
-      "index": _conversation([_text("prologue"), {"type": "JUMP", "target": "day1"}], chapter: "Prologue"),
+      "index": _conversation([
+        _text("prologue"),
+        {"type": "JUMP", "target": "day1"},
+      ], chapter: "Prologue"),
       "day1": _conversation(
         [
           _text("day one"),
@@ -282,7 +320,14 @@ void main() {
         mode: "CHAT",
       ),
       "shared": _conversation([_text("buzz")], scene: false),
-      "call": _conversation([_text("ring"), {"type": "JUMP", "target": "day2"}], chapter: "Day 1", mode: "CALL"),
+      "call": _conversation(
+        [
+          _text("ring"),
+          {"type": "JUMP", "target": "day2"},
+        ],
+        chapter: "Day 1",
+        mode: "CALL",
+      ),
       "day2": _conversation([_text("day two")], chapter: "Day 2"),
     };
 

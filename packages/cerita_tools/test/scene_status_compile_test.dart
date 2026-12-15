@@ -16,8 +16,10 @@ void main() {
   hangUpTests();
   castMeasureTests();
   test('status= replaces the channel status, status=none hides it', () {
-    expect(_scene('@scene CHAT channel=dm status="last seen Thursday 11:40 PM"')["status"],
-        "last seen Thursday 11:40 PM");
+    expect(
+      _scene('@scene CHAT channel=dm status="last seen Thursday 11:40 PM"')["status"],
+      "last seen Thursday 11:40 PM",
+    );
     final hidden = _scene("@scene CHAT channel=dm status=none");
     expect(hidden.containsKey("status"), isTrue);
     expect(hidden["status"], isNull);
@@ -74,9 +76,11 @@ void castMeasureTests() {
     ]);
 
     final ok = compileStory(
-      story({
-        "a.cerita": "@conversation index\nnora\n  en: Hi\n",
-      }, profiles: "nora:\n  name: Nora\n  height: 172\n  head: { top: 0.01, chin: 0.21 }\n  expressions:\n    open: nora_open.png\n"),
+      story(
+        {"a.cerita": "@conversation index\nnora\n  en: Hi\n"},
+        profiles:
+            "nora:\n  name: Nora\n  height: 172\n  head: { top: 0.01, chin: 0.21 }\n  expressions:\n    open: nora_open.png\n",
+      ),
     );
     final profiles = core.ProfileData.fromJson(jsonDecode(ok.files["profiles.json"]!) as Map<String, dynamic>);
     expect(profiles.byId("nora")?.height, 172);

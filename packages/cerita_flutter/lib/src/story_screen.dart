@@ -64,11 +64,9 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ));
+        ..showSnackBar(
+          SnackBar(content: Text(message), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
+        );
     });
   }
 
@@ -79,9 +77,9 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
     _controller.setLanguage(StoryLanguage.of(context));
     if (_started) return;
     _started = true;
-    _controller
-        .start(save: widget.save, checkpoint: widget.checkpoint, replay: widget.replay)
-        .catchError((Object error) {
+    _controller.start(save: widget.save, checkpoint: widget.checkpoint, replay: widget.replay).catchError((
+      Object error,
+    ) {
       if (mounted) setState(() => _error = error);
     });
   }
@@ -115,7 +113,9 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
     _controller.holdStory(true);
     try {
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => GalleryScreen(setup: widget.setup, audio: _controller.audio)),
+        MaterialPageRoute<void>(
+          builder: (_) => GalleryScreen(setup: widget.setup, audio: _controller.audio),
+        ),
       );
     } finally {
       _controller.holdStory(false);
@@ -190,7 +190,8 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                 ListTile(
                   leading: const Icon(Icons.tune),
                   title: Text(strings.settings),
-                  onTap: () => push((_) => SettingsScreen(settings: widget.setup.settings, loader: widget.setup.loader)),
+                  onTap: () =>
+                      push((_) => SettingsScreen(settings: widget.setup.settings, loader: widget.setup.loader)),
                 ),
                 ListTile(
                   leading: const Icon(Icons.photo_library_outlined),
@@ -268,7 +269,10 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (_error != null) {
       final message = StoryLanguage.of(context).strings.loadError(_error!);
-      return Scaffold(appBar: AppBar(), body: Center(child: Text(message)));
+      return Scaffold(
+        appBar: AppBar(),
+        body: Center(child: Text(message)),
+      );
     }
 
     return ListenableBuilder(
@@ -279,11 +283,11 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
         final view = switch (mode) {
           SceneMode.vn => VnStage(controller: controller, setup: widget.setup, onMenu: _openMenu),
           SceneMode.chat => ChatView(
-              controller: controller,
-              setup: widget.setup,
-              onMenu: _openMenu,
-              onGallery: _openGallery,
-            ),
+            controller: controller,
+            setup: widget.setup,
+            onMenu: _openMenu,
+            onGallery: _openGallery,
+          ),
           SceneMode.call => CallView(controller: controller, setup: widget.setup, onMenu: _openMenu),
         };
         final ending = controller.current;
@@ -322,9 +326,9 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                   EndingView(
                     ending: ending,
                     credits: _credits,
-                    onEndings: () => Navigator.of(context).pushReplacement(
-                      MaterialPageRoute(builder: (_) => EndingsScreen(setup: widget.setup)),
-                    ),
+                    onEndings: () => Navigator.of(
+                      context,
+                    ).pushReplacement(MaterialPageRoute(builder: (_) => EndingsScreen(setup: widget.setup))),
                     onTitle: () => Navigator.of(context).pop(),
                   ),
                 if (controller.phase == StoryPhase.finished)
@@ -346,8 +350,9 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
 
   /// Over the story while its gate keeps it out of the next conversation: the app's screen, or a plain notice. It
   /// takes every tap, so the story's menu can't save the half-made move behind it.
-  Widget _gateView(StoryController controller) =>
-      Positioned.fill(child: GestureDetector(behavior: HitTestBehavior.opaque, child: _gateContent(controller)));
+  Widget _gateView(StoryController controller) => Positioned.fill(
+    child: GestureDetector(behavior: HitTestBehavior.opaque, child: _gateContent(controller)),
+  );
 
   Widget _gateContent(StoryController controller) {
     void leave() => Navigator.of(context).pop();

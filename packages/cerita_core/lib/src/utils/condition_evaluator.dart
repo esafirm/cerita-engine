@@ -97,10 +97,10 @@ class ConditionEvaluator {
 
   /// The value of a literal, a negative number included. Null when [expr] isn't one.
   static (Object?,)? _literalOf(_Expr expr) => switch (expr) {
-        _LiteralExpr(:final value) => (value,),
-        _UnaryExpr(op: "-", operand: _LiteralExpr(:final num value)) => (-value,),
-        _ => null,
-      };
+    _LiteralExpr(:final value) => (value,),
+    _UnaryExpr(op: "-", operand: _LiteralExpr(:final num value)) => (-value,),
+    _ => null,
+  };
 
   static const _maxCachedExprs = 512;
   static final Map<String, _Expr> _astCache = {};
@@ -173,12 +173,12 @@ class _Unset {
 const _unset = _Unset();
 
 bool _truthy(dynamic value) => switch (value) {
-      _Unset() || null => false,
-      bool b => b,
-      num n => n != 0,
-      String s => s.isNotEmpty,
-      _ => true,
-    };
+  _Unset() || null => false,
+  bool b => b,
+  num n => n != 0,
+  String s => s.isNotEmpty,
+  _ => true,
+};
 
 enum _TokenType { number, string, identifier, op, lParen, rParen, comma }
 
@@ -203,14 +203,13 @@ List<_Token> _tokenize(String source) {
       continue;
     }
     if (char == "(" || char == ")" || char == ",") {
-      tokens.add(_Token(
-        switch (char) {
+      tokens.add(
+        _Token(switch (char) {
           "(" => _TokenType.lParen,
           ")" => _TokenType.rParen,
           _ => _TokenType.comma,
-        },
-        char,
-      ));
+        }, char),
+      );
       i++;
       continue;
     }
@@ -305,23 +304,22 @@ final class _BinaryExpr extends _Expr {
     final r = right.eval(dataMap, source, random);
     return switch (op) {
       "==" || "!=" || ">" || ">=" || "<" || "<=" => _compare(l, op, r, source),
-      "+" => l is String || r is String
-          ? "${_display(l)}${_display(r)}"
-          : _number(l, "+", source) + _number(r, "+", source),
+      "+" =>
+        l is String || r is String ? "${_display(l)}${_display(r)}" : _number(l, "+", source) + _number(r, "+", source),
       "-" => _number(l, "-", source) - _number(r, "-", source),
       "*" => _number(l, "*", source) * _number(r, "*", source),
       "/" => () {
-          final a = _number(l, "/", source);
-          final b = _number(r, "/", source);
-          if (b == 0) throw ConditionException("Division by zero in '$source'");
-          return _whole(a / b);
-        }(),
+        final a = _number(l, "/", source);
+        final b = _number(r, "/", source);
+        if (b == 0) throw ConditionException("Division by zero in '$source'");
+        return _whole(a / b);
+      }(),
       _ => () {
-          final a = _number(l, "%", source);
-          final b = _number(r, "%", source);
-          if (b == 0) throw ConditionException("Modulo by zero in '$source'");
-          return a % b;
-        }(),
+        final a = _number(l, "%", source);
+        final b = _number(r, "%", source);
+        if (b == 0) throw ConditionException("Modulo by zero in '$source'");
+        return a % b;
+      }(),
     };
   }
 }
@@ -335,10 +333,10 @@ final class _CallExpr extends _Expr {
     final values = [for (final arg in args) _number(arg.eval(dataMap, source, random), name, source)];
     return switch (name) {
       "random" => () {
-          final low = values[0].floor(), high = values[1].floor();
-          if (high < low) throw ConditionException("random($low, $high) has an empty range in '$source'");
-          return low + random.nextInt(high - low + 1);
-        }(),
+        final low = values[0].floor(), high = values[1].floor();
+        if (high < low) throw ConditionException("random($low, $high) has an empty range in '$source'");
+        return low + random.nextInt(high - low + 1);
+      }(),
       "min" => values.reduce(min),
       "max" => values.reduce(max),
       "abs" => values[0].abs(),
@@ -351,10 +349,10 @@ final class _CallExpr extends _Expr {
 
 /// Unset variables count as `0` in arithmetic.
 num _number(dynamic value, String op, String source) => switch (value) {
-      num n => n,
-      _Unset() || null => 0,
-      _ => throw ConditionException("Can't use '$value' with '$op' in '$source'"),
-    };
+  num n => n,
+  _Unset() || null => 0,
+  _ => throw ConditionException("Can't use '$value' with '$op' in '$source'"),
+};
 
 /// Keeps `4 / 2` an int, so it can be compared and shown as `2`.
 num _whole(double value) => value.isFinite && value == value.truncateToDouble() ? value.toInt() : value;

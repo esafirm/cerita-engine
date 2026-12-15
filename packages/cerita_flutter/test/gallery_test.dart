@@ -8,8 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 Map<String, Map<String, dynamic>> _story(List<Map<String, dynamic>> items) => {
-      "index": {"conversation_id": "cvn", "chapter": "Prologue", "scene": {"mode": "VN"}, "conversations": items},
-    };
+  "index": {
+    "conversation_id": "cvn",
+    "chapter": "Prologue",
+    "scene": {"mode": "VN"},
+    "conversations": items,
+  },
+};
 
 void main() {
   Future<void> pumpGallery(
@@ -21,7 +26,10 @@ void main() {
     await storage.saveMeta(GlobalMetaState(unlockedMediaIds: unlocked));
     final setup = StorySetup(config: const LoaderConfig(), loader: FakeEngineLoader(_story(items)), storage: storage);
     await tester.pumpWidget(
-      DefaultAssetBundle(bundle: _PixelBundle(), child: MaterialApp(home: GalleryScreen(setup: setup))),
+      DefaultAssetBundle(
+        bundle: _PixelBundle(),
+        child: MaterialApp(home: GalleryScreen(setup: setup)),
+      ),
     );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
@@ -36,15 +44,19 @@ void main() {
   });
 
   testWidgets('only the kinds the story has get a tab, and a held CG is listed by its title', (tester) async {
-    await pumpGallery(tester, unlocked: {"cg_storm"}, [
-      {
-        "type": "STAGE",
-        "actions": [
-          {"action": "cg", "image": "cg_storm.png", "unlock_id": "cg_storm", "title": "The Storm"},
-        ],
-      },
-      {"type": "MEDIA", "media_type": "AUDIO", "uri": "vo.mp3", "unlock_id": "vo"},
-    ]);
+    await pumpGallery(
+      tester,
+      unlocked: {"cg_storm"},
+      [
+        {
+          "type": "STAGE",
+          "actions": [
+            {"action": "cg", "image": "cg_storm.png", "unlock_id": "cg_storm", "title": "The Storm"},
+          ],
+        },
+        {"type": "MEDIA", "media_type": "AUDIO", "uri": "vo.mp3", "unlock_id": "vo"},
+      ],
+    );
     expect(find.byType(Tab), findsNWidgets(2));
     expect(find.text("Videos"), findsNothing);
     expect(find.text("The Storm"), findsOneWidget);

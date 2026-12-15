@@ -82,19 +82,19 @@ class Scene {
   }
 
   Map<String, dynamic> toJson() => {
-        "mode": mode.key,
-        "background": ?background,
-        "music": ?music,
-        "ambience": ?ambience,
-        "ring": ?ring,
-        "hangup": ?hangUp,
-        if (stay != null) "stay": stay!.toJson(),
-        if (textbox != TextboxStyle.adv) "textbox": textbox.name,
-        "channel_id": ?channelId,
-        "day": ?day,
-        "time": ?time,
-        if (status != null) "status": status!.toJson(),
-      };
+    "mode": mode.key,
+    "background": ?background,
+    "music": ?music,
+    "ambience": ?ambience,
+    "ring": ?ring,
+    "hangup": ?hangUp,
+    if (stay != null) "stay": stay!.toJson(),
+    if (textbox != TextboxStyle.adv) "textbox": textbox.name,
+    "channel_id": ?channelId,
+    "day": ?day,
+    "time": ?time,
+    if (status != null) "status": status!.toJson(),
+  };
 
   @override
   bool operator ==(Object other) =>

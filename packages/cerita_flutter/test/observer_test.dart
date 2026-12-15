@@ -45,7 +45,8 @@ final _story = {
 };
 
 ({StoryController controller, _Recorder recorder, StoryObservers observers}) _controller(
-    Map<String, Map<String, dynamic>> files) {
+  Map<String, Map<String, dynamic>> files,
+) {
   final recorder = _Recorder();
   final observers = StoryObservers([recorder]);
   final storage = InMemoryStoryStorage();
@@ -111,10 +112,13 @@ void main() {
     expect(seconds, inInclusiveRange(0.1, 0.35), reason: "the 400 ms behind a sheet don't count");
     expect(choice.data["timed_out"], isFalse);
 
-    expect([for (final event in recorder.of(StoryEventType.saved)) event.data], [
-      {"slot": "quick"},
-      {"slot": "manual", "slot_id": 2},
-    ]);
+    expect(
+      [for (final event in recorder.of(StoryEventType.saved)) event.data],
+      [
+        {"slot": "quick"},
+        {"slot": "manual", "slot_id": 2},
+      ],
+    );
     final input = recorder.of(StoryEventType.inputAnswered).single;
     expect(input.data["result"], "default");
     expect(input.data["timed_out"], isNull);
@@ -176,15 +180,17 @@ void main() {
       playtestLog: true,
     );
     expect(setup.observers, isNotNull);
-    await setup.playtestLog!.onEvent(StoryEvent(
-      type: StoryEventType.choiceMade,
-      kind: StoryEventKind.action,
-      time: DateTime.utc(2026, 12, 13),
-      seq: 1,
-      session: "s",
-      playthrough: "p",
-      at: const StoryPosition("index", 1),
-    ));
+    await setup.playtestLog!.onEvent(
+      StoryEvent(
+        type: StoryEventType.choiceMade,
+        kind: StoryEventKind.action,
+        time: DateTime.utc(2026, 12, 13),
+        seq: 1,
+        session: "s",
+        playthrough: "p",
+        at: const StoryPosition("index", 1),
+      ),
+    );
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == "Clipboard.setData") copied = (call.arguments as Map)["text"] as String;
@@ -192,7 +198,11 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: AdminSheet(setup: setup))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: AdminSheet(setup: setup)),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text("1 events on this device."), findsOneWidget);
     expect(find.text("Share"), findsNothing);

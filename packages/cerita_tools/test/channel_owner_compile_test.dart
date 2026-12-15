@@ -5,11 +5,13 @@ import 'package:test/test.dart';
 
 import 'support.dart';
 
-const _cast = "sekar:\n  name: Sekar\n  expressions:\n    neutral: sekar.png\n"
+const _cast =
+    "sekar:\n  name: Sekar\n  expressions:\n    neutral: sekar.png\n"
     "tasya:\n  name: Tasya\n  expressions:\n    neutral: tasya.png\n";
 const _script = "@conversation index\n@scene CHAT channel=sekar_tasya\ntasya\n  en: Hi\n";
 
-CompileResult _compile(String channels) => compileStory(story({"a.cerita": _script}, profiles: _cast, channels: channels));
+CompileResult _compile(String channels) =>
+    compileStory(story({"a.cerita": _script}, profiles: _cast, channels: channels));
 
 void main() {
   test("owner compiles to the owner's profile id", () {
@@ -27,15 +29,20 @@ void main() {
   });
 
   test('an unknown owner or a list is an error', () {
-    expect(_compile("sekar_tasya:\n  name: Tasya\n  owner: sekr\n").diagnostics.sorted().map((d) => d.format()),
-        ["channels.yaml:3: error: Unknown character 'sekr'"]);
-    expect(_compile("sekar_tasya:\n  name: Tasya\n  owner: [sekar]\n").diagnostics.sorted().map((d) => d.format()),
-        ["channels.yaml:3: error: 'owner' must be a character name"]);
+    expect(_compile("sekar_tasya:\n  name: Tasya\n  owner: sekr\n").diagnostics.sorted().map((d) => d.format()), [
+      "channels.yaml:3: error: Unknown character 'sekr'",
+    ]);
+    expect(_compile("sekar_tasya:\n  name: Tasya\n  owner: [sekar]\n").diagnostics.sorted().map((d) => d.format()), [
+      "channels.yaml:3: error: 'owner' must be a character name",
+    ]);
   });
 
   test('an owner counts as using the character', () async {
-    final project = story({"a.cerita": "@conversation index\n@scene CHAT channel=sekar_tasya\ntasya\n  en: Hi\n"},
-        profiles: _cast, channels: "sekar_tasya:\n  name: Tasya\n  owner: sekar\n");
+    final project = story(
+      {"a.cerita": "@conversation index\n@scene CHAT channel=sekar_tasya\ntasya\n  en: Hi\n"},
+      profiles: _cast,
+      channels: "sekar_tasya:\n  name: Tasya\n  owner: sekar\n",
+    );
     final warnings = (await lintStory(project)).items.map((d) => d.message);
     expect(warnings, isNot(contains("Character 'sekar' is never used")));
   });

@@ -29,9 +29,11 @@ Future<Diagnostics> lintStory(StoryProject project, {bool release = false}) asyn
   if (!release) return script;
   final strict = Diagnostics();
   for (final diagnostic in script.items) {
-    strict.add(diagnostic.severity == Severity.warning
-        ? Diagnostic(Severity.error, diagnostic.message, diagnostic.span)
-        : diagnostic);
+    strict.add(
+      diagnostic.severity == Severity.warning
+          ? Diagnostic(Severity.error, diagnostic.message, diagnostic.span)
+          : diagnostic,
+    );
   }
   return strict;
 }
@@ -70,11 +72,15 @@ class _ScriptLinter {
     bool readsIn(TextHolder holder) =>
         holder.effects.any((effect) => reads(effect.expr)) ||
         holder.texts.values.any((text) => text.values.values.any((value) => value.contains("{{silent}}")));
-    final read = project.conversations.any((conversation) => conversation.items.any((item) =>
-        reads(item.condition) ||
-        readsIn(item) ||
-        (item is BranchItem && item.routes.any((route) => reads(route.condition))) ||
-        (item is ChoiceItem && item.options.any((option) => reads(option.condition) || readsIn(option)))));
+    final read = project.conversations.any(
+      (conversation) => conversation.items.any(
+        (item) =>
+            reads(item.condition) ||
+            readsIn(item) ||
+            (item is BranchItem && item.routes.any((route) => reads(route.condition))) ||
+            (item is ChoiceItem && item.options.any((option) => reads(option.condition) || readsIn(option))),
+      ),
+    );
     if (!read) return;
     for (final choice in choices) {
       diagnostics.error(
@@ -146,7 +152,10 @@ class _ScriptLinter {
       }
       for (var i = 0; i < profile.expressions.length; i++) {
         if (!indexes.contains(i)) {
-          diagnostics.warning(profile.spriteSpans[i], "Expression '${profile.key}:${profile.expressions[i]}' is never used");
+          diagnostics.warning(
+            profile.spriteSpans[i],
+            "Expression '${profile.key}:${profile.expressions[i]}' is never used",
+          );
         }
       }
     }

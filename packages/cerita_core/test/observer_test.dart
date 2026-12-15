@@ -15,14 +15,18 @@ class _Loader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "dinda", "name": "Dinda", "sprites": ["dinda.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-        clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "dinda",
+          "name": "Dinda",
+          "sprites": ["dinda.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+    clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -41,68 +45,92 @@ class _Recorder implements StoryObserver {
   StoryEvent last(StoryEventType type) => events.lastWhere((event) => event.type == type);
 }
 
-Map<String, dynamic> _conversation(List<Map<String, dynamic>> items,
-        {String? chapter, bool checkpoint = false, Map<String, dynamic> scene = const {"mode": "VN"}}) =>
-    {
-      "conversation_id": "cvn",
-      "source_locale": "id",
-      "locales": ["id", "en"],
-      "chapter": ?chapter,
-      "checkpoint": checkpoint,
-      "scene": scene,
-      "conversations": items,
-    };
+Map<String, dynamic> _conversation(
+  List<Map<String, dynamic>> items, {
+  String? chapter,
+  bool checkpoint = false,
+  Map<String, dynamic> scene = const {"mode": "VN"},
+}) => {
+  "conversation_id": "cvn",
+  "source_locale": "id",
+  "locales": ["id", "en"],
+  "chapter": ?chapter,
+  "checkpoint": checkpoint,
+  "scene": scene,
+  "conversations": items,
+};
 
-Map<String, dynamic> _text(String text, {String? id}) =>
-    {"type": "TEXT", "id": ?id, "text": text, "profile": "dinda:0"};
+Map<String, dynamic> _text(String text, {String? id}) => {
+  "type": "TEXT",
+  "id": ?id,
+  "text": text,
+  "profile": "dinda:0",
+};
 
 const _ending = {"type": "ENDING", "ending_id": "home", "title": "Home", "category": "GOOD", "summary": "."};
 
 /// Day 1 asks a name and a PIN and puts the name in a choice value. Day 2 calls into a flashback of another
 /// chapter and returns.
 Map<String, Map<String, dynamic>> _story() => {
-      "index": _conversation([
-        _text("Halo."),
-        {"type": "INPUT", "text": "Siapa namamu?", "variable": "NAME", "default_value": "Kamu"},
-        {"type": "INPUT", "text": "PIN?", "variable": "PIN", "keyboard": "digits"},
-        {
-          "type": "CHOICE",
-          "id": "pick",
-          "text": "Jadi?",
-          "variable": "PICKED",
-          "choices": [
-            {"text": "Panggil aku {{NAME}}", "value": "{{NAME}}"},
-            {
-              "text": {"id": "Pulang saja", "en": "Just go home"},
-            },
-            {"text": "Tiga", "value": 3},
-          ],
-        },
-        _text("Oke {{NAME}}, {{PIN}}."),
-        {"type": "MEDIA", "media_type": "IMAGE", "uri": "pier.png", "unlock_id": "pier", "title": "Pier"},
-        {"type": "JUMP", "target": "day2"},
-      ], chapter: "Hari 1", checkpoint: true),
-      "day2": _conversation([
-        _text("Hari dua.", id: "day2_start"),
-        {"type": "CALL", "target": "flash"},
-        _text("Kembali."),
-        _ending,
-      ], chapter: "Hari 2", checkpoint: true),
-      "flash": _conversation([_text("Dulu."), {"type": "RETURN"}], chapter: "Kilas"),
-    };
+  "index": _conversation(
+    [
+      _text("Halo."),
+      {"type": "INPUT", "text": "Siapa namamu?", "variable": "NAME", "default_value": "Kamu"},
+      {"type": "INPUT", "text": "PIN?", "variable": "PIN", "keyboard": "digits"},
+      {
+        "type": "CHOICE",
+        "id": "pick",
+        "text": "Jadi?",
+        "variable": "PICKED",
+        "choices": [
+          {"text": "Panggil aku {{NAME}}", "value": "{{NAME}}"},
+          {
+            "text": {"id": "Pulang saja", "en": "Just go home"},
+          },
+          {"text": "Tiga", "value": 3},
+        ],
+      },
+      _text("Oke {{NAME}}, {{PIN}}."),
+      {"type": "MEDIA", "media_type": "IMAGE", "uri": "pier.png", "unlock_id": "pier", "title": "Pier"},
+      {"type": "JUMP", "target": "day2"},
+    ],
+    chapter: "Hari 1",
+    checkpoint: true,
+  ),
+  "day2": _conversation(
+    [
+      _text("Hari dua.", id: "day2_start"),
+      {"type": "CALL", "target": "flash"},
+      _text("Kembali."),
+      _ending,
+    ],
+    chapter: "Hari 2",
+    checkpoint: true,
+  ),
+  "flash": _conversation([
+    _text("Dulu."),
+    {"type": "RETURN"},
+  ], chapter: "Kilas"),
+};
 
 const _name = "Zelphineq";
 const _pin = "8642";
 
 ({RealFsseEngine engine, _Recorder recorder, StoryObservers observers, InMemoryStoryStorage storage}) _setup(
-    Map<String, Map<String, dynamic>> files,
-    {StoryGate? gate,
-    List<StoryObserver> extra = const [],
-    Map<String, dynamic>? clues}) {
+  Map<String, Map<String, dynamic>> files, {
+  StoryGate? gate,
+  List<StoryObserver> extra = const [],
+  Map<String, dynamic>? clues,
+}) {
   final recorder = _Recorder();
   final observers = StoryObservers([recorder, ...extra], random: Random(1), sessionId: "session");
   final storage = InMemoryStoryStorage();
-  final engine = RealFsseEngine(_Loader(files, clues: clues), storage: storage, gate: gate, observers: observers);
+  final engine = RealFsseEngine(
+    _Loader(files, clues: clues),
+    storage: storage,
+    gate: gate,
+    observers: observers,
+  );
   return (engine: engine, recorder: recorder, observers: observers, storage: storage);
 }
 
@@ -204,8 +232,10 @@ void main() {
     await s.observers.flush();
     expect(s.recorder.last(StoryEventType.galleryUnlocked).data["first"], isFalse);
     expect(s.recorder.last(StoryEventType.endingReached).data["first"], isFalse);
-    expect(s.recorder.events.firstWhere((event) => event.type == StoryEventType.chapterStarted).data["seen_before"],
-        isTrue);
+    expect(
+      s.recorder.events.firstWhere((event) => event.type == StoryEventType.chapterStarted).data["seen_before"],
+      isTrue,
+    );
   });
 
   test('a load keeps the playthrough and sends one Position restored, an old save gets a new id', () async {
@@ -252,7 +282,11 @@ void main() {
   });
 
   test('a checkpoint start and a replay make new ids, and a replay marks every event', () async {
-    final files = _story()..["flash"] = _conversation([_text("Dulu."), {"type": "RETURN"}]);
+    final files = _story()
+      ..["flash"] = _conversation([
+        _text("Dulu."),
+        {"type": "RETURN"},
+      ]);
     final s = _setup(files);
     final engine = s.engine;
     await engine.start();
@@ -313,8 +347,10 @@ void main() {
         _text("Halo."),
         {"type": "JUMP", "target": "call"},
       ], chapter: "Hari 1"),
-      "call": _conversation([_text("Halo?"), _text("Masih di sana?")],
-          scene: {"mode": "CALL", "ring": "ring.mp3", "hangup": "after"}),
+      "call": _conversation(
+        [_text("Halo?"), _text("Masih di sana?")],
+        scene: {"mode": "CALL", "ring": "ring.mp3", "hangup": "after"},
+      ),
       "after": _conversation([_text("Sudah.")]),
     };
     final s = _setup(files);
@@ -336,10 +372,13 @@ void main() {
     await engine.next();
     await s.observers.flush();
     final changes = s.recorder.events.where((event) => event.type == StoryEventType.developerChange).toList();
-    expect([for (final change in changes) change.data], [
-      {"change": "variable", "variable": "trust"},
-      {"change": "jump", "target": "call"},
-    ]);
+    expect(
+      [for (final change in changes) change.data],
+      [
+        {"change": "variable", "variable": "trust"},
+        {"change": "jump", "target": "call"},
+      ],
+    );
     expect(changes.every((change) => change.modified), isTrue);
     expect(engine.snapshot().playthrough?.modified, isTrue);
   });
@@ -375,7 +414,9 @@ void main() {
           "type": "TEXT",
           "text": "Lihat.",
           "profile": "dinda:0",
-          "effects": [{"variable": "clue_photo", "op": "set", "value": true}],
+          "effects": [
+            {"variable": "clue_photo", "op": "set", "value": true},
+          ],
         },
         {
           "type": "CHOICE",
@@ -392,12 +433,15 @@ void main() {
         _text("Salah.", id: "wrong"),
       ]),
     };
-    final s = _setup(files, clues: {
-      "clues": [
-        {"id": "photo", "title": "Photo"},
-        {"id": "message", "title": "Message"},
-      ],
-    });
+    final s = _setup(
+      files,
+      clues: {
+        "clues": [
+          {"id": "photo", "title": "Photo"},
+          {"id": "message", "title": "Message"},
+        ],
+      },
+    );
     final engine = s.engine;
     await engine.start();
     await engine.next();
@@ -407,24 +451,27 @@ void main() {
     await engine.next(prevResult: ItemResult.present(question, photo)); // no retries left
     await s.observers.flush();
     final answers = s.recorder.events.where((event) => event.type == StoryEventType.evidenceAnswered).toList();
-    expect([for (final answer in answers) (answer.data["played"], answer.data["attempt"], answer.data["clue"])], [
-      ("ask_again", 1, "photo"),
-      ("fallback", 2, "photo"),
-    ]);
+    expect(
+      [for (final answer in answers) (answer.data["played"], answer.data["attempt"], answer.data["clue"])],
+      [("ask_again", 1, "photo"), ("fallback", 2, "photo")],
+    );
     expect(s.recorder.last(StoryEventType.clueFound).data, {"clue": "photo", "first": true});
 
     // With no clue found, the question is passed.
-    final none = _setup({
-      "index": _conversation([
-        files["index"]!["conversations"][1] as Map<String, dynamic>,
-        _text("Benar.", id: "right"),
-        _text("Salah.", id: "wrong"),
-      ]),
-    }, clues: {
-      "clues": [
-        {"id": "message", "title": "Message"},
-      ],
-    });
+    final none = _setup(
+      {
+        "index": _conversation([
+          files["index"]!["conversations"][1] as Map<String, dynamic>,
+          _text("Benar.", id: "right"),
+          _text("Salah.", id: "wrong"),
+        ]),
+      },
+      clues: {
+        "clues": [
+          {"id": "message", "title": "Message"},
+        ],
+      },
+    );
     await none.engine.start();
     expect((await none.engine.next() as TextItemType).text, "Salah.");
     await none.observers.flush();
@@ -493,14 +540,14 @@ void main() {
 
   group('playtest log', () {
     StoryEvent event(int seq, StoryEventType type, {String conversation = "index"}) => StoryEvent(
-          type: type,
-          kind: StoryEventKind.action,
-          time: DateTime.utc(2026, 12, 13),
-          seq: seq,
-          session: "s",
-          playthrough: "p",
-          at: StoryPosition(conversation, seq),
-        );
+      type: type,
+      kind: StoryEventKind.action,
+      time: DateTime.utc(2026, 12, 13),
+      seq: seq,
+      session: "s",
+      playthrough: "p",
+      at: StoryPosition(conversation, seq),
+    );
 
     test('is written when the session pauses, and survives reset progress', () async {
       final storage = InMemoryStoryStorage();

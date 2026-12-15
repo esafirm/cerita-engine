@@ -28,9 +28,9 @@ class PoiActor {
 
   /// [height] and [head] from [profile].
   PoiActor.of(Profile profile, {required this.sprite, required this.position})
-      : id = profile.id,
-        height = profile.height,
-        head = profile.head;
+    : id = profile.id,
+      height = profile.height,
+      head = profile.head;
 }
 
 /// The measures that size every sprite on the stage alike, like one camera on the whole cast: a taller character
@@ -385,8 +385,7 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
     final narrow = width < box.maxHeight;
     final xs = entries.any((e) => !Poi._wideX.containsKey(e.actor.position)) ? Poi._fiveX : Poi._wideX;
     final speaker = widget.speakerId;
-    final cast =
-        widget.cast ?? PoiCast.of([for (final e in entries) (height: e.actor.height, head: e.actor.head)]);
+    final cast = widget.cast ?? PoiCast.of([for (final e in entries) (height: e.actor.height, head: e.actor.head)]);
 
     // Eases the size over the sprite transition, so the others don't jump when a character enters or leaves.
     return TweenAnimationBuilder<double>(
@@ -400,6 +399,7 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
           final reach = cast._spanOf(entry.actor);
           return (reach.top - reach.bottom) * scale;
         }
+
         if (narrow) _spread(present, width, spriteHeight);
         return Stack(
           fit: StackFit.expand,
@@ -478,10 +478,10 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
   }
 
   Widget _sprite(_ActorEntry entry, String? speaker) => _SpriteSlot(
-        sprite: entry.actor.sprite,
-        active: speaker == null || speaker == entry.actor.id,
-        imageCacheHeight: widget.imageCacheHeight,
-      );
+    sprite: entry.actor.sprite,
+    active: speaker == null || speaker == entry.actor.id,
+    imageCacheHeight: widget.imageCacheHeight,
+  );
 }
 
 /// One character. Cross-fades expression changes and dims when someone else speaks.

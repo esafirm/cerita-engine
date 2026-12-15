@@ -143,7 +143,9 @@ class StoryConfig {
     if (customNode is YamlList) {
       for (final node in customNode.nodes) {
         final name = node.value?.toString() ?? "";
-        if (!customStepPattern.hasMatch(name)) diagnostics.error(yamlSpan(file, node), "Invalid custom step name '$name'");
+        if (!customStepPattern.hasMatch(name)) {
+          diagnostics.error(yamlSpan(file, node), "Invalid custom step name '$name'");
+        }
         customSteps.add(name);
       }
     } else if (customNode != null && customNode.value != null) {

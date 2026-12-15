@@ -10,13 +10,17 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "dinda", "name": "Dinda", "sprites": ["dinda.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "dinda",
+          "name": "Dinda",
+          "sprites": ["dinda.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -24,12 +28,12 @@ class _FakeEngineLoader extends EngineLoader {
 }
 
 Map<String, dynamic> _conversation(List<Map<String, dynamic>> items, {required String chapter}) => {
-      "conversation_id": "cvn",
-      "chapter": chapter,
-      "checkpoint": true,
-      "scene": {"mode": "VN"},
-      "conversations": items,
-    };
+  "conversation_id": "cvn",
+  "chapter": chapter,
+  "checkpoint": true,
+  "scene": {"mode": "VN"},
+  "conversations": items,
+};
 
 Map<String, dynamic> _text(String text) => {"type": "TEXT", "text": text, "profile": "dinda:0"};
 
@@ -37,7 +41,13 @@ Map<String, dynamic> _text(String text) => {"type": "TEXT", "text": text, "profi
 final _story = {
   "index": _conversation([
     _text("Day one."),
-    {"type": "JUMP", "target": "day2", "effects": [{"variable": "met_dinda", "op": "set", "value": true}]},
+    {
+      "type": "JUMP",
+      "target": "day2",
+      "effects": [
+        {"variable": "met_dinda", "op": "set", "value": true},
+      ],
+    },
   ], chapter: "Day 1"),
   "day2": _conversation([_text("Day two.")], chapter: "Day 2"),
 };

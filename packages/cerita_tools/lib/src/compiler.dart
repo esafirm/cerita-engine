@@ -165,7 +165,9 @@ class _Compiler {
         _put(json, "profile", _profile(item.by));
         _put(json, "timeout_ms", item.timeoutMs);
         _put(json, "retries", item.retries);
-        json["responses"] = [for (final response in item.responses) {"clue": response.clue, ..._outcome(response)}];
+        json["responses"] = [
+          for (final response in item.responses) {"clue": response.clue, ..._outcome(response)},
+        ];
         for (final name in const ["retry", "fallback", "timeout"]) {
           if (item.outcome(name) case final outcome?) json[name] = _outcome(outcome);
         }
@@ -197,7 +199,9 @@ class _Compiler {
         _put(json, "variable", item.variable);
         if (item.params.isNotEmpty) json["params"] = item.params;
         if (item.outcomes.isNotEmpty) {
-          json["outcomes"] = [for (final outcome in item.outcomes) {"value": outcome.value, ..._customOutcome(outcome)}];
+          json["outcomes"] = [
+            for (final outcome in item.outcomes) {"value": outcome.value, ..._customOutcome(outcome)},
+          ];
         }
         if (item.fallback case final fallback?) json["fallback"] = _customOutcome(fallback);
         if (item.samples.isNotEmpty) json["samples"] = item.samples;
@@ -259,16 +263,16 @@ class _Compiler {
 
   /// The effects and target of an evidence response or outcome.
   Map<String, Object?> _outcome(OptionNode option) => {
-        "effects": ?_effects(option.effects),
-        "target": ?option.target?.key,
-      };
+    "effects": ?_effects(option.effects),
+    "target": ?option.target?.key,
+  };
 
   /// The effects, reply and target of a custom step's outcome or fallback.
   Map<String, Object?> _customOutcome(CustomOutcomeNode outcome) => {
-        "effects": ?_effects(outcome.effects),
-        "reply": ?_text(outcome.texts["reply"]),
-        "target": ?outcome.target?.key,
-      };
+    "effects": ?_effects(outcome.effects),
+    "reply": ?_text(outcome.texts["reply"]),
+    "target": ?outcome.target?.key,
+  };
 
   Map<String, Object?> _option(OptionNode option) {
     final json = <String, Object?>{"text": _required(option.texts["text"])};
@@ -283,52 +287,52 @@ class _Compiler {
   }
 
   Map<String, Object?> _profiles() => {
-        "profiles": [
-          for (final profile in project.cast.profiles.values)
-            {
-              "id": profile.id,
-              "name": _text(profile.name),
-              if (profile.handle != null) "handle": profile.handle,
-              if (profile.bio != null) "bio": _text(profile.bio),
-              if (profile.avatar != null) "avatar": profile.avatar,
-              if (profile.sprites.isNotEmpty) "sprites": profile.sprites,
-              if (profile.height != null) "height": profile.height,
-              if (profile.head case final head?) "head": {"top": head.top, "chin": head.chin},
-            },
-        ],
-      };
+    "profiles": [
+      for (final profile in project.cast.profiles.values)
+        {
+          "id": profile.id,
+          "name": _text(profile.name),
+          if (profile.handle != null) "handle": profile.handle,
+          if (profile.bio != null) "bio": _text(profile.bio),
+          if (profile.avatar != null) "avatar": profile.avatar,
+          if (profile.sprites.isNotEmpty) "sprites": profile.sprites,
+          if (profile.height != null) "height": profile.height,
+          if (profile.head case final head?) "head": {"top": head.top, "chin": head.chin},
+        },
+    ],
+  };
 
   Map<String, Object?> _clues(ClueFile clues) => {
-        if (clues.showCounts) "show_counts": true,
-        "clues": [
-          for (final clue in clues.clues)
-            {
-              "id": clue.id,
-              "title": _required(clue.title),
-              "description": ?_text(clue.description),
-              "image": ?clue.image,
-              if (clue.key) "key": true,
-              "chapter": ?_text(clue.chapter),
-            },
-        ],
-      };
+    if (clues.showCounts) "show_counts": true,
+    "clues": [
+      for (final clue in clues.clues)
+        {
+          "id": clue.id,
+          "title": _required(clue.title),
+          "description": ?_text(clue.description),
+          "image": ?clue.image,
+          if (clue.key) "key": true,
+          "chapter": ?_text(clue.chapter),
+        },
+    ],
+  };
 
   Map<String, Object?> _channels(List<ChannelDef> channels) => {
-        "channels": [
-          for (final channel in channels)
-            {
-              "id": channel.id,
-              "name": _text(channel.name),
-              if (channel.avatar != null) "avatar": channel.avatar,
-              if (channel.status != null) "status": _text(channel.status),
-              if (channel.members.isNotEmpty)
-                "members": [
-                  for (var i = 0; i < channel.members.length; i++) _member(channel.members[i], channel.memberSpans[i]),
-                ],
-              if (channel.owner != null) "owner": _member(channel.owner!, channel.ownerSpan!),
-            },
-        ],
-      };
+    "channels": [
+      for (final channel in channels)
+        {
+          "id": channel.id,
+          "name": _text(channel.name),
+          if (channel.avatar != null) "avatar": channel.avatar,
+          if (channel.status != null) "status": _text(channel.status),
+          if (channel.members.isNotEmpty)
+            "members": [
+              for (var i = 0; i < channel.members.length; i++) _member(channel.members[i], channel.memberSpans[i]),
+            ],
+          if (channel.owner != null) "owner": _member(channel.owner!, channel.ownerSpan!),
+        },
+    ],
+  };
 
   String _member(String key, SourceSpan span) {
     final profile = project.cast[key];

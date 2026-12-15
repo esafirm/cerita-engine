@@ -44,15 +44,18 @@ void main() {
   final stats = storyStats(story({"a.cerita": _script}, config: _config));
 
   test('counts words and time per conversation and chapter', () {
-    expect([for (final c in stats.conversations) (c.key, c.total.words, c.total.seconds)], [
-      ("index", 10, 13.0), // 4 words, 2 words + 1s typing, 4 words + 2s to decide
-      ("left", 3, 13.0), // 10s wait, 2 words, 1 word
-      ("right", 2, 2.0),
-    ]);
-    expect([for (final c in stats.chapters) (c.name, c.total.words, c.total.seconds)], [
-      ("One", 10, 13.0),
-      ("Two", 5, 15.0),
-    ]);
+    expect(
+      [for (final c in stats.conversations) (c.key, c.total.words, c.total.seconds)],
+      [
+        ("index", 10, 13.0), // 4 words, 2 words + 1s typing, 4 words + 2s to decide
+        ("left", 3, 13.0), // 10s wait, 2 words, 1 word
+        ("right", 2, 2.0),
+      ],
+    );
+    expect(
+      [for (final c in stats.chapters) (c.name, c.total.words, c.total.seconds)],
+      [("One", 10, 13.0), ("Two", 5, 15.0)],
+    );
   });
 
   test('finds the shortest and longest run to each ending and the critical path', () {
@@ -80,10 +83,13 @@ void main() {
   });
 
   test('a CALL takes as long as the section it calls, and a STAGE as long as its longest action', () {
-    final called = storyStats(story({
-      "a.cerita": "@conversation index\ncall shared#bit\nstage\n  shake\n  flash duration=2s\nending end GOOD\n  en: E\n"
-          "@conversation shared\nnarration\n  en: skipped\nnarration label=bit\n  en: one two three\nreturn\nnarration\n  en: after return\n",
-    }, config: _config));
+    final called = storyStats(
+      story({
+        "a.cerita":
+            "@conversation index\ncall shared#bit\nstage\n  shake\n  flash duration=2s\nending end GOOD\n  en: E\n"
+            "@conversation shared\nnarration\n  en: skipped\nnarration label=bit\n  en: one two three\nreturn\nnarration\n  en: after return\n",
+      }, config: _config),
+    );
     // 3 words in the called section, 2 s of stage, 1 word of ending title.
     expect(called.endings.single.longest.measure.seconds, 6);
   });
@@ -94,8 +100,10 @@ void main() {
 
   test('Wrong Number has a run to each of its four endings', () {
     final wrongNumber = storyStats(loadWrongNumber());
-    expect(wrongNumber.endings.map((e) => e.id),
-        unorderedEquals(["end_01_true", "end_02_good", "end_03_bad", "end_04_secret"]));
+    expect(
+      wrongNumber.endings.map((e) => e.id),
+      unorderedEquals(["end_01_true", "end_02_good", "end_03_bad", "end_04_secret"]),
+    );
     for (final ending in wrongNumber.endings) {
       expect(ending.shortest.measure.seconds, lessThanOrEqualTo(ending.longest.measure.seconds));
       expect(ending.longest.path.first, "index");

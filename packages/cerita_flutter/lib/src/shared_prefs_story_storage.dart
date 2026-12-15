@@ -61,8 +61,7 @@ class SharedPrefsStoryStorage extends StoryStorage {
   }
 
   @override
-  Future<void> saveSlot(SaveSlot slot) async =>
-      (await _prefs).setString(_slot(slot.slotId), jsonEncode(slot.toJson()));
+  Future<void> saveSlot(SaveSlot slot) async => (await _prefs).setString(_slot(slot.slotId), jsonEncode(slot.toJson()));
 
   @override
   Future<void> deleteSlot(int slotId) async => (await _prefs).remove(_slot(slotId));

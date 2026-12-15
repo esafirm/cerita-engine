@@ -55,8 +55,12 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
           body: switch (data) {
             _ when snapshot.hasError => Center(child: Text("${snapshot.error}")),
             null => const Center(child: CircularProgressIndicator()),
-            (_, final meta, final map) when flowchart =>
-              RouteFlowchart(map: map, meta: meta, onSelect: widget.onSelect, onReplay: widget.onReplay),
+            (_, final meta, final map) when flowchart => RouteFlowchart(
+              map: map,
+              meta: meta,
+              onSelect: widget.onSelect,
+              onReplay: widget.onReplay,
+            ),
             (final catalog, final meta, _) => _list(context, catalog, meta),
           },
         );
@@ -92,9 +96,7 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                           : Icon(Icons.lock, size: 16, color: scheme.outline),
                     ),
                     Expanded(
-                      child: VerticalDivider(
-                        color: index == chapters.length - 1 ? Colors.transparent : scheme.outline,
-                      ),
+                      child: VerticalDivider(color: index == chapters.length - 1 ? Colors.transparent : scheme.outline),
                     ),
                   ],
                 ),
@@ -108,10 +110,10 @@ class _ChaptersScreenState extends State<ChaptersScreen> {
                     subtitle: Text(unlocked ? (conversation.title ?? "") : language.strings.notReachedYet),
                     trailing: switch (onReplay) {
                       final onReplay? when unlocked => IconButton(
-                          tooltip: language.strings.replayChapter,
-                          icon: const Icon(Icons.replay),
-                          onPressed: () => onReplay(checkpoint),
-                        ),
+                        tooltip: language.strings.replayChapter,
+                        icon: const Icon(Icons.replay),
+                        onPressed: () => onReplay(checkpoint),
+                      ),
                       _ when unlocked => const Icon(Icons.play_arrow),
                       _ => null,
                     },

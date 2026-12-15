@@ -12,14 +12,18 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "nora", "name": "Nora", "sprites": ["nora_0.png", "nora_1.png"]},
-          ],
-        }),
-        channels: [const Channel(id: "thread_nora", name: "Nora")],
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "nora",
+          "name": "Nora",
+          "sprites": ["nora_0.png", "nora_1.png"],
+        },
+      ],
+    }),
+    channels: [const Channel(id: "thread_nora", name: "Nora")],
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async {
@@ -33,13 +37,17 @@ class _FakeEngineLoader extends EngineLoader {
 }
 
 Map<String, dynamic> _conversation(List<Map<String, dynamic>> items, {Map<String, dynamic>? scene}) => {
-      "conversation_id": "cvn",
-      "scene": scene ?? {"mode": "VN", "background": "room.png"},
-      "conversations": items,
-    };
+  "conversation_id": "cvn",
+  "scene": scene ?? {"mode": "VN", "background": "room.png"},
+  "conversations": items,
+};
 
-Map<String, dynamic> _text(String text, {String profile = "nora:0", String? condition}) =>
-    {"type": "TEXT", "text": text, "profile": profile, "condition": ?condition};
+Map<String, dynamic> _text(String text, {String profile = "nora:0", String? condition}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": profile,
+  "condition": ?condition,
+};
 
 /// The issues as text. Most fixtures just run out of items, so "story stops" warnings are left out unless [stops].
 Future<List<String>> _lint(Map<String, Object> files, {bool Function(String)? assetExists, bool stops = false}) async =>
@@ -54,7 +62,12 @@ void main() {
       expect(
         await _lint({
           "index": _conversation([
-            {"type": "SET", "effects": [{"variable": "trust", "op": "add", "value": 1}]},
+            {
+              "type": "SET",
+              "effects": [
+                {"variable": "trust", "op": "add", "value": 1},
+              ],
+            },
             _text("{b}Hi{/b} {{NAME}}", condition: "trust > 0"),
             {"type": "JUMP", "target": "end"},
           ]),
@@ -72,15 +85,24 @@ void main() {
         "index": _conversation([
           {"type": "JUMP", "id": "top", "target": "nowhere", "condition": "x"},
           {"type": "CALL", "target": "#missing"},
-          {"type": "BRANCH", "branches": [{"condition": "true", "target": "other#hub"}], "fallback_target": "#top"},
+          {
+            "type": "BRANCH",
+            "branches": [
+              {"condition": "true", "target": "other#hub"},
+            ],
+            "fallback_target": "#top",
+          },
         ]),
         "other": _conversation([_text("a")]),
       });
-      expect(issues, containsAll([
-        "error   index.json #0  Target 'nowhere' doesn't exist",
-        "error   index.json #1  Target '#missing' has no item with id 'missing'",
-        "error   index.json #2 branches[0]  Target 'other#hub' has no item with id 'hub'",
-      ]));
+      expect(
+        issues,
+        containsAll([
+          "error   index.json #0  Target 'nowhere' doesn't exist",
+          "error   index.json #1  Target '#missing' has no item with id 'missing'",
+          "error   index.json #2 branches[0]  Target 'other#hub' has no item with id 'hub'",
+        ]),
+      );
     });
 
     test('characters, sprites, expressions, labels and choices', () async {
@@ -89,10 +111,28 @@ void main() {
           _text("a", profile: "miko:0"),
           _text("b", profile: "nora:4"),
           _text("c", condition: "trust >= "),
-          {"type": "SET", "id": "x", "effects": [{"variable": "v", "op": "set", "expr": "rnd(1, 2)"}]},
+          {
+            "type": "SET",
+            "id": "x",
+            "effects": [
+              {"variable": "v", "op": "set", "expr": "rnd(1, 2)"},
+            ],
+          },
           {"type": "SET", "id": "x"},
-          {"type": "CHOICE", "text": "?", "default_choice": 2, "choices": [{"text": "only"}]},
-          {"type": "STAGE", "actions": [{"action": "show", "profile": "ghost:0"}]},
+          {
+            "type": "CHOICE",
+            "text": "?",
+            "default_choice": 2,
+            "choices": [
+              {"text": "only"},
+            ],
+          },
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "show", "profile": "ghost:0"},
+            ],
+          },
           _text("{{v}} {{trust}} {{player}}", profile: "player"),
         ]),
       });
@@ -111,17 +151,37 @@ void main() {
       final issues = await _lint({
         "index": _conversation([
           _text("Hi {{curiousity}}", condition: "curiosity > 1"),
-          {"type": "SET", "effects": [{"variable": "curiosity", "op": "add", "value": 1}]},
-          {"type": "SET", "effects": [{"variable": "unused", "op": "set", "value": true}]},
+          {
+            "type": "SET",
+            "effects": [
+              {"variable": "curiosity", "op": "add", "value": 1},
+            ],
+          },
+          {
+            "type": "SET",
+            "effects": [
+              {"variable": "unused", "op": "set", "value": true},
+            ],
+          },
           // A choice's own variable names it, so nothing has to read it.
-          {"type": "CHOICE", "text": "?", "variable": "PICK", "choices": [{"text": "a", "condition": "!flag"}]},
+          {
+            "type": "CHOICE",
+            "text": "?",
+            "variable": "PICK",
+            "choices": [
+              {"text": "a", "condition": "!flag"},
+            ],
+          },
         ]),
       });
-      expect(issues, unorderedEquals([
-        "warning index.json #0  Variable 'curiousity' is read but never set",
-        "warning index.json #2 effects[0]  Variable 'unused' is set but never read",
-        "warning index.json #3 choices[0]  Variable 'flag' is read but never set",
-      ]));
+      expect(
+        issues,
+        unorderedEquals([
+          "warning index.json #0  Variable 'curiousity' is read but never set",
+          "warning index.json #2 effects[0]  Variable 'unused' is set but never read",
+          "warning index.json #3 choices[0]  Variable 'flag' is read but never set",
+        ]),
+      );
     });
 
     test('unknown tags, unreachable conversations, dead items and chat threads', () async {
@@ -146,15 +206,21 @@ void main() {
     });
 
     test('routes that can run out of items without an ending', () async {
-      Map<String, dynamic> choice(List<Map<String, dynamic>> options, {String? id}) =>
-          {"type": "CHOICE", "id": ?id, "text": "?", "choices": options};
+      Map<String, dynamic> choice(List<Map<String, dynamic>> options, {String? id}) => {
+        "type": "CHOICE",
+        "id": ?id,
+        "text": "?",
+        "choices": options,
+      };
       Map<String, dynamic> evidence({Map<String, dynamic>? fallback}) => {
-            "type": "CHOICE",
-            "source": "clues",
-            "text": "Which clue?",
-            "responses": [{"clue": "boat", "target": "end"}],
-            "fallback": ?fallback,
-          };
+        "type": "CHOICE",
+        "source": "clues",
+        "text": "Which clue?",
+        "responses": [
+          {"clue": "boat", "target": "end"},
+        ],
+        "fallback": ?fallback,
+      };
       final ending = {"type": "ENDING", "ending_id": "e", "title": "E", "category": "GOOD"};
       final issues = await _lint({
         "index": _conversation([
@@ -168,25 +234,36 @@ void main() {
           ]),
         ]),
         "hub": _conversation([
-          choice(id: "ask", [{"text": "again", "once": true, "target": "#ask"}, {"text": "leave", "target": "end"}]),
+          choice(id: "ask", [
+            {"text": "again", "once": true, "target": "#ask"},
+            {"text": "leave", "target": "end"},
+          ]),
         ]),
-        "open": _conversation([{"type": "JUMP", "target": "end", "condition": "lucky"}, _text("and then?")]),
+        "open": _conversation([
+          {"type": "JUMP", "target": "end", "condition": "lucky"},
+          _text("and then?"),
+        ]),
         "late": _conversation([
           {"type": "JUMP", "target": "end"},
           {"type": "TEXT", "id": "back", "text": "back again", "profile": "nora:0"},
           {"type": "JUMP", "target": "late#back", "condition": "lucky"},
         ]),
-        "ask": _conversation([evidence(fallback: {"target": "end"})]),
+        "ask": _conversation([
+          evidence(fallback: {"target": "end"}),
+        ]),
         "ask_open": _conversation([evidence()]),
-        "shared": {"conversation_id": "shared", "conversations": [_text("buzz")]},
+        "shared": {
+          "conversation_id": "shared",
+          "conversations": [_text("buzz")],
+        },
         "end": _conversation([ending]),
       }, stops: true);
       const stop = "The story can stop here: no ENDING, JUMP, RETURN or BRANCH fallback after this item";
-      expect(issues.where((issue) => issue.contains("stop here")), [
-        "warning cvn_ask_open.json #0  $stop",
-        "warning cvn_late.json #2  $stop",
-        "warning cvn_open.json #1  $stop",
-      ], reason: "a called subroutine returns, a hub choice with a way out leads on, so does a fallback");
+      expect(
+        issues.where((issue) => issue.contains("stop here")),
+        ["warning cvn_ask_open.json #0  $stop", "warning cvn_late.json #2  $stop", "warning cvn_open.json #1  $stop"],
+        reason: "a called subroutine returns, a hub choice with a way out leads on, so does a fallback",
+      );
     });
 
     test('a voice clip passes with one file per story locale', () async {
@@ -210,18 +287,20 @@ void main() {
     });
 
     test('files that fail to load and missing assets', () async {
-      final issues = await _lint(
-        {
-          "index": _conversation([
-            {"type": "TEXT", "text": "a", "profile": "nora:1", "voice": "vo.mp3"},
-            {"type": "STAGE", "actions": [{"action": "music", "file": "theme.mp3"}]},
-            {"type": "MEDIA", "media_type": "CG", "uri": "cg.png"},
-            {"type": "JUMP", "target": "broken"},
-          ]),
-          "broken": "not json",
-        },
-        assetExists: (path) => path.endsWith("room.png") || path.endsWith("nora_0.png"),
-      );
+      final issues = await _lint({
+        "index": _conversation([
+          {"type": "TEXT", "text": "a", "profile": "nora:1", "voice": "vo.mp3"},
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "music", "file": "theme.mp3"},
+            ],
+          },
+          {"type": "MEDIA", "media_type": "CG", "uri": "cg.png"},
+          {"type": "JUMP", "target": "broken"},
+        ]),
+        "broken": "not json",
+      }, assetExists: (path) => path.endsWith("room.png") || path.endsWith("nora_0.png"));
       expect(issues, [
         "error   cvn_broken.json  Can't load: FormatException: Broken file broken",
         "error   index.json #0  Missing voice file 'assets/story/music/vo.mp3'",
@@ -239,14 +318,31 @@ void main() {
         "chapter": "Prologue",
         "title": "Start \"here\"",
         "conversations": [
-          {"type": "CHOICE", "text": "?", "choices": [{"text": "Go", "target": "day1"}, {"text": "Stay", "target": "#x"}]},
+          {
+            "type": "CHOICE",
+            "text": "?",
+            "choices": [
+              {"text": "Go", "target": "day1"},
+              {"text": "Stay", "target": "#x"},
+            ],
+          },
           {"type": "CALL", "target": "shared"},
-          {"type": "BRANCH", "branches": [{"condition": "a > 1", "target": "end"}], "fallback_target": "day1"},
+          {
+            "type": "BRANCH",
+            "branches": [
+              {"condition": "a > 1", "target": "end"},
+            ],
+            "fallback_target": "day1",
+          },
         ],
       },
-      "day1": _conversation([{"type": "JUMP", "target": "end"}]),
+      "day1": _conversation([
+        {"type": "JUMP", "target": "end"},
+      ]),
       "shared": _conversation([_text("buzz")]),
-      "end": _conversation([{"type": "ENDING", "ending_id": "e", "title": "E", "category": "GOOD", "summary": "."}]),
+      "end": _conversation([
+        {"type": "ENDING", "ending_id": "e", "title": "E", "category": "GOOD", "summary": "."},
+      ]),
       "orphan": _conversation([_text("?")]),
     });
     final graph = StoryGraph(await StoryCatalog.load(loader).then((catalog) => catalog.conversations));
@@ -268,46 +364,77 @@ flowchart TD
 
   test('the route map folds the story into checkpoints and endings', () async {
     Map<String, dynamic> checkpoint(List<Map<String, dynamic>> items) => {..._conversation(items), "checkpoint": true};
-    Map<String, dynamic> ending(String id) =>
-        {"type": "ENDING", "ending_id": id, "title": id, "category": "GOOD", "condition": "x"};
+    Map<String, dynamic> ending(String id) => {
+      "type": "ENDING",
+      "ending_id": id,
+      "title": id,
+      "category": "GOOD",
+      "condition": "x",
+    };
     Map<String, dynamic> choice(List<String> targets) => {
-          "type": "CHOICE",
-          "text": "?",
-          "choices": [for (final target in targets) {"text": target, "target": target}],
-        };
+      "type": "CHOICE",
+      "text": "?",
+      "choices": [
+        for (final target in targets) {"text": target, "target": target},
+      ],
+    };
     final loader = _FakeEngineLoader({
-      "index": checkpoint([{"type": "CALL", "target": "shared"}, {"type": "JUMP", "target": "day1"}]),
-      "day1": checkpoint([choice(["call", "network"])]),
-      "call": _conversation([{"type": "JUMP", "target": "harbor"}]),
+      "index": checkpoint([
+        {"type": "CALL", "target": "shared"},
+        {"type": "JUMP", "target": "day1"},
+      ]),
+      "day1": checkpoint([
+        choice(["call", "network"]),
+      ]),
+      "call": _conversation([
+        {"type": "JUMP", "target": "harbor"},
+      ]),
       "harbor": checkpoint([
         choice(["day1", "storm"]),
         {"type": "BRANCH", "branches": [], "fallback_target": "calm"},
       ]),
-      "network": checkpoint([ending("end_net"), {"type": "JUMP", "target": "storm"}]),
+      "network": checkpoint([
+        ending("end_net"),
+        {"type": "JUMP", "target": "storm"},
+      ]),
       "storm": _conversation([ending("end_storm")]),
       "calm": _conversation([ending("end_calm")]),
-      "shared": {"conversation_id": "shared", "conversations": [{"type": "RETURN"}]},
+      "shared": {
+        "conversation_id": "shared",
+        "conversations": [
+          {"type": "RETURN"},
+        ],
+      },
       "orphan": checkpoint([_text("never")]),
     });
     final map = RouteMap(StoryGraph((await StoryCatalog.load(loader)).conversations));
 
-    expect([for (final row in map.rows) "$row"], [
-      "[index]",
-      "[day1]",
-      "[harbor, network]",
-      "[ending end_calm, ending end_storm, ending end_net]",
-    ], reason: "call scenes fold into their checkpoint, endings sit below every node leading to them");
-    expect(map.edges.map((edge) => "${edge.$1} > ${edge.$2}"), isNot(contains("harbor > day1")),
-        reason: "a loop back up isn't drawn");
+    expect(
+      [for (final row in map.rows) "$row"],
+      ["[index]", "[day1]", "[harbor, network]", "[ending end_calm, ending end_storm, ending end_net]"],
+      reason: "call scenes fold into their checkpoint, endings sit below every node leading to them",
+    );
+    expect(
+      map.edges.map((edge) => "${edge.$1} > ${edge.$2}"),
+      isNot(contains("harbor > day1")),
+      reason: "a loop back up isn't drawn",
+    );
     final nodes = {for (final node in map.nodes) node.id: node};
     expect(map.endingsAfter(nodes["day1"]!), {"end_storm", "end_calm", "end_net"});
     expect(map.endingsAfter(nodes["network"]!), {"end_net", "end_storm"});
     expect(map.branches, isTrue);
 
-    final linear = RouteMap(StoryGraph([
-      Conversation.fromJson(checkpoint([{"type": "JUMP", "target": "end"}]), key: "index"),
-      Conversation.fromJson(_conversation([ending("end_only")]), key: "end"),
-    ]));
+    final linear = RouteMap(
+      StoryGraph([
+        Conversation.fromJson(
+          checkpoint([
+            {"type": "JUMP", "target": "end"},
+          ]),
+          key: "index",
+        ),
+        Conversation.fromJson(_conversation([ending("end_only")]), key: "end"),
+      ]),
+    );
     expect(linear.branches, isFalse);
     expect(linear.nodes.map((node) => "$node"), ["index", "ending end_only"]);
   });
@@ -315,7 +442,14 @@ flowchart TD
   test('reloading keeps the variables and shows the edited item', () async {
     final files = <String, Object>{
       "index": _conversation([
-        {"type": "TEXT", "text": "Hi", "profile": "nora:0", "effects": [{"variable": "n", "op": "add", "value": 1}]},
+        {
+          "type": "TEXT",
+          "text": "Hi",
+          "profile": "nora:0",
+          "effects": [
+            {"variable": "n", "op": "add", "value": 1},
+          ],
+        },
         _text("Next"),
       ]),
     };
@@ -329,9 +463,14 @@ flowchart TD
   });
 
   test('developer jumps keep the variables', () async {
-    final engine = RealFsseEngine(_FakeEngineLoader({
-      "index": _conversation([_text("a"), {"type": "TEXT", "id": "late", "text": "{{x}}", "profile": "nora:0"}]),
-    }));
+    final engine = RealFsseEngine(
+      _FakeEngineLoader({
+        "index": _conversation([
+          _text("a"),
+          {"type": "TEXT", "id": "late", "text": "{{x}}", "profile": "nora:0"},
+        ]),
+      }),
+    );
     await engine.next();
     await engine.setVariable("x", 7);
     await engine.jumpTo("#late");
@@ -340,8 +479,13 @@ flowchart TD
 
   test('a silent option sends no reply, and a chat option followed by a player line is reported', () async {
     final chat = {"mode": "CHAT", "channel_id": "thread_nora"};
-    Map<String, dynamic> choice(List<Map<String, dynamic>> options, {bool silent = false}) =>
-        {"type": "CHOICE", "text": "Reply?", "variable": "R", "silent": silent ? true : null, "choices": options};
+    Map<String, dynamic> choice(List<Map<String, dynamic>> options, {bool silent = false}) => {
+      "type": "CHOICE",
+      "text": "Reply?",
+      "variable": "R",
+      "silent": silent ? true : null,
+      "choices": options,
+    };
     final ending = {"type": "ENDING", "ending_id": "e", "title": "E", "category": "GOOD"};
     final files = <String, Object>{
       "index": _conversation([
@@ -352,7 +496,10 @@ flowchart TD
         ]),
         _text("hi", profile: "player", condition: "R == 'hi'"),
         {"type": "TEXT", "id": "after", "text": "ok", "profile": "nora:0"},
-        choice([{"text": "Type \"sorry\""}, {"text": "Close the app"}], silent: true),
+        choice([
+          {"text": "Type \"sorry\""},
+          {"text": "Close the app"},
+        ], silent: true),
         _text("sorry_", profile: "player"),
         ending,
       ], scene: chat),
@@ -374,7 +521,10 @@ flowchart TD
     item = await engine.next() as ChoiceItemType;
     expect(item.choices.every((option) => option.silent), isTrue, reason: "a silent choice makes every option silent");
     await engine.next(prevResult: ItemResult.choice(null, item.choices.first));
-    expect([for (final entry in engine.history) if (entry.isPlayer) entry.playerText.toString()], isEmpty);
+    expect([
+      for (final entry in engine.history)
+        if (entry.isPlayer) entry.playerText.toString(),
+    ], isEmpty);
 
     final loud = RealFsseEngine(_FakeEngineLoader(files));
     final first = await loud.next() as ChoiceItemType;
@@ -384,18 +534,29 @@ flowchart TD
 
   group('reply sent twice', () {
     const chat = {"mode": "CHAT", "channel_id": "thread_nora"};
-    Map<String, dynamic> choice(List<Map<String, dynamic>> options, {String? variable = "R"}) =>
-        {"type": "CHOICE", "text": "Reply?", "variable": ?variable, "choices": options};
-    Map<String, dynamic> option(String text, {String? value, String? target, bool silent = false, List? effects}) =>
-        {"text": text, "value": ?value, "target": ?target, if (silent) "silent": true, "effects": ?effects};
-    Map<String, dynamic> player(String text, {String? condition, String? id}) =>
-        {..._text(text, profile: "player", condition: condition), "id": ?id};
+    Map<String, dynamic> choice(List<Map<String, dynamic>> options, {String? variable = "R"}) => {
+      "type": "CHOICE",
+      "text": "Reply?",
+      "variable": ?variable,
+      "choices": options,
+    };
+    Map<String, dynamic> option(String text, {String? value, String? target, bool silent = false, List? effects}) => {
+      "text": text,
+      "value": ?value,
+      "target": ?target,
+      if (silent) "silent": true,
+      "effects": ?effects,
+    };
+    Map<String, dynamic> player(String text, {String? condition, String? id}) => {
+      ..._text(text, profile: "player", condition: condition),
+      "id": ?id,
+    };
 
     /// The "shows twice" warnings, as `file #item choices[option]`, sorted.
     Future<List<String>> doubled(Map<String, Object> files) async => [
-          for (final issue in await StoryLinter(_FakeEngineLoader(files)).lint())
-            if (issue.message.contains("shows twice")) "${issue.file} #${issue.itemIndex} ${issue.part}",
-        ]..sort();
+      for (final issue in await StoryLinter(_FakeEngineLoader(files)).lint())
+        if (issue.message.contains("shows twice")) "${issue.file} #${issue.itemIndex} ${issue.part}",
+    ]..sort();
 
     test('a player line whose condition fails for the option is not reported', () async {
       expect(
@@ -405,8 +566,20 @@ flowchart TD
             player("Yes", condition: "R == 'yes'"),
             // An option's effects count too: only "Later" plays the line.
             choice([
-              option("Now", value: "now", effects: [{"variable": "mood", "op": "set", "value": "calm"}]),
-              option("Later", value: "later", effects: [{"variable": "mood", "op": "set", "value": "busy"}]),
+              option(
+                "Now",
+                value: "now",
+                effects: [
+                  {"variable": "mood", "op": "set", "value": "calm"},
+                ],
+              ),
+              option(
+                "Later",
+                value: "later",
+                effects: [
+                  {"variable": "mood", "op": "set", "value": "busy"},
+                ],
+              ),
             ], variable: "WHEN"),
             player("Later then", condition: "mood == 'busy'"),
             // A variable the pick doesn't set may hold anything, so the line may not play: not reported.
@@ -427,9 +600,19 @@ flowchart TD
         await doubled({
           "index": _conversation([
             choice([option("Hi", value: "hi")]),
-            {"type": "SET", "effects": [{"variable": "trust", "op": "add", "value": 1}]},
+            {
+              "type": "SET",
+              "effects": [
+                {"variable": "trust", "op": "add", "value": 1},
+              ],
+            },
             {"type": "WAIT", "duration_ms": 500},
-            {"type": "STAGE", "actions": [{"action": "shake"}]},
+            {
+              "type": "STAGE",
+              "actions": [
+                {"action": "shake"},
+              ],
+            },
             _text("Hi?", condition: "R == 'bye'"),
             player("Hi"),
             choice([
@@ -439,7 +622,13 @@ flowchart TD
               option("Shared", target: "shared#reply"),
               option("Branch", value: "branch", target: "#route"),
             ], variable: "PICK"),
-            {"type": "BRANCH", "id": "route", "branches": [{"condition": "PICK == 'branch'", "target": "#again"}]},
+            {
+              "type": "BRANCH",
+              "id": "route",
+              "branches": [
+                {"condition": "PICK == 'branch'", "target": "#again"},
+              ],
+            },
             ending,
             {"type": "JUMP", "id": "again", "target": "#reply"},
             ending,
@@ -503,10 +692,20 @@ flowchart TD
       void write(String name, Object json) => File("${story.path}/$name").writeAsStringSync(jsonEncode(json));
       write("profiles.json", {
         "profiles": [
-          {"id": "nora", "name": "Nora", "sprites": ["nora.png"]},
+          {
+            "id": "nora",
+            "name": "Nora",
+            "sprites": ["nora.png"],
+          },
         ],
       });
-      write("index.json", _conversation([_text("hi"), {"type": "JUMP", "target": "day1"}]));
+      write(
+        "index.json",
+        _conversation([
+          _text("hi"),
+          {"type": "JUMP", "target": "day1"},
+        ]),
+      );
       write("cvn_day1.json", _conversation([_text("bye {{mood}}")]));
       Directory("${story.path}/sprites").createSync();
       File("${story.path}/sprites/nora.png").writeAsStringSync("");
@@ -535,20 +734,25 @@ flowchart TD
       final loader = FileEngineLoader.directory(story.path);
       expect(await loader.loadCredits(), isNull, reason: "credits.json is optional");
 
-      File("${story.path}/credits.json").writeAsStringSync(jsonEncode({
-        "sections": [
-          {
-            "title": {"id": "Cerita", "en": "Story"},
-            "people": [
-              {"name": "Esa", "role": {"id": "Penulis", "en": "Writer"}},
-            ],
-          },
-        ],
-        "assets": [
-          {"title": "Rain", "author": "Jane", "source": "example.org/rain", "license": "CC0 1.0"},
-        ],
-        "roll_after": ["end_true"],
-      }));
+      File("${story.path}/credits.json").writeAsStringSync(
+        jsonEncode({
+          "sections": [
+            {
+              "title": {"id": "Cerita", "en": "Story"},
+              "people": [
+                {
+                  "name": "Esa",
+                  "role": {"id": "Penulis", "en": "Writer"},
+                },
+              ],
+            },
+          ],
+          "assets": [
+            {"title": "Rain", "author": "Jane", "source": "example.org/rain", "license": "CC0 1.0"},
+          ],
+          "roll_after": ["end_true"],
+        }),
+      );
       final credits = (await loader.loadCredits())!;
       const english = Localizer(locale: "en");
       expect(english.resolve(credits.sections.single.title), "Story");
@@ -560,11 +764,13 @@ flowchart TD
       await runCli(["lint", story.path], out: out);
       expect(out.toString(), contains("error   credits.json  roll_after: no ENDING has ending_id 'end_true'"));
 
-      File("${story.path}/credits.json").writeAsStringSync(jsonEncode({
-        "assets": [
-          {"title": "Rain", "author": "Jane", "license": "CC0 1.0"},
-        ],
-      }));
+      File("${story.path}/credits.json").writeAsStringSync(
+        jsonEncode({
+          "assets": [
+            {"title": "Rain", "author": "Jane", "license": "CC0 1.0"},
+          ],
+        }),
+      );
       final broken = StringBuffer();
       await runCli(["lint", story.path], out: broken);
       expect(broken.toString(), contains("error   credits.json  Can't load: FormatException: An asset needs 'source'"));

@@ -297,21 +297,21 @@ class StorySkin {
   Widget vnHud(BuildContext context, VnHud hud) {
     final strings = StoryLanguage.of(context).strings;
     Widget toggle(String label, bool active, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(left: 4),
-          child: FilterChip(
-            label: Text(label),
-            selected: active,
-            onSelected: (_) => onTap(),
-            visualDensity: VisualDensity.compact,
-          ),
-        );
+      padding: const EdgeInsets.only(left: 4),
+      child: FilterChip(
+        label: Text(label),
+        selected: active,
+        onSelected: (_) => onTap(),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
 
     Widget button(String tooltip, IconData icon, VoidCallback? onPressed) => IconButton.filledTonal(
-          tooltip: tooltip,
-          onPressed: onPressed,
-          visualDensity: VisualDensity.compact,
-          icon: Icon(icon),
-        );
+      tooltip: tooltip,
+      onPressed: onPressed,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon),
+    );
 
     return SafeArea(
       child: Padding(

@@ -70,48 +70,48 @@ class RollbackFrame {
           item is CustomItemType);
 
   factory RollbackFrame.fromJson(Map<String, dynamic> json) => RollbackFrame(
-        item: _itemFromJson(json),
-        conversationKey: json["conversation_key"] as String,
-        dialogIndex: json["dialog_index"] as int,
-        scene: json["scene"] == null ? null : Scene.fromJson(Map<String, dynamic>.from(json["scene"] as Map)),
-        dataMap: Map<String, dynamic>.from(json["data_map"] as Map),
-        historyLength: json["history_length"] as int,
-        callStack: (json["call_stack"] as List<dynamic>? ?? const [])
-            .map((e) => CallFrame.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-        chosen: (json["chosen"] as List<dynamic>? ?? const []).map((e) => e.toString()).toSet(),
-        evidenceTries: evidenceTriesFromJson(json["evidence_tries"]),
-        stage: StageState.fromJson(Map<String, dynamic>.from(json["stage"] as Map)),
-        awaitingResult: json["awaiting_result"] as bool? ?? false,
-        lastItemKey: json["last_item_key"] as String?,
-        previouslySeen: json["previously_seen"] as bool? ?? false,
-        roll: json["roll"] as int? ?? 0,
-        chapter: json["chapter"] as String?,
-      );
+    item: _itemFromJson(json),
+    conversationKey: json["conversation_key"] as String,
+    dialogIndex: json["dialog_index"] as int,
+    scene: json["scene"] == null ? null : Scene.fromJson(Map<String, dynamic>.from(json["scene"] as Map)),
+    dataMap: Map<String, dynamic>.from(json["data_map"] as Map),
+    historyLength: json["history_length"] as int,
+    callStack: (json["call_stack"] as List<dynamic>? ?? const [])
+        .map((e) => CallFrame.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList(),
+    chosen: (json["chosen"] as List<dynamic>? ?? const []).map((e) => e.toString()).toSet(),
+    evidenceTries: evidenceTriesFromJson(json["evidence_tries"]),
+    stage: StageState.fromJson(Map<String, dynamic>.from(json["stage"] as Map)),
+    awaitingResult: json["awaiting_result"] as bool? ?? false,
+    lastItemKey: json["last_item_key"] as String?,
+    previouslySeen: json["previously_seen"] as bool? ?? false,
+    roll: json["roll"] as int? ?? 0,
+    chapter: json["chapter"] as String?,
+  );
 
   Map<String, dynamic> toJson() => {
-        "item": item.toJson(),
-        // The item JSON has every choice. These are the ones shown, with their runtime flags.
-        if (item case ChoiceItemType(:final choices) when item is! EvidenceItemType)
-          "choices": [
-            for (final choice in choices)
-              {"index": choice.index, if (choice.locked) "locked": true, if (choice.chosen) "chosen": true},
-          ],
-        "conversation_key": conversationKey,
-        "dialog_index": dialogIndex,
-        if (scene != null) "scene": scene!.toJson(),
-        "data_map": dataMap,
-        "history_length": historyLength,
-        if (callStack.isNotEmpty) "call_stack": callStack.map((e) => e.toJson()).toList(),
-        if (chosen.isNotEmpty) "chosen": chosen.toList(),
-        if (evidenceTries.isNotEmpty) "evidence_tries": evidenceTries,
-        "stage": stage.toJson(),
-        if (awaitingResult) "awaiting_result": true,
-        if (lastItemKey != null) "last_item_key": lastItemKey,
-        if (previouslySeen) "previously_seen": true,
-        if (roll != 0) "roll": roll,
-        if (chapter != null) "chapter": chapter,
-      };
+    "item": item.toJson(),
+    // The item JSON has every choice. These are the ones shown, with their runtime flags.
+    if (item case ChoiceItemType(:final choices) when item is! EvidenceItemType)
+      "choices": [
+        for (final choice in choices)
+          {"index": choice.index, if (choice.locked) "locked": true, if (choice.chosen) "chosen": true},
+      ],
+    "conversation_key": conversationKey,
+    "dialog_index": dialogIndex,
+    if (scene != null) "scene": scene!.toJson(),
+    "data_map": dataMap,
+    "history_length": historyLength,
+    if (callStack.isNotEmpty) "call_stack": callStack.map((e) => e.toJson()).toList(),
+    if (chosen.isNotEmpty) "chosen": chosen.toList(),
+    if (evidenceTries.isNotEmpty) "evidence_tries": evidenceTries,
+    "stage": stage.toJson(),
+    if (awaitingResult) "awaiting_result": true,
+    if (lastItemKey != null) "last_item_key": lastItemKey,
+    if (previouslySeen) "previously_seen": true,
+    if (roll != 0) "roll": roll,
+    if (chapter != null) "chapter": chapter,
+  };
 
   static ItemType _itemFromJson(Map<String, dynamic> json) {
     final item = ItemType.fromJson(Map<String, dynamic>.from(json["item"] as Map));
@@ -137,21 +137,24 @@ class RollbackLog {
   const RollbackLog({required this.frames, this.rolls = const [], this.rollBase = 0});
 
   factory RollbackLog.fromJson(Map<String, dynamic> json) => RollbackLog(
-        frames: (json["frames"] as List<dynamic>)
-            .map((e) => RollbackFrame.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-        rolls: (json["rolls"] as List<dynamic>? ?? const []).map((e) {
-          final pair = e as List<dynamic>;
-          return (max: pair[0] as int, value: pair[1] as int);
-        }).toList(),
-        rollBase: json["roll_base"] as int? ?? 0,
-      );
+    frames: (json["frames"] as List<dynamic>)
+        .map((e) => RollbackFrame.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList(),
+    rolls: (json["rolls"] as List<dynamic>? ?? const []).map((e) {
+      final pair = e as List<dynamic>;
+      return (max: pair[0] as int, value: pair[1] as int);
+    }).toList(),
+    rollBase: json["roll_base"] as int? ?? 0,
+  );
 
   Map<String, dynamic> toJson() => {
-        "frames": frames.map((e) => e.toJson()).toList(),
-        if (rolls.isNotEmpty) "rolls": [for (final roll in rolls) [roll.max, roll.value]],
-        if (rollBase != 0) "roll_base": rollBase,
-      };
+    "frames": frames.map((e) => e.toJson()).toList(),
+    if (rolls.isNotEmpty)
+      "rolls": [
+        for (final roll in rolls) [roll.max, roll.value],
+      ],
+    if (rollBase != 0) "roll_base": rollBase,
+  };
 }
 
 /// One `nextInt(max)` result.

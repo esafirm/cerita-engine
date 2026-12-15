@@ -57,13 +57,15 @@ class MessageBubble extends StatelessWidget {
     final content = switch (item) {
       MediaItemType() => _MediaContent(item: item, setup: setup, controller: controller, textColor: textColor),
       _ when clue != null => _ClueContent(
-          title: controller.clueText(clue.title),
-          image: controller.clueImage(clue),
-          textColor: textColor,
-        ),
+        title: controller.clueText(clue.title),
+        image: controller.clueImage(clue),
+        textColor: textColor,
+      ),
       // Player answers are shown as typed.
-      _ when entry.isPlayer =>
-        Text(controller.playerTextOf(entry) ?? "", style: TextStyle(color: textColor, fontSize: 15)),
+      _ when entry.isPlayer => Text(
+        controller.playerTextOf(entry) ?? "",
+        style: TextStyle(color: textColor, fontSize: 15),
+      ),
       _ => TaggedText(item?.getText() ?? "", style: TextStyle(color: textColor, fontSize: 15)),
     };
 
@@ -176,7 +178,10 @@ class _ClueContent extends StatelessWidget {
         Icon(Icons.push_pin_outlined, size: 16, color: textColor),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(title, style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.w600)),
+          child: Text(
+            title,
+            style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
@@ -208,19 +213,19 @@ class _MediaContent extends StatelessWidget {
     final media = switch (item.mediaType) {
       MediaType.image || MediaType.cg => _PhotoThumbnail(path, caption: caption),
       MediaType.audio => VoiceNotePlayer(
-          asset: path,
-          transcript: item.transcript,
-          audio: controller.audio,
-          assets: setup.assets,
-          color: textColor,
-        ),
+        asset: path,
+        transcript: item.transcript,
+        audio: controller.audio,
+        assets: setup.assets,
+        color: textColor,
+      ),
       MediaType.video => SizedBox(
-          width: 160,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: VideoPreview(asset: path, caption: caption, audio: controller.audio),
-          ),
+        width: 160,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: VideoPreview(asset: path, caption: caption, audio: controller.audio),
         ),
+      ),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -249,8 +254,8 @@ class TypingBubble extends StatefulWidget {
 }
 
 class _TypingBubbleState extends State<TypingBubble> with SingleTickerProviderStateMixin {
-  late final AnimationController _dots =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+  late final AnimationController _dots = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..repeat();
 
   @override
   void dispose() {
@@ -308,16 +313,16 @@ class _PhotoThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Builder(
-        builder: (thumbnail) => Semantics(
-          button: true,
-          label: caption ?? StoryLanguage.of(context).strings.photo,
-          child: GestureDetector(
-            onTap: () => ImageViewerPage.open(context, path, caption: caption, from: thumbnail),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: Image.asset(path, width: 220, fit: BoxFit.cover, excludeFromSemantics: true),
-            ),
-          ),
+    builder: (thumbnail) => Semantics(
+      button: true,
+      label: caption ?? StoryLanguage.of(context).strings.photo,
+      child: GestureDetector(
+        onTap: () => ImageViewerPage.open(context, path, caption: caption, from: thumbnail),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Image.asset(path, width: 220, fit: BoxFit.cover, excludeFromSemantics: true),
         ),
-      );
+      ),
+    ),
+  );
 }

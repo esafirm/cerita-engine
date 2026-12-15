@@ -22,7 +22,9 @@ String routeTests(CoverageReport report, {required String story, bool flutter = 
     ..writeln("const String? _locale = ${report.search.locale == null ? "null" : _literal(report.search.locale!)};")
     ..writeln()
     ..writeln("Future<RouteReplay> _replay(String route) =>")
-    ..writeln("    replayRoute(FileEngineLoader.directory(_story), CoverageRoute.fromJson(jsonDecode(route)), locale: _locale);")
+    ..writeln(
+      "    replayRoute(FileEngineLoader.directory(_story), CoverageRoute.fromJson(jsonDecode(route)), locale: _locale);",
+    )
     ..writeln()
     ..writeln("void main() {");
   for (final entry in report.goals) {

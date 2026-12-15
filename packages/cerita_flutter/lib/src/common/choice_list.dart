@@ -38,17 +38,18 @@ class _ChoiceListState extends State<ChoiceList> with SingleTickerProviderStateM
     super.initState();
     final timeout = widget.item.timeoutMs;
     if (timeout != null && timeout > 0) {
-      _countdown = AnimationController(
-        vsync: this,
-        duration: Duration(milliseconds: timeout),
-        animationBehavior: AnimationBehavior.preserve,
-      )
-        ..addStatusListener((status) {
-          final fallback = widget.item.timeoutChoice;
-          if (status != AnimationStatus.completed || fallback == null) return;
-          (widget.onTimeout ?? widget.onSelected)(fallback);
-        })
-        ..forward();
+      _countdown =
+          AnimationController(
+              vsync: this,
+              duration: Duration(milliseconds: timeout),
+              animationBehavior: AnimationBehavior.preserve,
+            )
+            ..addStatusListener((status) {
+              final fallback = widget.item.timeoutChoice;
+              if (status != AnimationStatus.completed || fallback == null) return;
+              (widget.onTimeout ?? widget.onSelected)(fallback);
+            })
+            ..forward();
       if (widget.paused) _countdown!.stop();
     }
   }

@@ -12,7 +12,9 @@ void main() {
 
   Future<CustomItemType> dayTwoStep() async {
     final json = jsonDecode(await rootBundle.loadString("assets/story/cvn_day2.json")) as Map<String, dynamic>;
-    final raw = (json["conversations"] as List).cast<Map<String, dynamic>>().firstWhere((item) => item["type"] == "CUSTOM");
+    final raw = (json["conversations"] as List).cast<Map<String, dynamic>>().firstWhere(
+      (item) => item["type"] == "CUSTOM",
+    );
     return ItemType.fromJson(raw) as CustomItemType;
   }
 
@@ -26,7 +28,13 @@ void main() {
       setup: StorySetup.assets(storage: InMemoryStoryStorage()),
       finish: ([result]) => finished.add(result),
     );
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: LockScreen(step: step)))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(child: LockScreen(step: step)),
+        ),
+      ),
+    );
     return finished;
   }
 

@@ -56,15 +56,20 @@ class CoverageBlocker {
   const CoverageBlocker(this.place, this.part, {this.condition, this.seen = const {}, this.shadowed = false});
 
   factory CoverageBlocker.fromJson(Map<String, dynamic> json) => CoverageBlocker(
-        CoveragePlace.fromJson(Map<String, dynamic>.from(json["place"] as Map)),
-        json["part"] as String,
-        condition: json["condition"] as String?,
-        seen: Map<String, String>.from(json["seen"] as Map? ?? const {}),
-        shadowed: json["shadowed"] as bool? ?? false,
-      );
+    CoveragePlace.fromJson(Map<String, dynamic>.from(json["place"] as Map)),
+    json["part"] as String,
+    condition: json["condition"] as String?,
+    seen: Map<String, String>.from(json["seen"] as Map? ?? const {}),
+    shadowed: json["shadowed"] as bool? ?? false,
+  );
 
-  Map<String, dynamic> toJson() =>
-      {"place": place.toJson(), "part": part, "condition": ?condition, "seen": seen, if (shadowed) "shadowed": true};
+  Map<String, dynamic> toJson() => {
+    "place": place.toJson(),
+    "part": part,
+    "condition": ?condition,
+    "seen": seen,
+    if (shadowed) "shadowed": true,
+  };
 
   @override
   String toString() {
@@ -119,33 +124,33 @@ class CoverageEntry {
   });
 
   factory CoverageEntry.fromJson(Map<String, dynamic> json) => CoverageEntry(
-        json["kind"] as String,
-        json["id"] as String,
-        CoverageVerdict.values.byName(json["verdict"] as String),
-        reasons: List<String>.from(json["reasons"] as List? ?? const []),
-        place: json["place"] == null ? null : CoveragePlace.fromJson(Map<String, dynamic>.from(json["place"] as Map)),
-        run: json["run"] as int?,
-        route: json["route"] == null ? null : CoverageRoute.fromJson(Map<String, dynamic>.from(json["route"] as Map)),
-        text: json["text"] as String?,
-        blockers: [
-          for (final blocker in json["blockers"] as List? ?? const [])
-            CoverageBlocker.fromJson(Map<String, dynamic>.from(blocker as Map)),
-        ],
-      );
+    json["kind"] as String,
+    json["id"] as String,
+    CoverageVerdict.values.byName(json["verdict"] as String),
+    reasons: List<String>.from(json["reasons"] as List? ?? const []),
+    place: json["place"] == null ? null : CoveragePlace.fromJson(Map<String, dynamic>.from(json["place"] as Map)),
+    run: json["run"] as int?,
+    route: json["route"] == null ? null : CoverageRoute.fromJson(Map<String, dynamic>.from(json["route"] as Map)),
+    text: json["text"] as String?,
+    blockers: [
+      for (final blocker in json["blockers"] as List? ?? const [])
+        CoverageBlocker.fromJson(Map<String, dynamic>.from(blocker as Map)),
+    ],
+  );
 
   bool get reached => verdict == CoverageVerdict.reached;
 
   Map<String, dynamic> toJson() => {
-        "kind": kind,
-        "id": id,
-        "verdict": verdict.name,
-        if (reasons.isNotEmpty) "reasons": reasons,
-        "place": ?place?.toJson(),
-        "run": ?run,
-        "text": ?text,
-        "route": ?route?.toJson(),
-        if (blockers.isNotEmpty) "blockers": [for (final blocker in blockers) blocker.toJson()],
-      };
+    "kind": kind,
+    "id": id,
+    "verdict": verdict.name,
+    if (reasons.isNotEmpty) "reasons": reasons,
+    "place": ?place?.toJson(),
+    "run": ?run,
+    "text": ?text,
+    "route": ?route?.toJson(),
+    if (blockers.isNotEmpty) "blockers": [for (final blocker in blockers) blocker.toJson()],
+  };
 }
 
 /// A route that runs out of items without an ending (PRD 10.2), or stops on an engine error.
@@ -160,10 +165,10 @@ class CoverageStop {
   const CoverageStop(this.conversation, this.route, {this.error});
 
   factory CoverageStop.fromJson(Map<String, dynamic> json) => CoverageStop(
-        json["conversation"] as String,
-        CoverageRoute.fromJson(Map<String, dynamic>.from(json["route"] as Map)),
-        error: json["error"] as String?,
-      );
+    json["conversation"] as String,
+    CoverageRoute.fromJson(Map<String, dynamic>.from(json["route"] as Map)),
+    error: json["error"] as String?,
+  );
 
   Map<String, dynamic> toJson() => {"conversation": conversation, "error": ?error, "route": route.toJson()};
 }
@@ -278,27 +283,27 @@ class CoverageSearch {
   ];
 
   Map<String, dynamic> toJson() => {
-        "finished": finished,
-        "stopped_early": stoppedEarly,
-        "state_cap_hit": ?stateCapHit,
-        "points": points,
-        "runs": runs,
-        "max_runs": maxRuns,
-        "starting_memory": startingMemory,
-        "untried_memory": untriedMemory,
-        "sampled_rolls": sampledRolls,
-        "random_limit": randomLimit,
-        "unlisted_inputs": unlistedInputs,
-        "no_wrong_answer": noWrongAnswer,
-        "unlisted_custom_steps": unlistedCustomSteps,
-        "unsampled_fallbacks": unsampledFallbacks,
-        "locale": ?locale,
-        "warnings": warnings,
-        "elapsed_ms": elapsed.inMilliseconds,
-        "all_endings_ms": ?allEndingsAt?.inMilliseconds,
-        "everything_ms": ?everythingAt?.inMilliseconds,
-        "caveats": caveats,
-      };
+    "finished": finished,
+    "stopped_early": stoppedEarly,
+    "state_cap_hit": ?stateCapHit,
+    "points": points,
+    "runs": runs,
+    "max_runs": maxRuns,
+    "starting_memory": startingMemory,
+    "untried_memory": untriedMemory,
+    "sampled_rolls": sampledRolls,
+    "random_limit": randomLimit,
+    "unlisted_inputs": unlistedInputs,
+    "no_wrong_answer": noWrongAnswer,
+    "unlisted_custom_steps": unlistedCustomSteps,
+    "unsampled_fallbacks": unsampledFallbacks,
+    "locale": ?locale,
+    "warnings": warnings,
+    "elapsed_ms": elapsed.inMilliseconds,
+    "all_endings_ms": ?allEndingsAt?.inMilliseconds,
+    "everything_ms": ?everythingAt?.inMilliseconds,
+    "caveats": caveats,
+  };
 }
 
 /// What route coverage found (PRD 10.2): a verdict for each ending, clue and story-awarded gallery item, what no
@@ -327,9 +332,9 @@ class CoverageReport {
 
   factory CoverageReport.fromJson(Map<String, dynamic> json) {
     List<CoverageEntry> entries(String key) => [
-          for (final entry in json[key] as List? ?? const [])
-            CoverageEntry.fromJson(Map<String, dynamic>.from(entry as Map)),
-        ];
+      for (final entry in json[key] as List? ?? const [])
+        CoverageEntry.fromJson(Map<String, dynamic>.from(entry as Map)),
+    ];
     return CoverageReport(
       search: CoverageSearch.fromJson(Map<String, dynamic>.from(json["search"] as Map)),
       endings: entries("endings"),
@@ -349,22 +354,22 @@ class CoverageReport {
   /// What `--strict` fails on (PRD D6): an ending, clue or gallery item not reached, or a route that stops without
   /// an ending.
   List<String> get strictFailures => [
-        for (final entry in goals)
-          if (!entry.reached) "${entry.kind} ${entry.id} is ${entry.verdict.name}",
-        for (final stop in stops)
-          stop.error == null
-              ? "a route stops without an ending in '${stop.conversation}'"
-              : "a route stops on an error in '${stop.conversation}'",
-      ];
+    for (final entry in goals)
+      if (!entry.reached) "${entry.kind} ${entry.id} is ${entry.verdict.name}",
+    for (final stop in stops)
+      stop.error == null
+          ? "a route stops without an ending in '${stop.conversation}'"
+          : "a route stops on an error in '${stop.conversation}'",
+  ];
 
   Map<String, dynamic> toJson() => {
-        "search": search.toJson(),
-        "endings": [for (final entry in endings) entry.toJson()],
-        "clues": [for (final entry in clues) entry.toJson()],
-        "gallery": [for (final entry in gallery) entry.toJson()],
-        "unreached": [for (final entry in unreached) entry.toJson()],
-        "stops": [for (final stop in stops) stop.toJson()],
-      };
+    "search": search.toJson(),
+    "endings": [for (final entry in endings) entry.toJson()],
+    "clues": [for (final entry in clues) entry.toJson()],
+    "gallery": [for (final entry in gallery) entry.toJson()],
+    "unreached": [for (final entry in unreached) entry.toJson()],
+    "stops": [for (final stop in stops) stop.toJson()],
+  };
 
   String toJsonString() => "${const JsonEncoder.withIndent("  ").convert(toJson())}\n";
 
@@ -386,19 +391,23 @@ class CoverageReport {
     final state = s.stoppedEarly
         ? "stopped early (--quick): every ending, clue and gallery item was reached"
         : s.finished
-            ? "finished"
-            : "cut short at the state cap of ${s.stateCapHit}";
+        ? "finished"
+        : "cut short at the state cap of ${s.stateCapHit}";
     // A memory found again on a shorter chain starts one more run, so there can be more runs than memories.
     final memories = {for (final memory in s.startingMemory) memory.substring(memory.indexOf(": ") + 2)}.length;
-    out.writeln("Search: $state. ${s.points} points, ${s.runs} ${s.runs == 1 ? "run" : "runs"} from "
-        "$memories starting ${memories == 1 ? "memory" : "memories"}, ${seconds}s.");
+    out.writeln(
+      "Search: $state. ${s.points} points, ${s.runs} ${s.runs == 1 ? "run" : "runs"} from "
+      "$memories starting ${memories == 1 ? "memory" : "memories"}, ${seconds}s.",
+    );
     out.writeln("Locale: ${s.locale ?? "the story's source language"}.");
     if (s.allEndingsAt != null) {
       out.writeln("Every ending reached at ${(s.allEndingsAt!.inMilliseconds / 1000).toStringAsFixed(1)}s.");
     }
     if (s.everythingAt != null) {
-      out.writeln("Every ending, clue and gallery item reached at "
-          "${(s.everythingAt!.inMilliseconds / 1000).toStringAsFixed(1)}s.");
+      out.writeln(
+        "Every ending, clue and gallery item reached at "
+        "${(s.everythingAt!.inMilliseconds / 1000).toStringAsFixed(1)}s.",
+      );
     }
     if (s.untriedMemory.isNotEmpty) {
       out.writeln("Starting memory left untried by the limit of ${s.maxRuns} runs: ${s.untriedMemory.length}.");
@@ -416,7 +425,9 @@ class CoverageReport {
       out.writeln("No wrong answer could be made for ${step(input)}.");
     }
     for (final custom in s.unlistedCustomSteps) {
-      out.writeln("The story reads the result of the custom step at ${step(custom)} in a way its declared results don't cover.");
+      out.writeln(
+        "The story reads the result of the custom step at ${step(custom)} in a way its declared results don't cover.",
+      );
     }
     for (final custom in s.unsampledFallbacks) {
       out.writeln("The custom step at ${step(custom)} has a fallback and no sample to reach it.");

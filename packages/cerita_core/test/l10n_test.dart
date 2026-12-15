@@ -10,22 +10,26 @@ class _Loader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "raka", "name": "Raka", "bio": {"id": "Lagi di Pluit", "en": "Somewhere in Pluit"}},
-          ],
-        }),
-        channels: Channel.listFromJson({
-          "channels": [
-            {
-              "id": "dm",
-              "name": {"id": "Grup Kos", "en": "Boarding house"},
-              "status": {"id": "daring", "en": "online"},
-            },
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "raka",
+          "name": "Raka",
+          "bio": {"id": "Lagi di Pluit", "en": "Somewhere in Pluit"},
+        },
+      ],
+    }),
+    channels: Channel.listFromJson({
+      "channels": [
+        {
+          "id": "dm",
+          "name": {"id": "Grup Kos", "en": "Boarding house"},
+          "status": {"id": "daring", "en": "online"},
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -38,43 +42,58 @@ class _Loader extends EngineLoader {
 Map<String, dynamic> _text(Object text) => {"type": "TEXT", "text": text, "profile": "raka:0"};
 
 /// A bilingual story: Indonesian source, English translation with one gap.
-_Loader _story({Map<String, dynamic> index = const {"source_locale": "id", "locales": ["id", "en"]}}) => _Loader({
-      "index": {
-        ...index,
-        "conversation_id": "cvn_index",
-        "chapter": {"id": "Hari 1", "en": "Day 1"},
-        "checkpoint": true,
-        "scene": {"mode": "CHAT", "channel_id": "dm"},
-        "conversations": [
-          {"type": "INPUT", "text": {"id": "Namamu?", "en": "Your name?"}, "variable": "NAME", "default_value": "Raka"},
-          _text({"id": "Halo {{NAME}}", "en": "Hi {{NAME}}"}),
-          _text({"id": "Belum diterjemahkan"}),
+_Loader _story({
+  Map<String, dynamic> index = const {
+    "source_locale": "id",
+    "locales": ["id", "en"],
+  },
+}) => _Loader({
+  "index": {
+    ...index,
+    "conversation_id": "cvn_index",
+    "chapter": {"id": "Hari 1", "en": "Day 1"},
+    "checkpoint": true,
+    "scene": {"mode": "CHAT", "channel_id": "dm"},
+    "conversations": [
+      {
+        "type": "INPUT",
+        "text": {"id": "Namamu?", "en": "Your name?"},
+        "variable": "NAME",
+        "default_value": "Raka",
+      },
+      _text({"id": "Halo {{NAME}}", "en": "Hi {{NAME}}"}),
+      _text({"id": "Belum diterjemahkan"}),
+      {
+        "type": "CHOICE",
+        "text": {"id": "Balas?", "en": "Reply?"},
+        "variable": "REPLY",
+        "choices": [
           {
-            "type": "CHOICE",
-            "text": {"id": "Balas?", "en": "Reply?"},
-            "variable": "REPLY",
-            "choices": [
-              {"text": {"id": "Iya", "en": "Yes"}},
-              {"text": {"id": "Jangan", "en": "Don't"}, "condition": "never == true"},
-            ],
+            "text": {"id": "Iya", "en": "Yes"},
           },
-          _text({"id": "Kamu jawab {{REPLY}}", "en": "You said {{REPLY}}"}),
           {
-            "type": "MEDIA",
-            "media_type": "AUDIO",
-            "uri": "vo_raka.mp3",
-            "unlock_id": "vo_raka",
-            "title": {"id": "Pesan Raka", "en": "Raka's message"},
-          },
-          {
-            "type": "ENDING",
-            "ending_id": "end",
-            "title": {"id": "Tamat", "en": "The End"},
-            "summary": {"id": "Selesai.", "en": "Done."},
+            "text": {"id": "Jangan", "en": "Don't"},
+            "condition": "never == true",
           },
         ],
       },
-    });
+      _text({"id": "Kamu jawab {{REPLY}}", "en": "You said {{REPLY}}"}),
+      {
+        "type": "MEDIA",
+        "media_type": "AUDIO",
+        "uri": "vo_raka.mp3",
+        "unlock_id": "vo_raka",
+        "title": {"id": "Pesan Raka", "en": "Raka's message"},
+      },
+      {
+        "type": "ENDING",
+        "ending_id": "end",
+        "title": {"id": "Tamat", "en": "The End"},
+        "summary": {"id": "Selesai.", "en": "Done."},
+      },
+    ],
+  },
+});
 
 void main() {
   group('LocalizedText', () {
@@ -113,52 +132,80 @@ void main() {
     test('story locales default to an Indonesian source', () {
       expect(const StoryLocales().supported, ["id"]);
       expect(StoryLocales.fromJson({"source_locale": "en"}).supported, ["en"]);
-      expect(StoryLocales.fromJson({"locales": ["en", "ja"]}).supported, ["en", "ja", "id"]);
+      expect(
+        StoryLocales.fromJson({
+          "locales": ["en", "ja"],
+        }).supported,
+        ["en", "ja", "id"],
+      );
     });
   });
 
   group('Localized items', () {
     test('items resolve every localizable field and keep their JSON', () {
-      final media = ItemType.fromJson({
-        "type": "MEDIA",
-        "media_type": "IMAGE",
-        "uri": "a.png",
-        "title": {"id": "Foto", "en": "Photo"},
-        "caption": {"id": "Lihat", "en": "Look"},
-      }, localizer: const Localizer(locale: "en")) as MediaItemType;
+      final media =
+          ItemType.fromJson({
+                "type": "MEDIA",
+                "media_type": "IMAGE",
+                "uri": "a.png",
+                "title": {"id": "Foto", "en": "Photo"},
+                "caption": {"id": "Lihat", "en": "Look"},
+              }, localizer: const Localizer(locale: "en"))
+              as MediaItemType;
       expect((media.title, media.caption), ("Photo", "Look"));
       expect(media.localized(const Localizer(locale: "id")).title, "Foto");
       expect(media.toJson()["title"], {"id": "Foto", "en": "Photo"});
     });
 
     test('interpolation fills each language and leaves logic fields alone', () {
-      final json = interpolateItemJson({
-        "type": "TEXT",
-        "text": {"id": "Halo {{NAME}}", "en": "Hi {{NAME}}"},
-        "condition": "NAME == '{{NAME}}'",
-      }, {"NAME": "Sari"});
+      final json = interpolateItemJson(
+        {
+          "type": "TEXT",
+          "text": {"id": "Halo {{NAME}}", "en": "Hi {{NAME}}"},
+          "condition": "NAME == '{{NAME}}'",
+        },
+        {"NAME": "Sari"},
+      );
       expect(json["text"], {"id": "Halo Sari", "en": "Hi Sari"});
       expect(json["condition"], "NAME == '{{NAME}}'");
     });
 
     test('a localized choice stores its source text, a plain one its text', () {
-      final choice = Choice.fromJson({"text": {"id": "Iya", "en": "Yes"}}, localizer: const Localizer(locale: "en"));
+      final choice = Choice.fromJson({
+        "text": {"id": "Iya", "en": "Yes"},
+      }, localizer: const Localizer(locale: "en"));
       expect(choice.text, "Yes");
       expect(ItemResult.choice("R", choice).value, "Iya");
       expect(ItemResult.choice("R", Choice.fromJson({"text": "Blue"})).value, "Blue");
-      expect(ItemResult.choice("R", Choice.fromJson({"text": {"en": "Yes"}, "value": 1})).value, 1);
+      expect(
+        ItemResult.choice(
+          "R",
+          Choice.fromJson({
+            "text": {"en": "Yes"},
+            "value": 1,
+          }),
+        ).value,
+        1,
+      );
     });
 
     test('a localized CHOICE keeps its locked options in another language', () {
-      final item = (ItemType.fromJson({
-        "type": "CHOICE",
-        "text": {"id": "Balas?", "en": "Reply?"},
-        "choices": [
-          {"text": {"id": "Iya", "en": "Yes"}},
-          {"text": {"id": "Tidak", "en": "No"}, "condition": "x"},
-        ],
-      }) as ChoiceItemType)
-          .withAvailability((condition) => condition == null);
+      final item =
+          (ItemType.fromJson({
+                    "type": "CHOICE",
+                    "text": {"id": "Balas?", "en": "Reply?"},
+                    "choices": [
+                      {
+                        "text": {"id": "Iya", "en": "Yes"},
+                      },
+                      {
+                        "text": {"id": "Tidak", "en": "No"},
+                        "condition": "x",
+                      },
+                    ],
+                  })
+                  as ChoiceItemType)
+              .withAvailability((condition) => condition == null);
       final english = item.localized(const Localizer(locale: "en"));
       expect(english.text, "Reply?");
       expect(english.choices.map((c) => (c.text, c.locked)), [("Yes", false), ("No", true)]);
@@ -186,18 +233,34 @@ void main() {
       await engine.next(prevResult: ItemResult.input("NAME", "Dewi"));
       await engine.next();
       final choice = await engine.next() as ChoiceItemType;
-      expect((await engine.next(prevResult: ItemResult.choice(choice.variable, choice.choices.first))).getText(),
-          "You said Iya");
+      expect(
+        (await engine.next(prevResult: ItemResult.choice(choice.variable, choice.choices.first))).getText(),
+        "You said Iya",
+      );
       expect(engine.dataMap, {"NAME": "Dewi", "REPLY": "Iya"});
 
       String line(TranscriptEntry entry, Localizer localizer) =>
           entry.isPlayer ? localizer.resolve(entry.playerText!) : entry.itemIn(localizer)!.getText()!;
       const id = Localizer(locale: "id");
       const en = Localizer(locale: "en");
-      expect(engine.history.map((e) => line(e, id)),
-          ["Namamu?", "Dewi", "Halo Dewi", "Belum diterjemahkan", "Balas?", "Iya", "Kamu jawab Iya"]);
-      expect(engine.history.map((e) => line(e, en)),
-          ["Your name?", "Dewi", "Hi Dewi", "Belum diterjemahkan", "Reply?", "Yes", "You said Iya"]);
+      expect(engine.history.map((e) => line(e, id)), [
+        "Namamu?",
+        "Dewi",
+        "Halo Dewi",
+        "Belum diterjemahkan",
+        "Balas?",
+        "Iya",
+        "Kamu jawab Iya",
+      ]);
+      expect(engine.history.map((e) => line(e, en)), [
+        "Your name?",
+        "Dewi",
+        "Hi Dewi",
+        "Belum diterjemahkan",
+        "Reply?",
+        "Yes",
+        "You said Iya",
+      ]);
     });
 
     test('profiles, channels, unlocks and checkpoints follow the locale', () async {
@@ -247,7 +310,8 @@ void main() {
     });
 
     test('saves from before localization still load', () async {
-      final old = SaveSlot.fromJson(jsonDecode('''{
+      final old = SaveSlot.fromJson(
+        jsonDecode('''{
         "slot_id": 1, "conversation_key": "index", "dialog_index": 2, "data_map": {"NAME": "Dewi"},
         "updated_at": "2026-11-01T10:00:00.000", "chapter": "Day 1", "title": "Wrong Number",
         "history": [
@@ -255,7 +319,9 @@ void main() {
            "item": {"type": "INPUT", "text": "Your name?", "variable": "NAME"}},
           {"conversation_key": "index", "mode": "CHAT", "channel_id": "dm", "player_text": "Dewi"}
         ]
-      }''') as Map<String, dynamic>);
+      }''')
+            as Map<String, dynamic>,
+      );
       expect(old.chapter, const LocalizedText("Day 1"));
       expect(old.history.last.playerText, const LocalizedText("Dewi"));
 

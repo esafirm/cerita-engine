@@ -4,26 +4,22 @@ final class LocalizedText {
   final String? _plain;
   final Map<String, String> _locales;
 
-  const LocalizedText(String text)
-      : _plain = text,
-        _locales = const {};
+  const LocalizedText(String text) : _plain = text, _locales = const {};
 
-  LocalizedText.locales(Map<String, String> locales)
-      : _plain = null,
-        _locales = Map.unmodifiable(locales) {
+  LocalizedText.locales(Map<String, String> locales) : _plain = null, _locales = Map.unmodifiable(locales) {
     if (locales.isEmpty) throw ArgumentError.value(locales, "locales", "needs at least one locale");
   }
 
   /// Parses a JSON field. Null stays null. Locales with a null value are left out.
   static LocalizedText? fromJson(Object? json) => switch (json) {
-        null => null,
-        String text => LocalizedText(text),
-        Map map when map.values.any((value) => value != null) => LocalizedText.locales({
-            for (final MapEntry(:key, :value) in map.entries)
-              if (value != null) key.toString(): value.toString(),
-          }),
-        _ => throw FormatException("Expected a string or an object of locale to string", json),
-      };
+    null => null,
+    String text => LocalizedText(text),
+    Map map when map.values.any((value) => value != null) => LocalizedText.locales({
+      for (final MapEntry(:key, :value) in map.entries)
+        if (value != null) key.toString(): value.toString(),
+    }),
+    _ => throw FormatException("Expected a string or an object of locale to string", json),
+  };
 
   /// Whether the text is written per locale, rather than one string for every language.
   bool get isLocalized => _plain == null;
@@ -37,9 +33,9 @@ final class LocalizedText {
 
   /// Applies [transform] to the text of every locale.
   LocalizedText map(String Function(String text) transform) => switch (_plain) {
-        final plain? => LocalizedText(transform(plain)),
-        null => LocalizedText.locales(_locales.map((locale, text) => MapEntry(locale, transform(text)))),
-      };
+    final plain? => LocalizedText(transform(plain)),
+    null => LocalizedText.locales(_locales.map((locale, text) => MapEntry(locale, transform(text)))),
+  };
 
   /// The JSON form it was read from: a string or a map.
   Object toJson() => _plain ?? _locales;
@@ -72,9 +68,9 @@ class StoryLocales {
   const StoryLocales({this.source = defaultSource, List<String> locales = const []}) : _declared = locales;
 
   factory StoryLocales.fromJson(Map<String, dynamic> json) => StoryLocales(
-        source: json["source_locale"] as String? ?? defaultSource,
-        locales: [for (final locale in json["locales"] as List<dynamic>? ?? const []) locale.toString()],
-      );
+    source: json["source_locale"] as String? ?? defaultSource,
+    locales: [for (final locale in json["locales"] as List<dynamic>? ?? const []) locale.toString()],
+  );
 
   /// Every language the story offers, in declared order. Just [source] when none are declared.
   List<String> get supported => [..._declared, if (!_declared.contains(source)) source];

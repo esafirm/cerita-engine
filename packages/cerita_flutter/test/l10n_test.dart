@@ -14,13 +14,13 @@ class _Loader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "sari", "name": "Sari"},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {"id": "sari", "name": "Sari"},
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -44,64 +44,74 @@ class _Bundle extends CachingAssetBundle {
   Future<ByteData> load(String key) async {
     if (key.endsWith(".png")) return ByteData.sublistView(_pixel);
     if (key != "AssetManifest.bin") throw FlutterError("No asset $key");
-    return const StandardMessageCodec().encodeMessage({
-      for (final asset in assets) asset: <Object?>[],
-    })!;
+    return const StandardMessageCodec().encodeMessage({for (final asset in assets) asset: <Object?>[]})!;
   }
 }
 
 /// Indonesian source with English, except one untranslated line.
 Map<String, Map<String, dynamic>> _story() => {
-      "index": {
-        "conversation_id": "cvn_index",
-        "source_locale": "id",
-        "locales": ["id", "en"],
-        "chapter": {"id": "Hari 1", "en": "Day 1"},
-        "scene": {"mode": "CHAT", "channel_id": "dm"},
-        "conversations": [
-          {"type": "TEXT", "text": {"id": "Halo", "en": "Hi"}, "profile": "sari:0", "typing_delay_ms": 0},
-          {"type": "TEXT", "text": {"id": "Cuma bahasa Indonesia"}, "profile": "sari:0", "typing_delay_ms": 0},
+  "index": {
+    "conversation_id": "cvn_index",
+    "source_locale": "id",
+    "locales": ["id", "en"],
+    "chapter": {"id": "Hari 1", "en": "Day 1"},
+    "scene": {"mode": "CHAT", "channel_id": "dm"},
+    "conversations": [
+      {
+        "type": "TEXT",
+        "text": {"id": "Halo", "en": "Hi"},
+        "profile": "sari:0",
+        "typing_delay_ms": 0,
+      },
+      {
+        "type": "TEXT",
+        "text": {"id": "Cuma bahasa Indonesia"},
+        "profile": "sari:0",
+        "typing_delay_ms": 0,
+      },
+      {
+        "type": "CHOICE",
+        "text": {"id": "Balas?", "en": "Reply?"},
+        "variable": "REPLY",
+        "choices": [
           {
-            "type": "CHOICE",
-            "text": {"id": "Balas?", "en": "Reply?"},
-            "variable": "REPLY",
-            "choices": [
-              {"text": {"id": "Iya", "en": "Yes"}},
-            ],
-          },
-          {
-            "type": "MEDIA",
-            "media_type": "IMAGE",
-            "uri": "photo.png",
-            "unlock_id": "photo",
-            "title": {"id": "Foto kafe", "en": "Café photo"},
-            "typing_delay_ms": 0,
-          },
-          {
-            "type": "ENDING",
-            "ending_id": "end",
-            "category": "GOOD",
-            "title": {"id": "Akhir bahagia", "en": "Happy ending"},
+            "text": {"id": "Iya", "en": "Yes"},
           },
         ],
       },
-    };
+      {
+        "type": "MEDIA",
+        "media_type": "IMAGE",
+        "uri": "photo.png",
+        "unlock_id": "photo",
+        "title": {"id": "Foto kafe", "en": "Café photo"},
+        "typing_delay_ms": 0,
+      },
+      {
+        "type": "ENDING",
+        "ending_id": "end",
+        "category": "GOOD",
+        "title": {"id": "Akhir bahagia", "en": "Happy ending"},
+      },
+    ],
+  },
+};
 
 StorySetup _setup(InMemoryStoryStorage storage) => StorySetup(
-      config: const LoaderConfig(),
-      loader: _Loader(_story()),
-      storage: storage,
-      audio: SilentAudio.new,
-      assets: LocalizedAssets(_Bundle([])),
-    );
+  config: const LoaderConfig(),
+  loader: _Loader(_story()),
+  storage: storage,
+  audio: SilentAudio.new,
+  assets: LocalizedAssets(_Bundle([])),
+);
 
 Widget _app(StoryLanguage language, Widget home) => MaterialApp(
-      builder: (context, child) => DefaultAssetBundle(
-        bundle: _Bundle([]),
-        child: StoryLanguageScope(language: language, child: child!),
-      ),
-      home: home,
-    );
+  builder: (context, child) => DefaultAssetBundle(
+    bundle: _Bundle([]),
+    child: StoryLanguageScope(language: language, child: child!),
+  ),
+  home: home,
+);
 
 void main() {
   group('StoryLanguage', () {
@@ -152,8 +162,14 @@ void main() {
           "locales": ["id", "en"],
           "scene": {"mode": "VN", "textbox": "nvl"},
           "conversations": [
-            {"type": "NARRATION", "text": {"id": "Laut hitam.", "en": "Black sea."}},
-            {"type": "NARRATION", "text": {"id": "Angin dingin.", "en": "Cold wind."}},
+            {
+              "type": "NARRATION",
+              "text": {"id": "Laut hitam.", "en": "Black sea."},
+            },
+            {
+              "type": "NARRATION",
+              "text": {"id": "Angin dingin.", "en": "Cold wind."},
+            },
           ],
         },
       }),
@@ -231,7 +247,10 @@ void main() {
     final storage = InMemoryStoryStorage();
     await storage.saveMeta(GlobalMetaState(unlockedMediaIds: {"photo"}, unlockedEndingIds: {"end"}));
     final setup = _setup(storage);
-    final language = StoryLanguage(locale: "en", locales: const StoryLocales(locales: ["id", "en"]));
+    final language = StoryLanguage(
+      locale: "en",
+      locales: const StoryLocales(locales: ["id", "en"]),
+    );
 
     await tester.pumpWidget(_app(language, GalleryScreen(setup: setup)));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -277,15 +296,22 @@ void main() {
   });
 
   test('saves keep the localized chapter as JSON', () {
-    final slot = SaveSlot.fromJson(jsonDecode(jsonEncode(SaveSlot(
-      slotId: 1,
-      conversationKey: "index",
-      dialogIndex: 0,
-      dataMap: const {},
-      history: const [],
-      updatedAt: DateTime(2026),
-      chapter: LocalizedText.locales({"id": "Hari 1", "en": "Day 1"}),
-    ).toJson())) as Map<String, dynamic>);
+    final slot = SaveSlot.fromJson(
+      jsonDecode(
+            jsonEncode(
+              SaveSlot(
+                slotId: 1,
+                conversationKey: "index",
+                dialogIndex: 0,
+                dataMap: const {},
+                history: const [],
+                updatedAt: DateTime(2026),
+                chapter: LocalizedText.locales({"id": "Hari 1", "en": "Day 1"}),
+              ).toJson(),
+            ),
+          )
+          as Map<String, dynamic>,
+    );
     expect(const Localizer(locale: "en").maybe(slot.chapter), "Day 1");
   });
 }

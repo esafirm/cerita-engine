@@ -83,7 +83,9 @@ class _CeritaTitleScreenState extends State<CeritaTitleScreen> with TickerProvid
               alignment: Alignment(0, -0.2 + 0.4 * _ambient.value),
               child: child,
             ),
-            child: RepaintBoundary(child: FadeTransition(opacity: _interval(0, 0.5), child: widget.art)),
+            child: RepaintBoundary(
+              child: FadeTransition(opacity: _interval(0, 0.5), child: widget.art),
+            ),
           ),
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -280,7 +282,11 @@ class _SecondaryRow extends StatelessWidget {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: CeritaColors.moon.withAlpha(190), fontSize: _labelSize, letterSpacing: 0.6),
+                          style: TextStyle(
+                            color: CeritaColors.moon.withAlpha(190),
+                            fontSize: _labelSize,
+                            letterSpacing: 0.6,
+                          ),
                         ),
                       ],
                     ),

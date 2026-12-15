@@ -140,11 +140,11 @@ class _VnStageState extends State<VnStage> {
   }
 
   List<PoiActor> _actors() => [
-        for (final MapEntry(key: position, value: info) in controller.stage.sprites.entries)
-          if (controller.profileById(info.id) case final profile?)
-            if (profile.getSprite(info) case final sprite?)
-              PoiActor.of(profile, sprite: config.sprite(sprite), position: position),
-      ];
+    for (final MapEntry(key: position, value: info) in controller.stage.sprites.entries)
+      if (controller.profileById(info.id) case final profile?)
+        if (profile.getSprite(info) case final sprite?)
+          PoiActor.of(profile, sprite: config.sprite(sprite), position: position),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -343,21 +343,21 @@ class _BelowHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: Colors.black54,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            hud,
-            Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: SafeArea(minimum: const EdgeInsets.all(16), child: child),
-              ),
-            ),
-          ],
+    color: Colors.black54,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        hud,
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: SafeArea(minimum: const EdgeInsets.all(16), child: child),
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
 
 class _Dimmed extends StatelessWidget {
@@ -377,7 +377,9 @@ class _Dimmed extends StatelessWidget {
         duration: const Duration(milliseconds: 150),
         curve: Curves.easeOut,
         padding: EdgeInsets.only(bottom: keyboard),
-        child: Center(child: Padding(padding: const EdgeInsets.all(24), child: child)),
+        child: Center(
+          child: Padding(padding: const EdgeInsets.all(24), child: child),
+        ),
       ),
     );
   }
@@ -400,34 +402,37 @@ class _MediaOverlay extends StatelessWidget {
       children: [
         switch (item.mediaType) {
           MediaType.cg || MediaType.image => TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 600),
-              builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
-              child: ColoredBox(
-                color: Colors.black,
-                child: Image.asset(
-                  path,
-                  fit: item.mediaType == MediaType.cg ? BoxFit.cover : BoxFit.contain,
-                  semanticLabel: item.title ?? caption ?? StoryLanguage.of(context).strings.photo,
-                ),
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 600),
+            builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
+            child: ColoredBox(
+              color: Colors.black,
+              child: Image.asset(
+                path,
+                fit: item.mediaType == MediaType.cg ? BoxFit.cover : BoxFit.contain,
+                semanticLabel: item.title ?? caption ?? StoryLanguage.of(context).strings.photo,
               ),
             ),
+          ),
           MediaType.audio => _Dimmed(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: VoiceNotePlayer(
-                    asset: path,
-                    transcript: item.transcript,
-                    audio: controller.audio,
-                    assets: setup.assets,
-                  ),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: VoiceNotePlayer(
+                  asset: path,
+                  transcript: item.transcript,
+                  audio: controller.audio,
+                  assets: setup.assets,
                 ),
               ),
             ),
+          ),
           MediaType.video => _Dimmed(
-              child: SizedBox(width: 200, child: VideoPreview(asset: path, caption: caption, audio: controller.audio)),
+            child: SizedBox(
+              width: 200,
+              child: VideoPreview(asset: path, caption: caption, audio: controller.audio),
             ),
+          ),
         },
         if (caption != null)
           Positioned(
@@ -437,7 +442,11 @@ class _MediaOverlay extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
-              child: Text(caption, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 16)),
+              child: Text(
+                caption,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
             ),
           ),
       ],

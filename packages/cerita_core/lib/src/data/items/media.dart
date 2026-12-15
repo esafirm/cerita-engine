@@ -36,15 +36,15 @@ class MediaItemType extends ItemType {
   final String? sfx;
 
   MediaItemType.fromJson(super.json, {Localizer localizer = const Localizer()})
-      : mediaType = MediaType.fromKey(json["media_type"] as String?),
-        uri = json["uri"] as String,
-        title = localizer.json(json["title"]),
-        caption = localizer.json(json["caption"]),
-        transcript = localizer.json(json["transcript"]),
-        profile = ProfileInfo.parse(json["profile"]),
-        unlockId = json["unlock_id"] as String?,
-        typingDelayMs = (json["typing_delay_ms"] as num?)?.toInt(),
-        sfx = json["sfx"] as String?;
+    : mediaType = MediaType.fromKey(json["media_type"] as String?),
+      uri = json["uri"] as String,
+      title = localizer.json(json["title"]),
+      caption = localizer.json(json["caption"]),
+      transcript = localizer.json(json["transcript"]),
+      profile = ProfileInfo.parse(json["profile"]),
+      unlockId = json["unlock_id"] as String?,
+      typingDelayMs = (json["typing_delay_ms"] as num?)?.toInt(),
+      sfx = json["sfx"] as String?;
 
   @override
   MediaItemType localized(Localizer localizer) => MediaItemType.fromJson(json, localizer: localizer);

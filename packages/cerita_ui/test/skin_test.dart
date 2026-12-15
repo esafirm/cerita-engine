@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
-      theme: CeritaTheme.dark(),
-      home: StorySkinScope(
-        skin: const AnimeVnSkin(),
-        child: Scaffold(body: child),
-      ),
-    );
+  theme: CeritaTheme.dark(),
+  home: StorySkinScope(
+    skin: const AnimeVnSkin(),
+    child: Scaffold(body: child),
+  ),
+);
 
 void main() {
   testWidgets('dialogue box shows the name plate and the typed line', (tester) async {
@@ -69,10 +69,12 @@ void main() {
       onHide: () {},
     );
     for (final skin in const [StorySkin(), AnimeVnSkin()]) {
-      await tester.pumpWidget(MaterialApp(
-        theme: CeritaTheme.dark(),
-        home: Scaffold(body: Builder(builder: (context) => skin.vnHud(context, hud))),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CeritaTheme.dark(),
+          home: Scaffold(body: Builder(builder: (context) => skin.vnHud(context, hud))),
+        ),
+      );
       expect(tester.takeException(), isNull, reason: "${skin.runtimeType} overflows");
     }
   });
@@ -169,10 +171,12 @@ void main() {
       newClues: 2,
     );
     for (final skin in const [StorySkin(), AnimeVnSkin()]) {
-      await tester.pumpWidget(MaterialApp(
-        theme: CeritaTheme.dark(),
-        home: Scaffold(body: Builder(builder: (context) => skin.vnHud(context, hud))),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: CeritaTheme.dark(),
+          home: Scaffold(body: Builder(builder: (context) => skin.vnHud(context, hud))),
+        ),
+      );
       expect(tester.takeException(), isNull, reason: "${skin.runtimeType} overflows");
     }
   });
@@ -202,22 +206,30 @@ void main() {
         {"text": "{i}Right{/i}", "value": "r"},
       ],
     });
-    await tester.pumpWidget(_wrap(Column(children: [
-      Builder(builder: (context) => const AnimeVnSkin().vnHud(context, hud)),
-      ChoiceList(item: item, dark: true, onSelected: (_) {}),
-    ])));
+    await tester.pumpWidget(
+      _wrap(
+        Column(
+          children: [
+            Builder(builder: (context) => const AnimeVnSkin().vnHud(context, hud)),
+            ChoiceList(item: item, dark: true, onSelected: (_) {}),
+          ],
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-    await tester.pumpWidget(MaterialApp(
-      theme: CeritaTheme.dark(),
-      home: CeritaTitleScreen(
-        title: 'Wrong Number',
-        art: const ColoredBox(color: Colors.black),
-        primary: [TitleMenuEntry(label: 'New game', icon: Icons.play_arrow, onTap: () {})],
-        secondary: [TitleMenuEntry(label: 'Gallery', icon: Icons.photo, onTap: () {})],
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: CeritaTheme.dark(),
+        home: CeritaTitleScreen(
+          title: 'Wrong Number',
+          art: const ColoredBox(color: Colors.black),
+          primary: [TitleMenuEntry(label: 'New game', icon: Icons.play_arrow, onTap: () {})],
+          secondary: [TitleMenuEntry(label: 'Gallery', icon: Icons.photo, onTap: () {})],
+        ),
       ),
-    ));
+    );
     await tester.pump(const Duration(seconds: 2));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();

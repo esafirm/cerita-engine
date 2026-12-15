@@ -21,7 +21,7 @@ class StoryLanguage extends ChangeNotifier {
 
   /// [strings] adds engine strings for more languages, or replaces built-in ones, by locale code.
   StoryLanguage({this._locale, this._locales = const StoryLocales(), Map<String, CeritaStrings> strings = const {}})
-      : _strings = {...CeritaStrings.builtIn, ...strings};
+    : _strings = {...CeritaStrings.builtIn, ...strings};
 
   static StoryLanguage of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<StoryLanguageScope>()?.notifier ?? fallback;
@@ -85,7 +85,7 @@ class StoryLanguage extends ChangeNotifier {
 /// Provides a [StoryLanguage] and rebuilds its dependents when the player switches language.
 class StoryLanguageScope extends InheritedNotifier<StoryLanguage> {
   const StoryLanguageScope({super.key, required StoryLanguage language, required super.child})
-      : super(notifier: language);
+    : super(notifier: language);
 }
 
 /// Lets the player pick one of the story's languages.

@@ -8,45 +8,55 @@ Map<String, dynamic> _text(String text) => {"type": "TEXT", "text": text, "profi
 
 /// Two chapters, a CG and an ending, none of them reached yet.
 Map<String, Map<String, dynamic>> _files() => {
-      "index": {
-        "conversation_id": "cvn",
-        "chapter": "Day 1",
-        "checkpoint": true,
-        "scene": {"mode": "VN", "music": "theme.mp3"},
-        "conversations": [
-          _text("Morning"),
-          {"type": "SET", "effects": [{"variable": "clue_photo", "op": "set", "value": true}]},
-          {"type": "JUMP", "target": "day2"},
+  "index": {
+    "conversation_id": "cvn",
+    "chapter": "Day 1",
+    "checkpoint": true,
+    "scene": {"mode": "VN", "music": "theme.mp3"},
+    "conversations": [
+      _text("Morning"),
+      {
+        "type": "SET",
+        "effects": [
+          {"variable": "clue_photo", "op": "set", "value": true},
         ],
       },
-      "day2": {
-        "conversation_id": "cvn",
-        "chapter": "Day 2",
-        "checkpoint": true,
-        "scene": {"mode": "VN"},
-        "conversations": [
-          {"type": "MEDIA", "media_type": "CG", "uri": "cg.png", "unlock_id": "cg_pier"},
-          {"type": "ENDING", "ending_id": "end_pier", "title": "Pier", "category": "GOOD", "summary": "."},
-        ],
-      },
-    };
+      {"type": "JUMP", "target": "day2"},
+    ],
+  },
+  "day2": {
+    "conversation_id": "cvn",
+    "chapter": "Day 2",
+    "checkpoint": true,
+    "scene": {"mode": "VN"},
+    "conversations": [
+      {"type": "MEDIA", "media_type": "CG", "uri": "cg.png", "unlock_id": "cg_pier"},
+      {"type": "ENDING", "ending_id": "end_pier", "title": "Pier", "category": "GOOD", "summary": "."},
+    ],
+  },
+};
 
 void main() {
   setUp(mockAudioChannels);
 
   StorySetup setupWith(StoryStorage storage) => StorySetup(
-        config: const LoaderConfig(),
-        loader: FakeEngineLoader(_files()),
-        storage: storage,
-        audio: SilentAudio.new,
-      );
+    config: const LoaderConfig(),
+    loader: FakeEngineLoader(_files()),
+    storage: storage,
+    audio: SilentAudio.new,
+  );
 
   Future<void> pumpGate(WidgetTester tester, StorySetup setup) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: AdminGate(setup: setup, child: const SizedBox(width: 200, height: 80, child: Text("LAST SEEN"))),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AdminGate(
+            setup: setup,
+            child: const SizedBox(width: 200, height: 80, child: Text("LAST SEEN")),
+          ),
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> tapLogo(WidgetTester tester, int times, {Duration gap = const Duration(milliseconds: 200)}) async {
@@ -104,7 +114,12 @@ void main() {
     expect((await tester.runAsync(storage.loadSettings))!.developerTools, isTrue);
 
     // A new app, so the admin sheet doesn't stay open over the story.
-    await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: StoryScreen(setup: setup)));
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: StoryScreen(setup: setup),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip("Menu"));
     await tester.pumpAndSettle();

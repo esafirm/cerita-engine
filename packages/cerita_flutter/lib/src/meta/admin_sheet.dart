@@ -15,11 +15,11 @@ class AdminSheet extends StatefulWidget {
   const AdminSheet({super.key, required this.setup});
 
   static Future<void> show(BuildContext context, StorySetup setup) => StorySheet.show(
-        context,
-        title: "Admin",
-        icon: Icons.admin_panel_settings_outlined,
-        builder: (_) => AdminSheet(setup: setup),
-      );
+    context,
+    title: "Admin",
+    icon: Icons.admin_panel_settings_outlined,
+    builder: (_) => AdminSheet(setup: setup),
+  );
 
   @override
   State<AdminSheet> createState() => _AdminSheetState();
@@ -43,7 +43,8 @@ class _AdminSheetState extends State<AdminSheet> {
       final meta = await storage.loadMeta();
       final report = await StoryUnlocker(widget.setup.loader).unlockAll(meta);
       await storage.saveMeta(meta);
-      result = "Unlocked ${report.chapters} chapters, ${report.media} pictures and clips, ${report.endings} endings "
+      result =
+          "Unlocked ${report.chapters} chapters, ${report.media} pictures and clips, ${report.endings} endings "
           "and ${report.music} tracks.";
       if (report.unplayedChapters.isNotEmpty) {
         result += " No test run reached ${report.unplayedChapters.join(", ")}, so it starts with no variables.";
@@ -70,8 +71,11 @@ class _AdminSheetState extends State<AdminSheet> {
         ListTile(
           leading: const Icon(Icons.lock_open_outlined),
           title: const Text("Unlock everything"),
-          subtitle: Text(_result ?? "Every chapter, picture, ending and music track. Chapters start with the "
-              "variables of a test run that reached them."),
+          subtitle: Text(
+            _result ??
+                "Every chapter, picture, ending and music track. Chapters start with the "
+                    "variables of a test run that reached them.",
+          ),
           trailing: _unlocking ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator()) : null,
           enabled: !_unlocking,
           onTap: _unlockAll,

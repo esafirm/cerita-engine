@@ -30,7 +30,10 @@ Future<(String, List<Map<String, dynamic>>)> _play(
         result = ItemResult.present(item, engine.clues.byId(id)!);
       case ChoiceItemType():
         final text = pick(item);
-        final choice = item.choices.firstWhere((c) => c.text.startsWith(text), orElse: () => item.availableChoices.first);
+        final choice = item.choices.firstWhere(
+          (c) => c.text.startsWith(text),
+          orElse: () => item.availableChoices.first,
+        );
         expect(choice.locked, isFalse, reason: "'${choice.text}' is locked");
         result = ItemResult.choice(item.variable, choice);
       case InputItemType():
@@ -56,7 +59,8 @@ void main() {
   final routes = <String, (String, String Function(ChoiceItemType) Function(), Map<String, String>)>{
     "secret": (
       "end_04_secret",
-      () => (item) => switch (item.text) {
+      () =>
+          (item) => switch (item.text) {
             "\"Are you going to check it?\"" => "Yeah",
             "How do you reply?" => "Who is Luna",
             "What now?" => "📞",
@@ -67,7 +71,8 @@ void main() {
     ),
     "true": (
       "end_01_true",
-      () => (item) => switch (item.text) {
+      () =>
+          (item) => switch (item.text) {
             "How do you reply?" => "Who is Luna",
             "What now?" => "📞",
             "Say something" => "I'll tell her",
@@ -78,7 +83,8 @@ void main() {
     ),
     "good": (
       "end_02_good",
-      () => (item) => switch (item.text) {
+      () =>
+          (item) => switch (item.text) {
             "\"Are you going to check it?\"" => "Nah",
             "How do you reply?" => "Who is Luna",
             "What now?" => "I'll find Luna",
@@ -89,7 +95,8 @@ void main() {
     ),
     "bad": (
       "end_03_bad",
-      () => (item) => switch (item.text) {
+      () =>
+          (item) => switch (item.text) {
             "How do you reply?" => "Wrong number",
             "What now?" => "I'll find Luna",
             "What do you tell Luna?" => "Nothing",
@@ -102,11 +109,11 @@ void main() {
       () {
         var asked = 0;
         return (item) => switch (item.text) {
-              "\"Are you going to check it?\"" => ++asked == 1 ? "Who had" : "Nah",
-              "How do you reply?" => "Wrong number",
-              "What do you tell Luna?" => "Nothing",
-              _ => "I'll find Luna",
-            };
+          "\"Are you going to check it?\"" => ++asked == 1 ? "Who had" : "Nah",
+          "How do you reply?" => "Wrong number",
+          "What do you tell Luna?" => "Nothing",
+          _ => "I'll find Luna",
+        };
       },
       const {},
     ),
@@ -118,9 +125,16 @@ void main() {
 
   for (final MapEntry(key: name, value: (ending, picker, inputs)) in routes.entries) {
     test('compiled Wrong Number reaches the $name ending, like the hand-written story', () async {
-      final (scriptEnding, scriptRun) =
-          await _play(CompiledStoryLoader.fromCompiled(compiled.files), pick: picker(), inputs: inputs);
-      final (jsonEnding, jsonRun) = await _play(CompiledStoryLoader.fromCompiled(handWritten), pick: picker(), inputs: inputs);
+      final (scriptEnding, scriptRun) = await _play(
+        CompiledStoryLoader.fromCompiled(compiled.files),
+        pick: picker(),
+        inputs: inputs,
+      );
+      final (jsonEnding, jsonRun) = await _play(
+        CompiledStoryLoader.fromCompiled(handWritten),
+        pick: picker(),
+        inputs: inputs,
+      );
       expect(scriptEnding, ending);
       expect(jsonEnding, ending);
       expect(scriptRun, jsonRun);

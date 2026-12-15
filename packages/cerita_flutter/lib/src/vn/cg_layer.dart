@@ -93,9 +93,7 @@ class _CgLayerState extends State<CgLayer> with SingleTickerProviderStateMixin {
     }
     if (target == _to && !appeared) return;
     final shown = _shown;
-    _from = appeared
-        ? (zoom: shown?.zoom ?? 1, focus: _align(shown?.focus ?? CgFocus.center))
-        : _camera;
+    _from = appeared ? (zoom: shown?.zoom ?? 1, focus: _align(shown?.focus ?? CgFocus.center)) : _camera;
     _to = target;
     _move
       ..duration = Duration(milliseconds: move.durationMs)
@@ -116,8 +114,8 @@ class _CgLayerState extends State<CgLayer> with SingleTickerProviderStateMixin {
     final duration = widget.instant
         ? Duration.zero
         : shown == null
-            ? skin.backgroundTransitionDuration
-            : Duration(milliseconds: shown.durationMs);
+        ? skin.backgroundTransitionDuration
+        : Duration(milliseconds: shown.durationMs);
     // A swap keeps the outgoing image under the incoming one. Hiding fades it out.
     final keepOutgoing = widget.image != null;
 
@@ -167,14 +165,14 @@ class _CgImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-        color: Colors.black,
-        child: Image.asset(
-          path,
-          excludeFromSemantics: true,
-          fit: BoxFit.cover,
-          alignment: _Framed.of(context),
-          gaplessPlayback: true,
-          cacheHeight: cacheHeight,
-        ),
-      );
+    color: Colors.black,
+    child: Image.asset(
+      path,
+      excludeFromSemantics: true,
+      fit: BoxFit.cover,
+      alignment: _Framed.of(context),
+      gaplessPlayback: true,
+      cacheHeight: cacheHeight,
+    ),
+  );
 }

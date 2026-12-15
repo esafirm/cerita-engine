@@ -32,7 +32,10 @@ const _credits = {
     {
       "title": {"id": "Cerita", "en": "Story"},
       "people": [
-        {"name": "Esa", "role": {"id": "Penulis", "en": "Writer"}},
+        {
+          "name": "Esa",
+          "role": {"id": "Penulis", "en": "Writer"},
+        },
       ],
     },
   ],
@@ -48,33 +51,39 @@ const _credits = {
 };
 
 Map<String, Map<String, dynamic>> _story(String endingId) => {
-      "index": {
-        "conversation_id": "cvn",
-        "scene": {"mode": "VN"},
-        "conversations": [
-          {"type": "TEXT", "text": "Goodbye", "profile": "nora:0"},
-          {"type": "ENDING", "ending_id": endingId, "title": "The last word", "category": "TRUE"},
-        ],
-      },
-    };
+  "index": {
+    "conversation_id": "cvn",
+    "scene": {"mode": "VN"},
+    "conversations": [
+      {"type": "TEXT", "text": "Goodbye", "profile": "nora:0"},
+      {"type": "ENDING", "ending_id": endingId, "title": "The last word", "category": "TRUE"},
+    ],
+  },
+};
 
 void main() {
   setUp(mockAudioChannels);
 
   StorySetup setup({Map<String, dynamic>? credits, String endingId = "end_true"}) => StorySetup(
-        config: const LoaderConfig(),
-        loader: _CreditsLoader(_story(endingId), credits: credits),
-        storage: InMemoryStoryStorage(),
-        audio: SilentAudio.new,
-      );
+    config: const LoaderConfig(),
+    loader: _CreditsLoader(_story(endingId), credits: credits),
+    storage: InMemoryStoryStorage(),
+    audio: SilentAudio.new,
+  );
 
-  testWidgets('the credits screen lists people and assets in the active language and links the licenses',
-      (tester) async {
-    final language = StoryLanguage(locale: "id", locales: const StoryLocales(locales: ["id", "en"]));
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => StoryLanguageScope(language: language, child: child!),
-      home: CreditsScreen(setup: setup(credits: _credits)),
-    ));
+  testWidgets('the credits screen lists people and assets in the active language and links the licenses', (
+    tester,
+  ) async {
+    final language = StoryLanguage(
+      locale: "id",
+      locales: const StoryLocales(locales: ["id", "en"]),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => StoryLanguageScope(language: language, child: child!),
+        home: CreditsScreen(setup: setup(credits: _credits)),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text("Kredit"), findsOneWidget);
@@ -97,16 +106,20 @@ void main() {
   });
 
   testWidgets('credits roll after a chosen ending, and a tap skips them', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => StoryScreen(setup: setup(credits: _credits)),
-          )),
-          child: const Text("Title screen"),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => StoryScreen(setup: setup(credits: _credits)),
+              ),
+            ),
+            child: const Text("Title screen"),
+          ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text("Title screen"));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(VnStage));
@@ -127,14 +140,16 @@ void main() {
 
   testWidgets('credits roll to the end by themselves, and other endings leave at once', (tester) async {
     Future<void> reachEnding(StorySetup setup) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StoryScreen(setup: setup))),
-            child: const Text("Title screen"),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StoryScreen(setup: setup))),
+              child: const Text("Title screen"),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text("Title screen"));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(VnStage));
@@ -157,14 +172,16 @@ void main() {
   testWidgets('reaching an ending clears the autosave, with or without rolling credits', (tester) async {
     /// Plays to the ending and back to the title, then returns the autosave the title screen would continue.
     Future<SaveSlot?> finish(StorySetup setup) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StoryScreen(setup: setup))),
-            child: const Text("Title screen"),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StoryScreen(setup: setup))),
+              child: const Text("Title screen"),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text("Title screen"));
       await tester.pumpAndSettle();
       final before = await tester.runAsync<SaveSlot?>(() => setup.storage.loadSlot(SaveSlot.autoSlotId));

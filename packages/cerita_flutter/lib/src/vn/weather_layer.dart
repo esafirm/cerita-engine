@@ -69,10 +69,7 @@ class _WeatherLayerState extends State<WeatherLayer> with SingleTickerProviderSt
     if (_particles.isEmpty) return const SizedBox.shrink();
     return IgnorePointer(
       child: RepaintBoundary(
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _WeatherPainter(widget.weather, _particles, _elapsed),
-        ),
+        child: CustomPaint(size: Size.infinite, painter: _WeatherPainter(widget.weather, _particles, _elapsed)),
       ),
     );
   }
@@ -89,12 +86,12 @@ class _Particle {
   const _Particle(this.x, this.y, this.speed, this.size, this.phase);
 
   factory _Particle.random(Random random) => _Particle(
-        random.nextDouble(),
-        random.nextDouble(),
-        0.6 + random.nextDouble() * 0.8,
-        0.5 + random.nextDouble(),
-        random.nextDouble() * pi * 2,
-      );
+    random.nextDouble(),
+    random.nextDouble(),
+    0.6 + random.nextDouble() * 0.8,
+    0.5 + random.nextDouble(),
+    random.nextDouble() * pi * 2,
+  );
 }
 
 class _WeatherPainter extends CustomPainter {
@@ -142,5 +139,6 @@ class _WeatherPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WeatherPainter oldDelegate) => oldDelegate.weather != weather || oldDelegate.particles != particles;
+  bool shouldRepaint(_WeatherPainter oldDelegate) =>
+      oldDelegate.weather != weather || oldDelegate.particles != particles;
 }

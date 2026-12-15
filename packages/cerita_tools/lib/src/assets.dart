@@ -5,7 +5,18 @@ import 'project.dart';
 
 /// Asset kinds in report order (spec §3.3).
 const assetKinds = [
-  "background", "cg", "sprite", "avatar", "image", "video", "clue", "voice_note", "music", "ambience", "sfx", "voice",
+  "background",
+  "cg",
+  "sprite",
+  "avatar",
+  "image",
+  "video",
+  "clue",
+  "voice_note",
+  "music",
+  "ambience",
+  "sfx",
+  "voice",
 ];
 
 /// Kinds a story can ship per locale as `name.<locale>.ext` (CE-01, data schema §5.4).

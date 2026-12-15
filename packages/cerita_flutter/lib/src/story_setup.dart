@@ -48,8 +48,9 @@ class StorySetup {
 
   /// Receive the story events of every story screen of this setup, with one session id (presentation modes §9).
   /// Null without observers or a playtest log, and then no event is made.
-  late final StoryObservers? observers =
-      _observers.isEmpty && playtestLog == null ? null : StoryObservers([..._observers, ?playtestLog]);
+  late final StoryObservers? observers = _observers.isEmpty && playtestLog == null
+      ? null
+      : StoryObservers([..._observers, ?playtestLog]);
 
   StorySetup({
     required this.config,
@@ -65,10 +66,10 @@ class StorySetup {
     bool playtestLog = false,
     this.sharePlaytestLog,
     this.customSteps = const {},
-  })  : settings = settings ?? PlayerPrefs(storage),
-        assets = assets ?? LocalizedAssets(),
-        playtestLog = playtestLog ? PlaytestLog(storage) : null,
-        _observers = List.unmodifiable(observers);
+  }) : settings = settings ?? PlayerPrefs(storage),
+       assets = assets ?? LocalizedAssets(),
+       playtestLog = playtestLog ? PlaytestLog(storage) : null,
+       _observers = List.unmodifiable(observers);
 
   factory StorySetup.assets({
     LoaderConfig config = const LoaderConfig(),

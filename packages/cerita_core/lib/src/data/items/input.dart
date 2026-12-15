@@ -31,16 +31,16 @@ class InputItemType extends ItemType {
   final int? maxLength;
 
   InputItemType.fromJson(super.json, {Localizer localizer = const Localizer()})
-      : text = localizer.required(json, "text"),
-        variable = json["variable"] as String,
-        defaultValue = switch (json["default_value"]) {
-          Map value => localizer.json(value),
-          final value => value?.toString(),
-        },
-        profile = ProfileInfo.parse(json["profile"]),
-        keyboard = InputKeyboard.fromName(json["keyboard"] as String?),
-        minLength = (json["min_length"] as num?)?.toInt(),
-        maxLength = (json["max_length"] as num?)?.toInt();
+    : text = localizer.required(json, "text"),
+      variable = json["variable"] as String,
+      defaultValue = switch (json["default_value"]) {
+        Map value => localizer.json(value),
+        final value => value?.toString(),
+      },
+      profile = ProfileInfo.parse(json["profile"]),
+      keyboard = InputKeyboard.fromName(json["keyboard"] as String?),
+      minLength = (json["min_length"] as num?)?.toInt(),
+      maxLength = (json["max_length"] as num?)?.toInt();
 
   static final _digits = RegExp(r"^[0-9]*$");
 

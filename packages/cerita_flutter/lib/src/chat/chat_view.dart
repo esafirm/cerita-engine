@@ -45,7 +45,9 @@ class ChatView extends StatelessWidget {
   /// Null when there is none or the scene hides it.
   String? _status(Profile? contact) {
     final override = controller.scene.status;
-    final status = override != null ? controller.localizer.resolve(override) : controller.channel?.status ?? contact?.bio;
+    final status = override != null
+        ? controller.localizer.resolve(override)
+        : controller.channel?.status ?? contact?.bio;
     return status == null || status.trim().isEmpty ? null : status;
   }
 
@@ -64,10 +66,7 @@ class ChatView extends StatelessWidget {
     // show one, and the chapter and the story's timestamps already say it.
     final subtitle = typing != null
         ? strings.typing
-        : [
-            if (scene.time case final time?) strings.sceneTime(time),
-            ?_status(contact),
-          ].join(" · ");
+        : [if (scene.time case final time?) strings.sceneTime(time), ?_status(contact)].join(" · ");
 
     return Scaffold(
       appBar: AppBar(
@@ -76,7 +75,10 @@ class ChatView extends StatelessWidget {
         toolbarHeight: 64,
         title: Row(
           children: [
-            StoryAvatar(asset: avatar == null ? null : config.avatar(avatar), name: channel?.name ?? contact?.name ?? ""),
+            StoryAvatar(
+              asset: avatar == null ? null : config.avatar(avatar),
+              name: channel?.name ?? contact?.name ?? "",
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -146,7 +148,8 @@ class ChatView extends StatelessWidget {
                       entry: entry,
                       controller: controller,
                       setup: setup,
-                      showSender: entryIndex == 0 || !MessageBubble.sameSenderIn(entries[entryIndex - 1], entry, controller),
+                      showSender:
+                          entryIndex == 0 || !MessageBubble.sameSenderIn(entries[entryIndex - 1], entry, controller),
                     );
                   },
                 ),
@@ -194,29 +197,29 @@ class _InteractionTray extends StatelessWidget {
     final child = switch (controller.phase) {
       // The picker takes the tray's place, tall enough to browse the board.
       StoryPhase.choice when item is EvidenceItemType => SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.55,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: EvidencePicker(key: ValueKey(item), controller: controller, item: item, paused: controller.storyHeld),
-          ),
+        height: MediaQuery.sizeOf(context).height * 0.55,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: EvidencePicker(key: ValueKey(item), controller: controller, item: item, paused: controller.storyHeld),
         ),
+      ),
       StoryPhase.choice when item is ChoiceItemType => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: TaggedText(item.text, style: Theme.of(context).textTheme.labelLarge),
-            ),
-            ChoiceList(
-              key: ValueKey(item),
-              item: item,
-              paused: controller.storyHeld,
-              onSelected: controller.choose,
-              onTimeout: (choice) => controller.choose(choice, timedOut: true),
-            ),
-          ],
-        ),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: TaggedText(item.text, style: Theme.of(context).textTheme.labelLarge),
+          ),
+          ChoiceList(
+            key: ValueKey(item),
+            item: item,
+            paused: controller.storyHeld,
+            onSelected: controller.choose,
+            onTimeout: (choice) => controller.choose(choice, timedOut: true),
+          ),
+        ],
+      ),
       StoryPhase.input when item is InputItemType => InputPrompt(
         key: ValueKey(item),
         item: item,
@@ -224,9 +227,9 @@ class _InteractionTray extends StatelessWidget {
       ),
       // A custom step takes the tray's place at its own height, up to most of the screen.
       StoryPhase.custom when item is CustomItemType => ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
-          child: CustomStepView(controller: controller, setup: setup, item: item),
-        ),
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+        child: CustomStepView(controller: controller, setup: setup, item: item),
+      ),
       // The thread has played out: the next scene waits for the player.
       _ when controller.sceneEndHeld => SizedBox(
         width: double.infinity,
@@ -239,25 +242,22 @@ class _InteractionTray extends StatelessWidget {
       ),
       // Nothing to answer yet: an inactive composer, like a real messenger.
       _ => Row(
-          children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Text(StoryLanguage.of(context).strings.messageHint, style: TextStyle(color: scheme.outline)),
-              ),
+        children: [
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(24)),
+              child: Text(StoryLanguage.of(context).strings.messageHint, style: TextStyle(color: scheme.outline)),
             ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              tooltip: StoryLanguage.of(context).strings.send,
-              onPressed: null,
-              icon: const Icon(Icons.send),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.filled(
+            tooltip: StoryLanguage.of(context).strings.send,
+            onPressed: null,
+            icon: const Icon(Icons.send),
+          ),
+        ],
+      ),
     };
 
     return Material(

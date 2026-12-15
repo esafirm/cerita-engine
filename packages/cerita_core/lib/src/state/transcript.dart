@@ -47,11 +47,11 @@ class TranscriptEntry {
   }
 
   Map<String, dynamic> toJson() => {
-        "conversation_key": conversationKey,
-        "mode": mode.key,
-        if (channelId != null) "channel_id": channelId,
-        if (item != null) "item": item,
-        if (playerText != null) "player_text": playerText!.toJson(),
-        if (clueId != null) "clue": clueId,
-      };
+    "conversation_key": conversationKey,
+    "mode": mode.key,
+    if (channelId != null) "channel_id": channelId,
+    if (item != null) "item": item,
+    if (playerText != null) "player_text": playerText!.toJson(),
+    if (clueId != null) "clue": clueId,
+  };
 }

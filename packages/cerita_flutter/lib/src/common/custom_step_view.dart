@@ -74,11 +74,13 @@ class _CustomStepViewState extends State<CustomStepView> {
       final message = "Custom step '${item.name}' isn't registered";
       if (_reported != serial) {
         _reported = serial;
-        FlutterError.reportError(FlutterErrorDetails(
-          exception: StateError(message),
-          library: "cerita_flutter",
-          context: ErrorDescription("Register it in StorySetup.customSteps"),
-        ));
+        FlutterError.reportError(
+          FlutterErrorDetails(
+            exception: StateError(message),
+            library: "cerita_flutter",
+            context: ErrorDescription("Register it in StorySetup.customSteps"),
+          ),
+        );
       }
       body = Card(
         child: Padding(
@@ -97,7 +99,10 @@ class _CustomStepViewState extends State<CustomStepView> {
           if (controller.customSerial == serial) controller.finishCustom(item, result);
         },
       );
-      body = KeyedSubtree(key: ValueKey(serial), child: Builder(builder: (context) => builder(context, step)));
+      body = KeyedSubtree(
+        key: ValueKey(serial),
+        child: Builder(builder: (context) => builder(context, step)),
+      );
     }
     final text = item.text;
     if (!widget.showText || text.isEmpty) return body;

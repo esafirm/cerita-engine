@@ -78,10 +78,10 @@ class StoryController extends ChangeNotifier with EngineListener {
     LocalizedAssets? assets,
     StoryGate? gate,
     StoryObservers? observers,
-  })  : audio = audio ?? AudioHelper(),
-        settings = settings ?? PlayerPrefs(storage),
-        assets = assets ?? LocalizedAssets(),
-        engine = RealFsseEngine(loader, storage: storage, gate: gate, observers: observers) {
+  }) : audio = audio ?? AudioHelper(),
+       settings = settings ?? PlayerPrefs(storage),
+       assets = assets ?? LocalizedAssets(),
+       engine = RealFsseEngine(loader, storage: storage, gate: gate, observers: observers) {
     engine.listener = this;
   }
 
@@ -275,10 +275,9 @@ class StoryController extends ChangeNotifier with EngineListener {
   String? clueImage(Clue clue) => clue.image == null ? null : config.media(clue.image!);
 
   /// Transcript of a messenger thread across every conversation that used it.
-  List<TranscriptEntry> channelHistory(String? channelId) =>
-      history
-          .where((entry) => entry.channelId == channelId && entry.mode != SceneMode.vn && !identical(entry, _typingEntry))
-          .toList();
+  List<TranscriptEntry> channelHistory(String? channelId) => history
+      .where((entry) => entry.channelId == channelId && entry.mode != SceneMode.vn && !identical(entry, _typingEntry))
+      .toList();
 
   /// Visible transcript entries of a messenger thread, cached incrementally across rebuilds.
   List<TranscriptEntry> visibleChannelHistory(String? channelId) {
@@ -343,7 +342,11 @@ class StoryController extends ChangeNotifier with EngineListener {
   bool canRollbackTo(int historyIndex) => _canRewind && engine.canRollback(historyIndex: historyIndex);
 
   bool get _canRewind =>
-      !_busy && !_callPaused && phase != StoryPhase.idle && phase != StoryPhase.typing && phase != StoryPhase.waiting &&
+      !_busy &&
+      !_callPaused &&
+      phase != StoryPhase.idle &&
+      phase != StoryPhase.typing &&
+      phase != StoryPhase.waiting &&
       phase != StoryPhase.gated;
 
   /// Starts the story fresh, from a [save] or from a [checkpoint]. With [replay], only the checkpoint's
@@ -578,13 +581,13 @@ class StoryController extends ChangeNotifier with EngineListener {
   double _characterVolume(ItemType item) => settings.value.voiceVolumes[item.getProfileInfo()?.id] ?? 1;
 
   static StoryPhase _phaseOf(ItemType item) => switch (item) {
-        ChoiceItemType() => StoryPhase.choice,
-        InputItemType() => StoryPhase.input,
-        CustomItemType() => StoryPhase.custom,
-        WaitItemType() || StageItemType() => StoryPhase.waiting,
-        EndingItemType() => StoryPhase.ending,
-        _ => StoryPhase.showing,
-      };
+    ChoiceItemType() => StoryPhase.choice,
+    InputItemType() => StoryPhase.input,
+    CustomItemType() => StoryPhase.custom,
+    WaitItemType() || StageItemType() => StoryPhase.waiting,
+    EndingItemType() => StoryPhase.ending,
+    _ => StoryPhase.showing,
+  };
 
   /// Requests the next item. Ignored while an interaction or delivery is pending.
   Future<void> advance() async {
@@ -630,12 +633,17 @@ class StoryController extends ChangeNotifier with EngineListener {
     final step = current;
     if (_busy || phase != StoryPhase.custom || step is! CustomItemType || !identical(step.json, item.json)) return;
     if (!item.accepts(result)) {
-      FlutterError.reportError(FlutterErrorDetails(
-        exception: ArgumentError.value(result, "result",
-            item.variable == null ? "Custom step '${item.name}' takes no result" : "Not a string, number or boolean"),
-        library: "cerita_flutter",
-        context: ErrorDescription("while finishing custom step '${item.name}'"),
-      ));
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: ArgumentError.value(
+            result,
+            "result",
+            item.variable == null ? "Custom step '${item.name}' takes no result" : "Not a string, number or boolean",
+          ),
+          library: "cerita_flutter",
+          context: ErrorDescription("while finishing custom step '${item.name}'"),
+        ),
+      );
       return;
     }
     await _next(_timed(ItemResult.custom(result), item));
@@ -670,9 +678,9 @@ class StoryController extends ChangeNotifier with EngineListener {
 
   /// [result] with how long the player took over [item], and for a step with a countdown whether it ran out.
   ItemResult _timed(ItemResult result, ItemType item, {bool timedOut = false}) => result.withTiming(
-        seconds: (_answerClock.elapsedMilliseconds / 100).round() / 10,
-        timedOut: item is ChoiceItemType && (item.timeoutMs ?? 0) > 0 ? timedOut : null,
-      );
+    seconds: (_answerClock.elapsedMilliseconds / 100).round() / 10,
+    timedOut: item is ChoiceItemType && (item.timeoutMs ?? 0) > 0 ? timedOut : null,
+  );
 
   /// The app went to the background, or came back. The observer hears where the player stopped and how long
   /// they were away.
@@ -887,13 +895,15 @@ class StoryController extends ChangeNotifier with EngineListener {
     final locale = engine.locale;
     var profile = engine.getProfile(item);
     final typingDelay = switch (item) {
-      TextItemType(:final typingDelayMs) || MediaItemType(:final typingDelayMs) when typingDelayMs != null =>
-        typingDelayMs,
+      TextItemType(:final typingDelayMs) ||
+      MediaItemType(:final typingDelayMs) when typingDelayMs != null => typingDelayMs,
       // The owner of the phone being read writes their own messages: no typing from them.
       _ when scene.mode == SceneMode.chat && isOutgoing(profile) => null,
       // Incoming messages without an explicit delay still take a moment to type.
-      TextItemType(:final text) when scene.mode == SceneMode.chat && profile != null =>
-        min(_typingDelayMs + TextMarkup.plain(text).length * _typingDelayPerCharMs, _maxTypingDelayMs),
+      TextItemType(:final text) when scene.mode == SceneMode.chat && profile != null => min(
+        _typingDelayMs + TextMarkup.plain(text).length * _typingDelayPerCharMs,
+        _maxTypingDelayMs,
+      ),
       MediaItemType() when scene.mode == SceneMode.chat && profile != null => _typingDelayMs * 2,
       _ => null,
     };

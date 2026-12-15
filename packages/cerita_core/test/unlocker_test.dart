@@ -10,13 +10,17 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "tasya", "name": "Tasya", "sprites": ["tasya.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "tasya",
+          "name": "Tasya",
+          "sprites": ["tasya.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -27,49 +31,65 @@ class _FakeEngineLoader extends EngineLoader {
 }
 
 Map<String, dynamic> _conversation(List<Map<String, dynamic>> items, {String? chapter, bool checkpoint = false}) => {
-      "conversation_id": "cvn",
-      "chapter": ?chapter,
-      "checkpoint": checkpoint,
-      "scene": {"mode": "VN", "music": "theme.mp3"},
-      "conversations": items,
-    };
+  "conversation_id": "cvn",
+  "chapter": ?chapter,
+  "checkpoint": checkpoint,
+  "scene": {"mode": "VN", "music": "theme.mp3"},
+  "conversations": items,
+};
 
-Map<String, dynamic> _text(String text, {List<Map<String, dynamic>>? effects}) =>
-    {"type": "TEXT", "text": text, "profile": "tasya:0", "effects": ?effects};
+Map<String, dynamic> _text(String text, {List<Map<String, dynamic>>? effects}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": "tasya:0",
+  "effects": ?effects,
+};
 
-Map<String, dynamic> _ending(String id) =>
-    {"type": "ENDING", "ending_id": id, "title": id, "category": "GOOD", "summary": "."};
+Map<String, dynamic> _ending(String id) => {
+  "type": "ENDING",
+  "ending_id": id,
+  "title": id,
+  "category": "GOOD",
+  "summary": ".",
+};
 
 /// A puzzle, then a timed choice whose first option is a bad end. The timeout and the last option go on to a
 /// route split, and only the last option reaches the network route. The lab is never reached at all.
 Map<String, Map<String, dynamic>> _story() => {
-      "index": _conversation([
-        _text("Day one.", effects: [
+  "index": _conversation(
+    [
+      _text(
+        "Day one.",
+        effects: [
           {"variable": "clue_photo", "op": "set", "value": true},
           {"variable": "heard_note", "op": "meta_set"},
-        ]),
-        {"type": "INPUT", "variable": "CODE", "text": "Code?"},
-        {
-          "type": "CHOICE",
-          "variable": "HAND",
-          "text": "Hand it over?",
-          "timeout_ms": 5000,
-          "default_choice": 1,
-          "choices": [
-            {"text": "Yes", "value": "yes", "target": "bad"},
-            {"text": "Wait", "value": "wait", "target": "harbor"},
-            {"text": "Network", "value": "net", "target": "network"},
-          ],
-        },
-      ], chapter: "Day 1", checkpoint: true),
-      "bad": _conversation([
-        {"type": "MEDIA", "media_type": "CG", "uri": "cg_bad.png", "unlock_id": "cg_bad"},
-        _ending("end_bad"),
-      ]),
-      "harbor": _conversation([_text("The pier."), _ending("end_harbor")], chapter: "Harbor", checkpoint: true),
-      "network": _conversation([_text("The people."), _ending("end_network")], chapter: "Network", checkpoint: true),
-      "lab": _conversation([_text("Never reached.")], chapter: "Lab", checkpoint: true),
-    };
+        ],
+      ),
+      {"type": "INPUT", "variable": "CODE", "text": "Code?"},
+      {
+        "type": "CHOICE",
+        "variable": "HAND",
+        "text": "Hand it over?",
+        "timeout_ms": 5000,
+        "default_choice": 1,
+        "choices": [
+          {"text": "Yes", "value": "yes", "target": "bad"},
+          {"text": "Wait", "value": "wait", "target": "harbor"},
+          {"text": "Network", "value": "net", "target": "network"},
+        ],
+      },
+    ],
+    chapter: "Day 1",
+    checkpoint: true,
+  ),
+  "bad": _conversation([
+    {"type": "MEDIA", "media_type": "CG", "uri": "cg_bad.png", "unlock_id": "cg_bad"},
+    _ending("end_bad"),
+  ]),
+  "harbor": _conversation([_text("The pier."), _ending("end_harbor")], chapter: "Harbor", checkpoint: true),
+  "network": _conversation([_text("The people."), _ending("end_network")], chapter: "Network", checkpoint: true),
+  "lab": _conversation([_text("Never reached.")], chapter: "Lab", checkpoint: true),
+};
 
 void main() {
   test('unlocks every picture, ending, track and chapter', () async {
@@ -104,11 +124,7 @@ void main() {
   });
 
   test('the headless runs leave the player\'s memory and progress alone', () async {
-    final reached = Checkpoint(
-      conversationKey: "harbor",
-      dataMap: const {"mine": true},
-      unlockedAt: DateTime(2026),
-    );
+    final reached = Checkpoint(conversationKey: "harbor", dataMap: const {"mine": true}, unlockedAt: DateTime(2026));
     final meta = GlobalMetaState(unlockedCheckpoints: {"harbor": reached}, unlockedEndingIds: {"end_harbor"});
     final report = await StoryUnlocker(_FakeEngineLoader(_story())).unlockAll(meta);
 

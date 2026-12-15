@@ -20,7 +20,10 @@ class DemoApp extends StatelessWidget {
       theme: CeritaTheme.dark(),
       builder: (context, child) => StoryLanguageScope(
         language: language,
-        child: StorySkinScope(skin: const AnimeVnSkin(), child: _PhoneFrame(child: child!)),
+        child: StorySkinScope(
+          skin: const AnimeVnSkin(),
+          child: _PhoneFrame(child: child!),
+        ),
       ),
       home: HomeScreen(setup: setup),
     );

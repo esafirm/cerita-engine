@@ -89,7 +89,8 @@ class StoryUnlocker {
       if (meta.unlockedCheckpoints.containsKey(conversation.key)) continue;
       final checkpoint = played[conversation.key];
       if (checkpoint == null) unplayed.add(conversation.key);
-      meta.unlockedCheckpoints[conversation.key] = checkpoint ??
+      meta.unlockedCheckpoints[conversation.key] =
+          checkpoint ??
           Checkpoint(
             conversationKey: conversation.key,
             chapter: conversation.chapterText,

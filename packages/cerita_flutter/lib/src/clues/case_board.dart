@@ -63,7 +63,9 @@ class ClueBoardList extends StatelessWidget {
         ],
     ];
     if (children.isEmpty) {
-      return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(strings.noCluesYet)));
+      return Center(
+        child: Padding(padding: const EdgeInsets.all(24), child: Text(strings.noCluesYet)),
+      );
     }
     return ListView(padding: padding, children: children);
   }
@@ -146,7 +148,10 @@ class ClueDetail extends StatelessWidget {
             ),
           ),
         if (description != null)
-          Padding(padding: const EdgeInsets.only(top: 12), child: Text(description, style: theme.textTheme.bodyLarge)),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(description, style: theme.textTheme.bodyLarge),
+          ),
         if (actions.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 16),
@@ -170,9 +175,11 @@ class CaseBoardScreen extends StatefulWidget {
   static Future<void> open(BuildContext context, StoryController controller, {Clue? clue}) async {
     final shown = controller.foundClues;
     controller.holdStory(true);
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CaseBoardScreen(controller: controller, initialClue: clue),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CaseBoardScreen(controller: controller, initialClue: clue),
+      ),
+    );
     controller
       ..markCluesViewed(shown)
       ..holdStory(false);
@@ -207,10 +214,9 @@ class _CaseBoardScreenState extends State<CaseBoardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(StoryLanguage.of(context).strings.caseBoard)),
-      body: StorySkin.of(context).caseBoardBackground(
+      body: StorySkin.of(
         context,
-        ClueBoardList(controller: widget.controller, onTap: _openClue),
-      ),
+      ).caseBoardBackground(context, ClueBoardList(controller: widget.controller, onTap: _openClue)),
     );
   }
 }
@@ -223,7 +229,13 @@ class EvidencePicker extends StatefulWidget {
   final bool dark;
   final bool paused;
 
-  const EvidencePicker({super.key, required this.controller, required this.item, this.dark = false, this.paused = false});
+  const EvidencePicker({
+    super.key,
+    required this.controller,
+    required this.item,
+    this.dark = false,
+    this.paused = false,
+  });
 
   @override
   State<EvidencePicker> createState() => _EvidencePickerState();
@@ -238,15 +250,16 @@ class _EvidencePickerState extends State<EvidencePicker> with SingleTickerProvid
     super.initState();
     final timeout = widget.item.timeoutMs;
     if (timeout != null && timeout > 0) {
-      _countdown = AnimationController(
-        vsync: this,
-        duration: Duration(milliseconds: timeout),
-        animationBehavior: AnimationBehavior.preserve,
-      )
-        ..addStatusListener((status) {
-          if (status == AnimationStatus.completed) widget.controller.evidenceTimedOut();
-        })
-        ..forward();
+      _countdown =
+          AnimationController(
+              vsync: this,
+              duration: Duration(milliseconds: timeout),
+              animationBehavior: AnimationBehavior.preserve,
+            )
+            ..addStatusListener((status) {
+              if (status == AnimationStatus.completed) widget.controller.evidenceTimedOut();
+            })
+            ..forward();
       if (widget.paused) _countdown!.stop();
     }
   }
@@ -319,14 +332,8 @@ class _EvidencePickerState extends State<EvidencePicker> with SingleTickerProvid
                       clue: selected,
                       controller: controller,
                       actions: [
-                        TextButton(
-                          onPressed: () => setState(() => _selected = null),
-                          child: Text(strings.back),
-                        ),
-                        FilledButton(
-                          onPressed: () => _present(selected),
-                          child: Text(strings.present),
-                        ),
+                        TextButton(onPressed: () => setState(() => _selected = null), child: Text(strings.back)),
+                        FilledButton(onPressed: () => _present(selected), child: Text(strings.present)),
                       ],
                     ),
                   ),
@@ -372,6 +379,7 @@ class _ClueNotificationsState extends State<ClueNotifications> {
     if (_bars[bar] == bottom) return;
     setState(() => bottom == null ? _bars.remove(bar) : _bars[bar] = bottom);
   }
+
   late final StreamSubscription<Clue> _subscription;
   Timer? _timer;
 

@@ -46,8 +46,9 @@ class StoryProject {
   });
 
   /// Every conversation in script path order, then file order.
-  late final List<ConversationNode> conversations =
-      List.unmodifiable([for (final script in scripts) ...script.conversations]);
+  late final List<ConversationNode> conversations = List.unmodifiable([
+    for (final script in scripts) ...script.conversations,
+  ]);
 
   /// Conversations by key. The first one wins when a key is used twice (the linter reports it).
   late final Map<String, ConversationNode> conversationsByKey = () {
@@ -101,14 +102,15 @@ class StoryProject {
     final scripts = <ScriptFile>[];
     final dir = Directory(root);
     if (dir.existsSync()) {
-      final paths = dir
-          .listSync(recursive: true)
-          .whereType<File>()
-          .map((file) => p.relative(file.path, from: root))
-          .where((path) => path.endsWith(".cerita") && !p.split(path).any((part) => part.startsWith(".")))
-          .map((path) => p.split(path).join("/"))
-          .toList()
-        ..sort();
+      final paths =
+          dir
+              .listSync(recursive: true)
+              .whereType<File>()
+              .map((file) => p.relative(file.path, from: root))
+              .where((path) => path.endsWith(".cerita") && !p.split(path).any((part) => part.startsWith(".")))
+              .map((path) => p.split(path).join("/"))
+              .toList()
+            ..sort();
       for (final path in paths) {
         scripts.add(parser.parse(path, File(p.join(root, path)).readAsStringSync()));
       }

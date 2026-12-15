@@ -39,8 +39,8 @@ class Conversation {
     this.checkpoint = false,
     this.locales = const StoryLocales(),
     Localizer localizer = const Localizer(),
-  })  : chapter = localizer.maybe(chapterText),
-        title = localizer.maybe(titleText);
+  }) : chapter = localizer.maybe(chapterText),
+       title = localizer.maybe(titleText);
 
   factory Conversation.fromJson(Map<String, dynamic> json, {required String key}) {
     final jsonConv = json["conversations"] as List<dynamic>;
@@ -60,15 +60,15 @@ class Conversation {
   /// The same conversation with [chapter] and [title] in [localizer]'s language. Items are localized by
   /// the engine as it delivers them.
   Conversation localized(Localizer localizer) => Conversation(
-        key: key,
-        conversationId: conversationId,
-        conversations: conversations,
-        scene: scene,
-        hasScene: hasScene,
-        chapterText: chapterText,
-        titleText: titleText,
-        checkpoint: checkpoint,
-        locales: locales,
-        localizer: localizer,
-      );
+    key: key,
+    conversationId: conversationId,
+    conversations: conversations,
+    scene: scene,
+    hasScene: hasScene,
+    chapterText: chapterText,
+    titleText: titleText,
+    checkpoint: checkpoint,
+    locales: locales,
+    localizer: localizer,
+  );
 }

@@ -26,7 +26,9 @@ class AssetEngineLoader extends EngineLoader {
 
     // channels.json and clues.json are optional, but broken ones should fail loudly.
     final channelsPath = "${config.storyDir}/channels.json";
-    final channels = assets.contains(channelsPath) ? Channel.listFromJson(await _loadJson(channelsPath)) : const <Channel>[];
+    final channels = assets.contains(channelsPath)
+        ? Channel.listFromJson(await _loadJson(channelsPath))
+        : const <Channel>[];
 
     final cluesPath = "${config.storyDir}/clues.json";
     final clues = assets.contains(cluesPath) ? ClueCatalog.fromJson(await _loadJson(cluesPath)) : ClueCatalog.empty;
@@ -74,11 +76,12 @@ class AssetEngineLoader extends EngineLoader {
   Future<List<String>> listConversationKeys() async {
     final assets = await _assets();
     final prefix = "${config.storyDir}/$_prefixConversation";
-    final keys = assets
-        .where((path) => path.startsWith(prefix) && path.endsWith(".json"))
-        .map((path) => path.substring(prefix.length, path.length - ".json".length))
-        .toList()
-      ..sort();
+    final keys =
+        assets
+            .where((path) => path.startsWith(prefix) && path.endsWith(".json"))
+            .map((path) => path.substring(prefix.length, path.length - ".json".length))
+            .toList()
+          ..sort();
     return [Conversation.indexKey, ...keys];
   }
 }

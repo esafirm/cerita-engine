@@ -16,14 +16,18 @@ class _Loader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "nora", "name": "Nora", "sprites": ["nora.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-        clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "nora",
+          "name": "Nora",
+          "sprites": ["nora.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+    clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -42,25 +46,41 @@ class _Recorder implements StoryObserver {
 }
 
 Map<String, dynamic> _conversation(List<Map<String, dynamic>> items, {Map<String, dynamic>? scene}) => {
-      "conversation_id": "cvn",
-      "scene": scene ?? {"mode": "VN"},
-      "conversations": items,
-    };
+  "conversation_id": "cvn",
+  "scene": scene ?? {"mode": "VN"},
+  "conversations": items,
+};
 
-Map<String, dynamic> _text(String text, {String? condition, List<Map<String, dynamic>>? effects}) =>
-    {"type": "TEXT", "text": text, "profile": "nora:0", "condition": ?condition, "effects": ?effects};
+Map<String, dynamic> _text(String text, {String? condition, List<Map<String, dynamic>>? effects}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": "nora:0",
+  "condition": ?condition,
+  "effects": ?effects,
+};
 
-Map<String, dynamic> _ending(String id) =>
-    {"type": "ENDING", "ending_id": id, "title": id, "category": "GOOD", "summary": "."};
+Map<String, dynamic> _ending(String id) => {
+  "type": "ENDING",
+  "ending_id": id,
+  "title": id,
+  "category": "GOOD",
+  "summary": ".",
+};
 
-Map<String, dynamic> _choice(List<Map<String, dynamic>> options, {String? variable}) =>
-    {"type": "CHOICE", "text": "?", "variable": ?variable, "choices": options};
+Map<String, dynamic> _choice(List<Map<String, dynamic>> options, {String? variable}) => {
+  "type": "CHOICE",
+  "text": "?",
+  "variable": ?variable,
+  "choices": options,
+};
 
 Map<String, dynamic> _add(String variable, num value) => {"variable": variable, "op": "add", "value": value};
 
-Future<CoverageReport> _cover(Map<String, Map<String, dynamic>> files,
-        {Map<String, dynamic>? clues, CoverageOptions options = const CoverageOptions()}) =>
-    RouteCoverage(_Loader(files, clues: clues), options).run();
+Future<CoverageReport> _cover(
+  Map<String, Map<String, dynamic>> files, {
+  Map<String, dynamic>? clues,
+  CoverageOptions options = const CoverageOptions(),
+}) => RouteCoverage(_Loader(files, clues: clues), options).run();
 
 CoverageEntry _entry(List<CoverageEntry> entries, String id) => entries.singleWhere((entry) => entry.id == id);
 
@@ -69,17 +89,21 @@ const _wrongNumber = "../../example/assets/story";
 void main() {
   group('RealFsseEngine.fork', () {
     Map<String, Map<String, dynamic>> story() => {
-          "index": _conversation([
-            _text("Hi.", effects: [_add("trust", 1)]),
-            _choice([
-              {"text": "Stay", "effects": [_add("trust", 2)], "once": true},
-              {"text": "Go", "target": "out"},
-            ], variable: "PICK"),
-            _text("Stayed."),
-            _ending("stay"),
-          ]),
-          "out": _conversation([_text("Out."), _ending("out")]),
-        };
+      "index": _conversation([
+        _text("Hi.", effects: [_add("trust", 1)]),
+        _choice([
+          {
+            "text": "Stay",
+            "effects": [_add("trust", 2)],
+            "once": true,
+          },
+          {"text": "Go", "target": "out"},
+        ], variable: "PICK"),
+        _text("Stayed."),
+        _ending("stay"),
+      ]),
+      "out": _conversation([_text("Out."), _ending("out")]),
+    };
 
     test('plays on from the same point without touching the original', () async {
       final recorder = _Recorder();
@@ -135,7 +159,8 @@ void main() {
       final passes = <String>[];
       final engine = RealFsseEngine(_Loader(story()))
         ..headless = true
-        ..tracer = (key, index, pass, option) => passes.add("$key#$index ${pass.name}${option == null ? "" : " $option"}");
+        ..tracer = (key, index, pass, option) =>
+            passes.add("$key#$index ${pass.name}${option == null ? "" : " $option"}");
       await engine.start();
       await engine.next();
       final choice = await engine.next() as ChoiceItemType;
@@ -201,8 +226,10 @@ void main() {
     });
 
     test('--quick stops once every goal is reached', () async {
-      final report =
-          await RouteCoverage(FileEngineLoader.directory(_wrongNumber), const CoverageOptions(quick: true)).run();
+      final report = await RouteCoverage(
+        FileEngineLoader.directory(_wrongNumber),
+        const CoverageOptions(quick: true),
+      ).run();
       expect(report.search.stoppedEarly, isTrue);
       expect(report.goals.every((entry) => entry.reached), isTrue);
       expect(report.format(), contains("Stopped early"));
@@ -212,7 +239,10 @@ void main() {
       final report = await _cover({
         "index": _conversation([
           _choice([
-            {"text": "Kind", "effects": [_add("trust", 1)]},
+            {
+              "text": "Kind",
+              "effects": [_add("trust", 1)],
+            },
             {"text": "Cold"},
           ]),
           _choice([
@@ -261,17 +291,24 @@ void main() {
 
     test('a small random() roll is tried at every value, a wide one is sampled', () async {
       Map<String, Map<String, dynamic>> roll(int max) => {
-            "index": _conversation([
-              _text("Dice.", effects: [{"variable": "dice", "op": "set", "expr": "random(1, $max)"}]),
-              {
-                "type": "BRANCH",
-                "branches": [{"condition": "dice == 2", "target": "two"}],
-                "fallback_target": "other",
-              },
-            ]),
-            "two": _conversation([_ending("two")]),
-            "other": _conversation([_ending("other")]),
-          };
+        "index": _conversation([
+          _text(
+            "Dice.",
+            effects: [
+              {"variable": "dice", "op": "set", "expr": "random(1, $max)"},
+            ],
+          ),
+          {
+            "type": "BRANCH",
+            "branches": [
+              {"condition": "dice == 2", "target": "two"},
+            ],
+            "fallback_target": "other",
+          },
+        ]),
+        "two": _conversation([_ending("two")]),
+        "other": _conversation([_ending("other")]),
+      };
       final small = await _cover(roll(3));
       expect(_entry(small.endings, "two").reached, isTrue);
       expect(small.search.sampledRolls, isEmpty);
@@ -310,7 +347,12 @@ void main() {
     test('an input read in a way coverage can not list makes what follows undetermined', () async {
       final report = await _cover({
         "index": _conversation([
-          _text("Hint.", effects: [{"variable": "HINT", "op": "set", "value": "abc"}]),
+          _text(
+            "Hint.",
+            effects: [
+              {"variable": "HINT", "op": "set", "value": "abc"},
+            ],
+          ),
           {"type": "INPUT", "text": "Name?", "variable": "NAME"},
           _choice([
             {"text": "Long", "condition": "NAME == HINT", "target": "long"},
@@ -350,95 +392,114 @@ void main() {
         "locked": _conversation([_ending("locked")]),
       };
       final report = await _cover(files);
-      expect([for (final ending in report.endings) "${ending.id} ${ending.verdict.name}"],
-          ["locked reached", "open reached", "seven reached"]);
+      expect(
+        [for (final ending in report.endings) "${ending.id} ${ending.verdict.name}"],
+        ["locked reached", "open reached", "seven reached"],
+      );
       expect(report.unreached, isEmpty);
       expect(report.search.unlistedCustomSteps, isEmpty);
       expect(report.search.unsampledFallbacks, isEmpty);
-      expect(_entry(report.endings, "open").route!.runs.single.steps.join(", "),
-          'index#0 result "2019", open#0 finish');
+      expect(
+        _entry(report.endings, "open").route!.runs.single.steps.join(", "),
+        'index#0 result "2019", open#0 finish',
+      );
       final seven = CoverageRoute.fromJson(
-          jsonDecode(jsonEncode(_entry(report.endings, "seven").route!.toJson())) as Map<String, dynamic>);
+        jsonDecode(jsonEncode(_entry(report.endings, "seven").route!.toJson())) as Map<String, dynamic>,
+      );
       expect(seven.runs.single.steps.single.result, 7);
       for (final ending in report.endings) {
         expect((await replayRoute(_Loader(files), ending.route!)).endingId, ending.id);
       }
     });
 
-    test('a custom fallback with no sample, and a result read beyond what is declared, leave what follows undetermined',
-        () async {
-      final unsampled = await _cover({
-        "index": _conversation([
-          {
-            "type": "CUSTOM",
-            "custom": "lock_screen",
-            "variable": "CODE",
-            "outcomes": [{"value": "2019", "target": "open"}],
-            "fallback": {"target": "locked"},
-          },
-        ]),
-        "open": _conversation([_ending("open")]),
-        "locked": _conversation([_ending("locked")]),
-      });
-      final locked = _entry(unsampled.endings, "locked");
-      expect(locked.verdict, CoverageVerdict.undetermined);
-      expect(locked.reasons.single, contains("fallback of the custom step at index#0, which has no sample"));
-      expect(_entry(unsampled.unreached, "index#0 fallback").verdict, CoverageVerdict.undetermined);
-      expect(unsampled.search.unsampledFallbacks, ["index#0"]);
-
-      final compared = await _cover({
-        "index": _conversation([
-          {
-            "type": "CUSTOM",
-            "custom": "dial",
-            "variable": "TURNS",
-            "outcomes": [{"value": 1}],
-            "samples": [2],
-          },
-          _choice([
-            {"text": "Big", "condition": "TURNS > 5", "target": "big"},
-            {"text": "Small", "target": "small"},
+    test(
+      'a custom fallback with no sample, and a result read beyond what is declared, leave what follows undetermined',
+      () async {
+        final unsampled = await _cover({
+          "index": _conversation([
+            {
+              "type": "CUSTOM",
+              "custom": "lock_screen",
+              "variable": "CODE",
+              "outcomes": [
+                {"value": "2019", "target": "open"},
+              ],
+              "fallback": {"target": "locked"},
+            },
           ]),
-        ]),
-        "big": _conversation([_ending("big")]),
-        "small": _conversation([_ending("small")]),
-      });
-      expect(_entry(compared.endings, "small").reached, isTrue);
-      final big = _entry(compared.endings, "big");
-      expect(big.verdict, CoverageVerdict.undetermined);
-      expect(big.reasons.single, contains("custom step at index#0, whose results the search can't list"));
-      expect(compared.search.unlistedCustomSteps, ["index#0"]);
-    });
+          "open": _conversation([_ending("open")]),
+          "locked": _conversation([_ending("locked")]),
+        });
+        final locked = _entry(unsampled.endings, "locked");
+        expect(locked.verdict, CoverageVerdict.undetermined);
+        expect(locked.reasons.single, contains("fallback of the custom step at index#0, which has no sample"));
+        expect(_entry(unsampled.unreached, "index#0 fallback").verdict, CoverageVerdict.undetermined);
+        expect(unsampled.search.unsampledFallbacks, ["index#0"]);
+
+        final compared = await _cover({
+          "index": _conversation([
+            {
+              "type": "CUSTOM",
+              "custom": "dial",
+              "variable": "TURNS",
+              "outcomes": [
+                {"value": 1},
+              ],
+              "samples": [2],
+            },
+            _choice([
+              {"text": "Big", "condition": "TURNS > 5", "target": "big"},
+              {"text": "Small", "target": "small"},
+            ]),
+          ]),
+          "big": _conversation([_ending("big")]),
+          "small": _conversation([_ending("small")]),
+        });
+        expect(_entry(compared.endings, "small").reached, isTrue);
+        final big = _entry(compared.endings, "big");
+        expect(big.verdict, CoverageVerdict.undetermined);
+        expect(big.reasons.single, contains("custom step at index#0, whose results the search can't list"));
+        expect(compared.search.unlistedCustomSteps, ["index#0"]);
+      },
+    );
 
     test('evidence questions are answered with each clue that answers, one that does not, and a timeout', () async {
-      final report = await _cover({
-        "index": _conversation([
-          _text("Found.", effects: [
-            {"variable": "clue_photo", "op": "set", "value": true},
-            {"variable": "clue_note", "op": "set", "value": true},
-            {"variable": "clue_receipt", "op": "set", "value": true},
+      final report = await _cover(
+        {
+          "index": _conversation([
+            _text(
+              "Found.",
+              effects: [
+                {"variable": "clue_photo", "op": "set", "value": true},
+                {"variable": "clue_note", "op": "set", "value": true},
+                {"variable": "clue_receipt", "op": "set", "value": true},
+              ],
+            ),
+            {
+              "type": "CHOICE",
+              "source": "clues",
+              "text": "Proof?",
+              "profile": "nora:0",
+              "timeout_ms": 5000,
+              "responses": [
+                {"clue": "photo", "target": "right"},
+              ],
+              "fallback": {"target": "wrong"},
+              "timeout": {"target": "late"},
+            },
           ]),
-          {
-            "type": "CHOICE",
-            "source": "clues",
-            "text": "Proof?",
-            "profile": "nora:0",
-            "timeout_ms": 5000,
-            "responses": [{"clue": "photo", "target": "right"}],
-            "fallback": {"target": "wrong"},
-            "timeout": {"target": "late"},
-          },
-        ]),
-        "right": _conversation([_ending("right")]),
-        "wrong": _conversation([_ending("wrong")]),
-        "late": _conversation([_ending("late")]),
-      }, clues: {
-        "clues": [
-          {"id": "photo", "title": "Photo"},
-          {"id": "note", "title": "Note"},
-          {"id": "receipt", "title": "Receipt"},
-        ],
-      });
+          "right": _conversation([_ending("right")]),
+          "wrong": _conversation([_ending("wrong")]),
+          "late": _conversation([_ending("late")]),
+        },
+        clues: {
+          "clues": [
+            {"id": "photo", "title": "Photo"},
+            {"id": "note", "title": "Note"},
+            {"id": "receipt", "title": "Receipt"},
+          ],
+        },
+      );
       expect(report.endings.every((entry) => entry.reached), isTrue);
       expect(report.clues.every((entry) => entry.reached), isTrue);
       final late = _entry(report.endings, "late").route!.runs.single.steps.single;
@@ -449,7 +510,10 @@ void main() {
 
     test('a call can be hung up after a line or declined', () async {
       final files = {
-        "index": _conversation([_text("Before."), {"type": "JUMP", "target": "call"}]),
+        "index": _conversation([
+          _text("Before."),
+          {"type": "JUMP", "target": "call"},
+        ]),
         "call": _conversation(
           [_text("Hello?"), _text("Still there?"), _ending("talked")],
           scene: {"mode": "CALL", "ring": "ring.mp3", "hangup": "after"},
@@ -489,7 +553,12 @@ void main() {
       final report = await _cover({
         "index": _conversation([
           _choice([
-            {"text": "Confess", "effects": [{"variable": "confessed", "op": "set", "value": true}]},
+            {
+              "text": "Confess",
+              "effects": [
+                {"variable": "confessed", "op": "set", "value": true},
+              ],
+            },
             {"text": "Keep quiet"},
           ]),
           {
@@ -531,7 +600,10 @@ void main() {
     });
 
     test('the state cap leaves what is not reached undetermined', () async {
-      final report = await RouteCoverage(FileEngineLoader.directory(_wrongNumber), const CoverageOptions(maxStates: 3)).run();
+      final report = await RouteCoverage(
+        FileEngineLoader.directory(_wrongNumber),
+        const CoverageOptions(maxStates: 3),
+      ).run();
       expect(report.search.finished, isFalse);
       expect(report.search.stateCapHit, 3);
       final missed = report.goals.where((entry) => !entry.reached);

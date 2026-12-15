@@ -18,25 +18,30 @@ class ChoiceItemType extends ItemType {
   final List<Choice> choices;
 
   ChoiceItemType.fromJson(super.json, {Localizer localizer = const Localizer(), List<Choice>? choices})
-      : text = localizer.required(json, "text"),
-        variable = json["variable"] as String?,
-        profile = ProfileInfo.parse(json["profile"]),
-        timeoutMs = (json["timeout_ms"] as num?)?.toInt(),
-        defaultChoice = (json["default_choice"] as num?)?.toInt(),
-        choices = choices ??
-            [
-              for (final (index, raw) in (json["choices"] as List<dynamic>? ?? const []).indexed)
-                Choice.fromJson(Map<String, dynamic>.from(raw as Map),
-                    index: index, localizer: localizer, silent: json["silent"] as bool? ?? false),
-            ];
+    : text = localizer.required(json, "text"),
+      variable = json["variable"] as String?,
+      profile = ProfileInfo.parse(json["profile"]),
+      timeoutMs = (json["timeout_ms"] as num?)?.toInt(),
+      defaultChoice = (json["default_choice"] as num?)?.toInt(),
+      choices =
+          choices ??
+          [
+            for (final (index, raw) in (json["choices"] as List<dynamic>? ?? const []).indexed)
+              Choice.fromJson(
+                Map<String, dynamic>.from(raw as Map),
+                index: index,
+                localizer: localizer,
+                silent: json["silent"] as bool? ?? false,
+              ),
+          ];
 
   ChoiceItemType._copy(ChoiceItemType source, this.choices)
-      : text = source.text,
-        variable = source.variable,
-        profile = source.profile,
-        timeoutMs = source.timeoutMs,
-        defaultChoice = source.defaultChoice,
-        super(source.json);
+    : text = source.text,
+      variable = source.variable,
+      profile = source.profile,
+      timeoutMs = source.timeoutMs,
+      defaultChoice = source.defaultChoice,
+      super(source.json);
 
   /// Returns a copy with [choices] replaced, e.g. with runtime flags set or `once` choices removed.
   /// The prompt keeps its language.
@@ -122,12 +127,17 @@ class Choice {
     this.chosen = false,
   });
 
-  factory Choice.fromJson(Map<String, dynamic> json,
-      {int index = 0, Localizer localizer = const Localizer(), bool silent = false}) {
+  factory Choice.fromJson(
+    Map<String, dynamic> json, {
+    int index = 0,
+    Localizer localizer = const Localizer(),
+    bool silent = false,
+  }) {
     final text = LocalizedText.fromJson(json["text"]) ?? (throw FormatException("Missing 'text'", json));
     return Choice(
       localizer.resolve(text),
-      value: json["value"] ??
+      value:
+          json["value"] ??
           (text.isLocalized ? TextMarkup.plain(text.resolve(null, source: localizer.sourceLocale)) : null),
       target: json["target"] as String?,
       condition: json["condition"] as String?,
@@ -145,17 +155,17 @@ class Choice {
   bool get readsMemory => condition != null && ConditionEvaluator.variablesOf(condition!).any(StoryState.isMeta);
 
   Choice copyWith({bool? locked, bool? chosen}) => Choice(
-        text,
-        value: value,
-        target: target,
-        condition: condition,
-        effects: effects,
-        index: index,
-        once: once,
-        memoryMarker: memoryMarker,
-        silent: silent,
-        localizedText: localizedText,
-        locked: locked ?? this.locked,
-        chosen: chosen ?? this.chosen,
-      );
+    text,
+    value: value,
+    target: target,
+    condition: condition,
+    effects: effects,
+    index: index,
+    once: once,
+    memoryMarker: memoryMarker,
+    silent: silent,
+    localizedText: localizedText,
+    locked: locked ?? this.locked,
+    chosen: chosen ?? this.chosen,
+  );
 }

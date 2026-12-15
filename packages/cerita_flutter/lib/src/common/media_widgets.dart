@@ -29,13 +29,15 @@ class ImageViewerPage extends StatelessWidget {
   static Future<void> open(BuildContext context, String asset, {String? caption, BuildContext? from}) {
     final navigator = Navigator.of(context);
     final origin = _rectOf(from, navigator.overlay?.context.findRenderObject());
-    return navigator.push(_PictureRoute(
-      asset: asset,
-      flight: origin == null ? null : PictureFlight(origin),
-      title: StoryLanguage.of(context).strings.photo,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      caption: caption,
-    ));
+    return navigator.push(
+      _PictureRoute(
+        asset: asset,
+        flight: origin == null ? null : PictureFlight(origin),
+        title: StoryLanguage.of(context).strings.photo,
+        barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        caption: caption,
+      ),
+    );
   }
 
   /// Where [context]'s box is in [ancestor], or null when either has no layout.
@@ -104,14 +106,16 @@ class _LandingSpot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!context.mounted) return;
-        final rect = ImageViewerPage._rectOf(context, overlay?.context.findRenderObject());
-        if (rect != null) flight.landing.value = rect;
-      });
-      return child;
-    });
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) return;
+          final rect = ImageViewerPage._rectOf(context, overlay?.context.findRenderObject());
+          if (rect != null) flight.landing.value = rect;
+        });
+        return child;
+      },
+    );
   }
 }
 
@@ -123,13 +127,7 @@ class _PictureRoute extends PopupRoute<void> {
   final String title;
   final PictureFlight? flight;
 
-  _PictureRoute({
-    required this.asset,
-    required this.title,
-    required this.barrierLabel,
-    this.caption,
-    this.flight,
-  });
+  _PictureRoute({required this.asset, required this.title, required this.barrierLabel, this.caption, this.flight});
 
   @override
   final String barrierLabel;
@@ -178,7 +176,12 @@ class _PictureRoute extends PopupRoute<void> {
     if (flight == null) return frame;
     return Stack(
       fit: StackFit.expand,
-      children: [frame, IgnorePointer(child: _Flight(asset: asset, flight: flight, animation: animation))],
+      children: [
+        frame,
+        IgnorePointer(
+          child: _Flight(asset: asset, flight: flight, animation: animation),
+        ),
+      ],
     );
   }
 
@@ -245,10 +248,7 @@ class _FlightState extends State<_Flight> {
             Positioned.fromRect(
               key: ImageViewerPage.flightKey,
               rect: Rect.lerp(widget.flight.origin, landing, t)!,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8 * (1 - t)),
-                child: image,
-              ),
+              child: ClipRRect(borderRadius: BorderRadius.circular(8 * (1 - t)), child: image),
             ),
           ],
         );
@@ -262,6 +262,7 @@ class _FlightState extends State<_Flight> {
 class VoiceNotePlayer extends StatefulWidget {
   final String asset;
   final String? transcript;
+
   /// Ducked while the note plays. Its voice volume is the note's volume.
   final AudioHelper? audio;
 
@@ -395,8 +396,7 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> with WidgetsBindingOb
     super.dispose();
   }
 
-  String _format(Duration duration) =>
-      "${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, "0")}";
+  String _format(Duration duration) => "${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, "0")}";
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +436,10 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> with WidgetsBindingOb
         if (_showTranscript && widget.transcript != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: Text(widget.transcript!, style: TextStyle(fontStyle: FontStyle.italic, fontSize: 13, color: widget.color)),
+            child: Text(
+              widget.transcript!,
+              style: TextStyle(fontStyle: FontStyle.italic, fontSize: 13, color: widget.color),
+            ),
           ),
       ],
     );
@@ -535,10 +538,12 @@ class VideoPlayerPage extends StatefulWidget {
   const VideoPlayerPage({super.key, required this.asset, this.caption, this.audio});
 
   static Future<void> open(BuildContext context, String asset, {String? caption, AudioHelper? audio}) {
-    return Navigator.of(context).push(MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => VideoPlayerPage(asset: asset, caption: caption, audio: audio),
-    ));
+    return Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => VideoPlayerPage(asset: asset, caption: caption, audio: audio),
+      ),
+    );
   }
 
   @override
@@ -560,19 +565,22 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.audio?.duck();
-    _controller.initialize().then((_) async {
-      if (!mounted) return;
-      setState(() {});
-      await _controller.setVolume(widget.audio?.voiceVolume ?? 1);
-      if (!mounted) return;
-      if (_appPaused) {
-        _wasPlayingBeforePause = true;
-      } else {
-        await _controller.play();
-      }
-    }).catchError((Object error) {
-      if (mounted) setState(() => _error = error);
-    });
+    _controller
+        .initialize()
+        .then((_) async {
+          if (!mounted) return;
+          setState(() {});
+          await _controller.setVolume(widget.audio?.voiceVolume ?? 1);
+          if (!mounted) return;
+          if (_appPaused) {
+            _wasPlayingBeforePause = true;
+          } else {
+            await _controller.play();
+          }
+        })
+        .catchError((Object error) {
+          if (mounted) setState(() => _error = error);
+        });
     _controller.addListener(() {
       if (mounted) setState(() {});
     });
@@ -616,11 +624,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> with WidgetsBindingOb
               child: _error != null || value.hasError
                   ? const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48)
                   : value.isInitialized
-                      ? GestureDetector(
-                          onTap: () => value.isPlaying ? _controller.pause() : _controller.play(),
-                          child: AspectRatio(aspectRatio: value.aspectRatio, child: VideoPlayer(_controller)),
-                        )
-                      : const CircularProgressIndicator(),
+                  ? GestureDetector(
+                      onTap: () => value.isPlaying ? _controller.pause() : _controller.play(),
+                      child: AspectRatio(aspectRatio: value.aspectRatio, child: VideoPlayer(_controller)),
+                    )
+                  : const CircularProgressIndicator(),
             ),
           ),
           if (value.isInitialized) VideoProgressIndicator(_controller, allowScrubbing: true),

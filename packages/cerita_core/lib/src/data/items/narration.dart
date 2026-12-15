@@ -19,9 +19,9 @@ class NarrationItemType extends ItemType {
   final String? sfx;
 
   NarrationItemType.fromJson(super.json, {Localizer localizer = const Localizer()})
-      : text = localizer.required(json, "text"),
-        style = NarrationStyle.fromName(json["style"] as String?),
-        sfx = json["sfx"] as String?;
+    : text = localizer.required(json, "text"),
+      style = NarrationStyle.fromName(json["style"] as String?),
+      sfx = json["sfx"] as String?;
 
   @override
   String getType() => type;

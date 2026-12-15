@@ -14,10 +14,9 @@ StoryProject loadWrongNumber() => StoryProject.load(wrongNumberDir);
 
 /// The hand-written story files, parsed. `credits.json` is skipped: credits stay hand-written, not compiled.
 Map<String, Object?> exampleStoryJson() {
-  final files = Directory(exampleStoryDir)
-      .listSync()
-      .whereType<File>()
-      .where((f) => f.path.endsWith(".json") && p.basename(f.path) != "credits.json");
+  final files = Directory(
+    exampleStoryDir,
+  ).listSync().whereType<File>().where((f) => f.path.endsWith(".json") && p.basename(f.path) != "credits.json");
   return {for (final file in files) p.basename(file.path): jsonDecode(file.readAsStringSync())};
 }
 
@@ -29,13 +28,11 @@ StoryProject story(
   String? channels,
   String? clues,
   Set<String>? assets,
-}) =>
-    StoryProject.fromSources(
-      config: config,
-      profiles: profiles ??
-          "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n    smile: nora_smile.png\n",
-      channels: channels,
-      clues: clues,
-      scripts: scripts,
-      assetFiles: assets,
-    );
+}) => StoryProject.fromSources(
+  config: config,
+  profiles: profiles ?? "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n    smile: nora_smile.png\n",
+  channels: channels,
+  clues: clues,
+  scripts: scripts,
+  assetFiles: assets,
+);

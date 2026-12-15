@@ -78,10 +78,12 @@ void main() {
   });
 
   test('quoted values stay strings, unquoted ones are numbers or booleans', () {
-    final json = _step(
-      'custom dial CODE size=3 speed=1.5 hard=true mode=easy title="7" sample="0530" sample=530 sample=false default=530',
-      body: "? \"1\"\n? 1.5\n? true\n? word\n",
-    ) as Map;
+    final json =
+        _step(
+              'custom dial CODE size=3 speed=1.5 hard=true mode=easy title="7" sample="0530" sample=530 sample=false default=530',
+              body: "? \"1\"\n? 1.5\n? true\n? word\n",
+            )
+            as Map;
     expect(json["params"], {"size": 3, "speed": 1.5, "hard": true, "mode": "easy", "title": "7"});
     expect(json["samples"], ["0530", 530, false]);
     expect(json["default_result"], 530);
@@ -101,24 +103,35 @@ void main() {
     expect(_step("custom"), ["a.cerita:2: error: custom needs a name, e.g. custom lock_screen"]);
     expect(_step("custom lock-screen"), ["a.cerita:2: error: Invalid custom step name 'lock-screen'"]);
     expect(_step("custom pad CODE digits.en=4 sample=1"), ["a.cerita:2: error: A param takes no locale: digits.en="]);
-    expect(_step("custom pad default=1"), ["a.cerita:2: error: A custom step without a variable takes no default= or sample="]);
-    expect(_step("custom pad", body: "? 1\n"),
-        ["a.cerita:3: error: A custom step without a variable has no outcomes: it finishes with no result"]);
-    expect(_step("custom pad CODE", body: "? 1\n? 1.0\n"), ["a.cerita:4: error: A custom step has only one outcome for 1.0"]);
-    expect(_step("custom pad CODE", body: "? [fallback]\n? [fallback]\n"),
-        ["a.cerita:4: error: A custom step has only one [fallback]"]);
-    expect(_step("custom pad CODE", body: "? 1 [default]\n"),
-        ["a.cerita:3: error: A custom outcome is a value or [fallback], with no modifiers"]);
-    expect(_step("custom pad CODE", body: "? 1\n  value 2\n"),
-        ["a.cerita:4: error: value doesn't go under a custom outcome: the result is stored"]);
-    expect(_step("custom pad CODE", body: "? 1\n  -> #a\n  -> #b\n"), ["a.cerita:5: error: An outcome has only one target"]);
+    expect(_step("custom pad default=1"), [
+      "a.cerita:2: error: A custom step without a variable takes no default= or sample=",
+    ]);
+    expect(_step("custom pad", body: "? 1\n"), [
+      "a.cerita:3: error: A custom step without a variable has no outcomes: it finishes with no result",
+    ]);
+    expect(_step("custom pad CODE", body: "? 1\n? 1.0\n"), [
+      "a.cerita:4: error: A custom step has only one outcome for 1.0",
+    ]);
+    expect(_step("custom pad CODE", body: "? [fallback]\n? [fallback]\n"), [
+      "a.cerita:4: error: A custom step has only one [fallback]",
+    ]);
+    expect(_step("custom pad CODE", body: "? 1 [default]\n"), [
+      "a.cerita:3: error: A custom outcome is a value or [fallback], with no modifiers",
+    ]);
+    expect(_step("custom pad CODE", body: "? 1\n  value 2\n"), [
+      "a.cerita:4: error: value doesn't go under a custom outcome: the result is stored",
+    ]);
+    expect(_step("custom pad CODE", body: "? 1\n  -> #a\n  -> #b\n"), [
+      "a.cerita:5: error: An outcome has only one target",
+    ]);
     expect(_step("custom pad CODE default=1 default=2 sample=3"), ["a.cerita:2: error: Duplicate attribute 'default'"]);
     expect(_step("custom pad CODE", body: "  tts en: no\n"), ["a.cerita:3: error: 'tts' text doesn't go here"]);
   });
 
   test('labels and replies are checked for translations', () async {
-    final diagnostics = await lintStory(story({
-      "a.cerita": '''
+    final diagnostics = await lintStory(
+      story({
+        "a.cerita": '''
 @conversation index
 custom lock_screen PASSCODE sample=1
   id: Kode
@@ -133,40 +146,50 @@ ending end GOOD label=end
   id: Selesai
   en: The end
 ''',
-    }, config: _bilingual));
-    final warnings = [for (final d in diagnostics.sorted()) if (d.message.startsWith("Missing")) d.format()];
+      }, config: _bilingual),
+    );
+    final warnings = [
+      for (final d in diagnostics.sorted())
+        if (d.message.startsWith("Missing")) d.format(),
+    ];
     expect(warnings, ["a.cerita:5: warning: Missing 'en' text", "a.cerita:7: warning: Missing 'en' text"]);
   });
 
   test('names are checked against custom_steps, and core issues point at the outcome', () async {
     Future<List<String>> lint(String config) async => [
-          for (final d in (await lintStory(story({"a.cerita": _lock.replaceFirst('? "2019"', '? "2019"\n  clue nope')}, config: config))).sorted())
-            if (d.severity == Severity.error) d.format(),
-        ];
+      for (final d in (await lintStory(
+        story({"a.cerita": _lock.replaceFirst('? "2019"', '? "2019"\n  clue nope')}, config: config),
+      )).sorted())
+        if (d.severity == Severity.error) d.format(),
+    ];
     expect(await lint(_bilingual), ["a.cerita:8: error: Clue 'nope' isn't declared: add it to clues.yaml"]);
+    expect(await lint("source_locale: id\nlocales: [id, en]\n"), [
+      "a.cerita:2: error: Custom step 'lock_screen' isn't registered. List it in custom_steps in cerita.yaml",
+      "a.cerita:8: error: Clue 'nope' isn't declared: add it to clues.yaml",
+    ]);
     expect(
-      await lint("source_locale: id\nlocales: [id, en]\n"),
-      [
-        "a.cerita:2: error: Custom step 'lock_screen' isn't registered. List it in custom_steps in cerita.yaml",
-        "a.cerita:8: error: Clue 'nope' isn't declared: add it to clues.yaml",
-      ],
+      story({}, config: "custom_steps: lock_screen\n").diagnostics.items.map((d) => d.message),
+      contains("'custom_steps' must be a list, e.g. [lock_screen]"),
     );
-    expect(story({}, config: "custom_steps: lock_screen\n").diagnostics.items.map((d) => d.message),
-        contains("'custom_steps' must be a list, e.g. [lock_screen]"));
   });
 
   test('a core issue in an outcome points at its line', () async {
-    final diagnostics = await lintStory(story({
-      "a.cerita": '''
+    final diagnostics = await lintStory(
+      story({
+        "a.cerita": '''
 @conversation index
 custom lock_screen PASSCODE
 ? "1"
   -> #nowhere
 ? 1
 ''',
-    }, config: "source_locale: en\ncustom_steps: [lock_screen]\n"));
+      }, config: "source_locale: en\ncustom_steps: [lock_screen]\n"),
+    );
     expect(
-      [for (final d in diagnostics.sorted()) if (d.severity == Severity.error) d.format()],
+      [
+        for (final d in diagnostics.sorted())
+          if (d.severity == Severity.error) d.format(),
+      ],
       ["a.cerita:4: error: Target '#nowhere' has no item with id 'nowhere'"],
     );
   });

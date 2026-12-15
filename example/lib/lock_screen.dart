@@ -33,13 +33,13 @@ class _LockScreenState extends State<LockScreen> {
     final scheme = Theme.of(context).colorScheme;
     final title = widget.step.item.labels["title"];
     Widget key(String digit) => SizedBox.square(
-          dimension: 64,
-          child: TextButton(
-            style: TextButton.styleFrom(shape: const CircleBorder(), backgroundColor: Colors.white12),
-            onPressed: () => _press(digit),
-            child: Text(digit, style: const TextStyle(fontSize: 24, color: Colors.white)),
-          ),
-        );
+      dimension: 64,
+      child: TextButton(
+        style: TextButton.styleFrom(shape: const CircleBorder(), backgroundColor: Colors.white12),
+        onPressed: () => _press(digit),
+        child: Text(digit, style: const TextStyle(fontSize: 24, color: Colors.white)),
+      ),
+    );
 
     return Container(
       constraints: const BoxConstraints(maxWidth: 320),

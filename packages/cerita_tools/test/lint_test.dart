@@ -6,7 +6,8 @@ import 'support.dart';
 const _bilingual = "source_locale: id\nlocales: [id, en]\n";
 const _assets = {"bg/room.png", "sprites/nora_open.png", "sprites/nora_smile.png"};
 const _noCast = "{}";
-const _cast = "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n    smile: nora_smile.png\n    sad: nora_sad.png\n"
+const _cast =
+    "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n    smile: nora_smile.png\n    sad: nora_sad.png\n"
     "bob:\n  name: Bob\n";
 
 /// A story with script problems and JSON problems, to check both layers report with script lines.
@@ -184,29 +185,59 @@ ending e GOOD
   });
 
   test('--release turns every warning into an error', () async {
-    final project = story({"a.cerita": "@conversation index\nending end GOOD\n  id: Tamat\n"}, config: _bilingual, profiles: _noCast, assets: _assets);
+    final project = story(
+      {"a.cerita": "@conversation index\nending end GOOD\n  id: Tamat\n"},
+      config: _bilingual,
+      profiles: _noCast,
+      assets: _assets,
+    );
     expect(await _lint(project), ["a.cerita:3: warning: Missing 'en' text"]);
     expect(await _lint(project, release: true), ["a.cerita:3: error: Missing 'en' text"]);
   });
 
   test('a voice clip can ship per locale instead of shared (CE-01)', () async {
-    const script = "@conversation index\nnora voice=vo_01.mp3\n  id: Hai\n  en: Hi\nending end GOOD\n  id: T\n  en: E\n";
+    const script =
+        "@conversation index\nnora voice=vo_01.mp3\n  id: Hai\n  en: Hi\nending end GOOD\n  id: T\n  en: E\n";
     final perLocale = {..._assets, "music/vo_01.id.mp3", "music/vo_01.en.mp3"};
-    expect(await _lint(story({"a.cerita": script}, config: _bilingual, profiles: "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n", assets: perLocale)), isEmpty);
-    expect(await _lint(story({"a.cerita": script}, config: _bilingual, profiles: "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n", assets: {..._assets, "music/vo_01.id.mp3"})),
-        ["a.cerita:2: error: Missing voice file 'music/vo_01.mp3'"]);
+    expect(
+      await _lint(
+        story(
+          {"a.cerita": script},
+          config: _bilingual,
+          profiles: "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n",
+          assets: perLocale,
+        ),
+      ),
+      isEmpty,
+    );
+    expect(
+      await _lint(
+        story(
+          {"a.cerita": script},
+          config: _bilingual,
+          profiles: "nora:\n  name: Nora\n  expressions:\n    open: nora_open.png\n",
+          assets: {..._assets, "music/vo_01.id.mp3"},
+        ),
+      ),
+      ["a.cerita:2: error: Missing voice file 'music/vo_01.mp3'"],
+    );
   });
 
   test('asset checks are skipped with a note while drafting and required in release mode', () async {
     final project = story({"a.cerita": "@conversation index\nending end GOOD\n  en: The end\n"}, profiles: _noCast);
     expect(await _lint(project), ["note: Asset checks skipped: set 'assets' in cerita.yaml or pass --assets"]);
-    expect(await _lint(project, release: true),
-        ["error: Release checks need the asset folder: set 'assets' in cerita.yaml or pass --assets"]);
+    expect(await _lint(project, release: true), [
+      "error: Release checks need the asset folder: set 'assets' in cerita.yaml or pass --assets",
+    ]);
   });
 
   test('a story needs an index conversation', () async {
-    expect(await _lint(story({"a.cerita": "@conversation start\nending end GOOD\n  en: E\n"}, profiles: _noCast, assets: {})),
-        ["error: No 'index' conversation. The story starts at '@conversation index'"]);
+    expect(
+      await _lint(
+        story({"a.cerita": "@conversation start\nending end GOOD\n  en: E\n"}, profiles: _noCast, assets: {}),
+      ),
+      ["error: No 'index' conversation. The story starts at '@conversation index'"],
+    );
   });
 
   test('syntax errors are all reported and parsing carries on', () async {
@@ -251,9 +282,12 @@ ending end GOOD
   });
 
   test('broken cg and cg_move lines are reported', () {
-    final result = compileStory(story({
-      "a.cerita": "@conversation index\nstage\n  cg none unlock=x\n  cg storm.png zoom=0.8 focus=up\n  cg_move duration=2s\n",
-    }));
+    final result = compileStory(
+      story({
+        "a.cerita":
+            "@conversation index\nstage\n  cg none unlock=x\n  cg storm.png zoom=0.8 focus=up\n  cg_move duration=2s\n",
+      }),
+    );
     expect(result.diagnostics.sorted().map((d) => d.format()), [
       "a.cerita:3: error: cg none has nothing to unlock",
       "a.cerita:4: error: Unknown focus 'up'. Use center, left, right, top, bottom, top_left, top_right, bottom_left, bottom_right",
@@ -264,10 +298,13 @@ ending end GOOD
 
   test('a held cg title needs an unlock and a translation', () async {
     const script = "@conversation index\nstage\n  cg none title=x\n  cg a.png title=Badai\n";
-    expect(await _lint(story({"a.cerita": script}, config: _bilingual)), containsAll([
-      "a.cerita:3: error: cg none has no title",
-      "a.cerita:4: error: cg title= names a Gallery entry, so it needs unlock=",
-    ]));
+    expect(
+      await _lint(story({"a.cerita": script}, config: _bilingual)),
+      containsAll([
+        "a.cerita:3: error: cg none has no title",
+        "a.cerita:4: error: cg title= names a Gallery entry, so it needs unlock=",
+      ]),
+    );
     const valid = "@conversation index\nstage\n  cg b.png unlock=b title=Badai\n";
     expect(
       await _lint(story({"a.cerita": valid}, config: _bilingual)),
@@ -276,18 +313,21 @@ ending end GOOD
   });
 
   test('statements under a broken @conversation belong to no conversation', () {
-    final project = story({"a.cerita": "@conversation index\nending end GOOD\n  en: E\n@conversation bad-key\nnarration\n  en: Lost\n"});
+    final project = story({
+      "a.cerita": "@conversation index\nending end GOOD\n  en: E\n@conversation bad-key\nnarration\n  en: Lost\n",
+    });
     expect(project.conversations.single.items, hasLength(1));
-    expect(project.diagnostics.items.map((d) => d.format()),
-        ["a.cerita:4: error: Invalid conversation key 'bad-key': use letters, digits and _"]);
+    expect(project.diagnostics.items.map((d) => d.format()), [
+      "a.cerita:4: error: Invalid conversation key 'bad-key': use letters, digits and _",
+    ]);
   });
 
   test('`choice silent` next to a read of a variable named silent is reported', () async {
     const choice = "@conversation index\nchoice silent\n  en: Reply?\n? Yes\n? No\n";
     Future<List<String>> silentIssues(String rest) async => [
-          for (final issue in await _lint(story({"a.cerita": "$choice$rest"})))
-            if (issue.contains("silent")) issue,
-        ];
+      for (final issue in await _lint(story({"a.cerita": "$choice$rest"})))
+        if (issue.contains("silent")) issue,
+    ];
 
     expect(await silentIssues("nora [if silent == 'Yes']\n  en: Good\nending e GOOD\n  en: E\n"), [
       "a.cerita:2: error: `silent` is a keyword here, so this choice stores no variable, but the story reads "
@@ -295,8 +335,11 @@ ending end GOOD
       "a.cerita:6: warning: Variable 'silent' is read but never set",
     ]);
     expect(await silentIssues("nora\n  en: You said {{silent}}\nending e GOOD\n  en: E\n"), hasLength(2));
-    expect(await silentIssues("nora\n  en: Good\nending e GOOD\n  en: E\n"), isEmpty,
-        reason: "a silent choice without a variable is fine when nothing reads one");
+    expect(
+      await silentIssues("nora\n  en: Good\nending e GOOD\n  en: E\n"),
+      isEmpty,
+      reason: "a silent choice without a variable is fine when nothing reads one",
+    );
   });
 
   test('Wrong Number has no problems, even in release mode', () async {

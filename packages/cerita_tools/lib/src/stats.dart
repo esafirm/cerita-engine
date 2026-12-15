@@ -74,20 +74,20 @@ class StoryStats {
   });
 
   Map<String, Object?> toJson() => {
-        "locale": locale,
-        "wpm": wpm,
-        "conversations": [
-          for (final c in conversations) {"key": c.key, "chapter": c.chapter, ...c.total.toJson()},
-        ],
-        "chapters": [
-          for (final c in chapters) {"name": c.name, ...c.total.toJson()},
-        ],
-        "endings": [
-          for (final e in endings)
-            {"id": e.id, "category": e.category, "shortest": e.shortest.toJson(), "longest": e.longest.toJson()},
-        ],
-        "critical_path": criticalPath?.toJson(),
-      };
+    "locale": locale,
+    "wpm": wpm,
+    "conversations": [
+      for (final c in conversations) {"key": c.key, "chapter": c.chapter, ...c.total.toJson()},
+    ],
+    "chapters": [
+      for (final c in chapters) {"name": c.name, ...c.total.toJson()},
+    ],
+    "endings": [
+      for (final e in endings)
+        {"id": e.id, "category": e.category, "shortest": e.shortest.toJson(), "longest": e.longest.toJson()},
+    ],
+    "critical_path": criticalPath?.toJson(),
+  };
 
   String format() {
     final out = StringBuffer("Locale $locale, $wpm wpm\n");
@@ -104,15 +104,19 @@ class StoryStats {
     }
     out.write("\n${"Endings".padRight(28)} ${"shortest".padLeft(9)} ${"longest".padLeft(9)}  longest run\n");
     for (final ending in endings) {
-      out.write("${"${ending.id} (${ending.category})".padRight(28)} "
-          "${"${ending.shortest.measure.minutes.toStringAsFixed(1)} min".padLeft(9)} "
-          "${"${ending.longest.measure.minutes.toStringAsFixed(1)} min".padLeft(9)}  "
-          "${ending.longest.path.join(" > ")}\n");
+      out.write(
+        "${"${ending.id} (${ending.category})".padRight(28)} "
+        "${"${ending.shortest.measure.minutes.toStringAsFixed(1)} min".padLeft(9)} "
+        "${"${ending.longest.measure.minutes.toStringAsFixed(1)} min".padLeft(9)}  "
+        "${ending.longest.path.join(" > ")}\n",
+      );
     }
     final critical = criticalPath;
     if (critical != null) {
-      out.write("\nCritical path: ${critical.measure.minutes.toStringAsFixed(1)} min, "
-          "${critical.measure.words} words, ${critical.path.join(" > ")}\n");
+      out.write(
+        "\nCritical path: ${critical.measure.minutes.toStringAsFixed(1)} min, "
+        "${critical.measure.words} words, ${critical.path.join(" > ")}\n",
+      );
     }
     return out.toString();
   }
@@ -125,10 +129,9 @@ final _whitespacePattern = RegExp(r"\s+");
 final _wordCharPattern = RegExp(r"[\p{L}\p{N}]", unicode: true);
 
 /// Words in [text]. `{{VAR}}` counts as one word, and text tags like `{w=400}` or `{i}` are not counted.
-int countWords(String text) => TextMarkup.plain(text.replaceAll(_wordVarPattern, "X"))
-    .split(_whitespacePattern)
-    .where(_wordCharPattern.hasMatch)
-    .length;
+int countWords(String text) => TextMarkup.plain(
+  text.replaceAll(_wordVarPattern, "X"),
+).split(_whitespacePattern).where(_wordCharPattern.hasMatch).length;
 
 /// Builds the playtime report in [locale] (default: the source locale) at [wpm] words per minute (default:
 /// the story's setting for that locale).

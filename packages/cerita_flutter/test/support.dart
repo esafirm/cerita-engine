@@ -15,16 +15,25 @@ class FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": profiles ??
-              [
-                {"id": "nora", "name": "Nora", "sprites": ["nora.png"]},
-                {"id": "miki", "name": "Miki", "sprites": ["miki.png"]},
-              ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-        clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles":
+          profiles ??
+          [
+            {
+              "id": "nora",
+              "name": "Nora",
+              "sprites": ["nora.png"],
+            },
+            {
+              "id": "miki",
+              "name": "Miki",
+              "sprites": ["miki.png"],
+            },
+          ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+    clues: clues == null ? ClueCatalog.empty : ClueCatalog.fromJson(clues!),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -86,4 +95,3 @@ void mockAudioChannels() {
     messenger.setMockMethodCallHandler(MethodChannel(channel), (_) async => null);
   }
 }
-

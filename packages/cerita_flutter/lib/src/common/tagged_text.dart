@@ -223,11 +223,7 @@ class TypewriterTextState extends State<TypewriterText> with SingleTickerProvide
       builder: (context, _) {
         final visible = _visible;
         final done = !_clock.isAnimating && (_waiting || visible == _glyphs.list.length);
-        return widget.builder(
-          context,
-          _GlyphLine(glyphs: _glyphs.list, visible: visible, style: widget.style),
-          done,
-        );
+        return widget.builder(context, _GlyphLine(glyphs: _glyphs.list, visible: visible, style: widget.style), done);
       },
     );
   }
@@ -336,10 +332,7 @@ class _GlyphLineState extends State<_GlyphLine> with SingleTickerProviderStateMi
   }
 
   TextStyle _styleOf(MarkupStyle style, double baseSize, bool hidden) {
-    final decorations = [
-      if (style.underline) TextDecoration.underline,
-      if (style.strike) TextDecoration.lineThrough,
-    ];
+    final decorations = [if (style.underline) TextDecoration.underline, if (style.strike) TextDecoration.lineThrough];
     return TextStyle(
       fontWeight: style.bold ? FontWeight.bold : null,
       fontStyle: style.italic ? FontStyle.italic : null,
@@ -387,14 +380,16 @@ class _GlyphLineState extends State<_GlyphLine> with SingleTickerProviderStateMi
           MarkupEffect.wave => Offset(0, sin(angle * 2 + index * 0.6) * size * 0.18),
           MarkupEffect.none => Offset.zero,
         };
-        children.add(WidgetSpan(
-          alignment: PlaceholderAlignment.baseline,
-          baseline: TextBaseline.alphabetic,
-          child: Transform.translate(
-            offset: hidden ? Offset.zero : offset,
-            child: Text(glyph.text, style: base.merge(_styleOf(style, baseSize, hidden))),
+        children.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Transform.translate(
+              offset: hidden ? Offset.zero : offset,
+              child: Text(glyph.text, style: base.merge(_styleOf(style, baseSize, hidden))),
+            ),
           ),
-        ));
+        );
       }
       flush();
       return TextSpan(children: children);

@@ -27,11 +27,12 @@ Map<String, dynamic> interpolateItemJson(Map<String, dynamic> json, Map<String, 
   String fill(String key, String text) => text.replaceWithVars(dataMap, escapeTags: key == "text");
 
   dynamic replace(String key, dynamic value) => switch (value) {
-        String text when textKeys.contains(key) => fill(key, text),
-        Map locales when textKeys.contains(key) =>
-          locales.map((locale, text) => MapEntry(locale, text is String ? fill(key, text) : text)),
-        _ => value,
-      };
+    String text when textKeys.contains(key) => fill(key, text),
+    Map locales when textKeys.contains(key) => locales.map(
+      (locale, text) => MapEntry(locale, text is String ? fill(key, text) : text),
+    ),
+    _ => value,
+  };
 
   final result = json.map((key, value) => MapEntry(key, replace(key, value)));
   final choices = json["choices"];

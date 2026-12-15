@@ -158,8 +158,14 @@ class RealFsseEngine extends FsseEngine {
   /// Told about every item the story passes, see [ItemTracer]. Null, the default, costs nothing.
   ItemTracer? tracer;
 
-  RealFsseEngine(this.loader,
-      {this.listener, this.storage, this.gate, this.observers, this.evaluator = const ConditionEvaluator()});
+  RealFsseEngine(
+    this.loader, {
+    this.listener,
+    this.storage,
+    this.gate,
+    this.observers,
+    this.evaluator = const ConditionEvaluator(),
+  });
 
   /// A copy of the playthrough that plays on from the same point without touching this one (authoring tools
   /// §6.2). A pending `CHOICE` or `INPUT` stays pending, so the copy is answered with `next(prevResult: ...)`.
@@ -214,9 +220,7 @@ class RealFsseEngine extends FsseEngine {
     return copy;
   }
 
-  RealFsseEngine.withListener(this.loader, this.listener)
-      : storage = null,
-        evaluator = const ConditionEvaluator();
+  RealFsseEngine.withListener(this.loader, this.listener) : storage = null, evaluator = const ConditionEvaluator();
 
   static final Random _idRandom = Random.secure();
 
@@ -403,10 +407,10 @@ class RealFsseEngine extends FsseEngine {
     _entry = save != null
         ? "load"
         : checkpoint == null
-            ? "new_game"
-            : replay
-                ? "replay"
-                : "checkpoint";
+        ? "new_game"
+        : replay
+        ? "replay"
+        : "checkpoint";
     _entryPlaythrough = save?.playthrough?.id;
     try {
       await _startAt(package, save: save, checkpoint: checkpoint, replay: replay);
@@ -444,8 +448,10 @@ class RealFsseEngine extends FsseEngine {
         _lastItemKey = log.frames.last.lastItemKey;
       } else {
         // An older save: the loaded line is the first rollback target.
-        final last = _history.lastWhere((entry) => !entry.isPlayer && entry.conversationKey == conversation.key,
-            orElse: () => TranscriptEntry(conversationKey: conversation.key, mode: SceneMode.vn));
+        final last = _history.lastWhere(
+          (entry) => !entry.isPlayer && entry.conversationKey == conversation.key,
+          orElse: () => TranscriptEntry(conversationKey: conversation.key, mode: SceneMode.vn),
+        );
         if (last.itemType case final item?) _pushFrame(item);
       }
     } else if (checkpoint != null) {
@@ -477,26 +483,22 @@ class RealFsseEngine extends FsseEngine {
         "how": checkpoint == null
             ? "new_game"
             : _replay
-                ? "replay"
-                : "checkpoint",
+            ? "replay"
+            : "checkpoint",
         if (checkpoint != null) "checkpoint": checkpoint.conversationKey,
       });
       return;
     }
     if (info == null) _send(StoryEventType.playthroughStarted, {"how": "old_save"}, restore: true);
-    _send(
-      StoryEventType.positionRestored,
-      {
-        "why": reopened ? "gate_reopened" : "load",
-        if (!reopened)
-          "slot": switch (save.slotId) {
-            SaveSlot.autoSlotId => "auto",
-            SaveSlot.quickSlotId => "quick",
-            _ => "manual",
-          },
-      },
-      restore: true,
-    );
+    _send(StoryEventType.positionRestored, {
+      "why": reopened ? "gate_reopened" : "load",
+      if (!reopened)
+        "slot": switch (save.slotId) {
+          SaveSlot.autoSlotId => "auto",
+          SaveSlot.quickSlotId => "quick",
+          _ => "manual",
+        },
+    }, restore: true);
   }
 
   static String _newId() =>
@@ -529,23 +531,25 @@ class RealFsseEngine extends FsseEngine {
   }) {
     final observers = this.observers;
     if (observers == null || observers.isEmpty) return;
-    observers.add(StoryEvent(
-      type: type,
-      kind: _replay
-          ? StoryEventKind.replay
-          : restore
-              ? StoryEventKind.restore
-              : StoryEventKind.action,
-      time: DateTime.now(),
-      seq: observers.nextSeq(),
-      session: observers.sessionId,
-      playthrough: blockedEntry ? _entryPlaythrough : playthroughId,
-      modified: !blockedEntry && playthroughModified,
-      locale: localizer.activeLocale,
-      chapter: blockedEntry ? null : _chapter,
-      at: blockedEntry ? null : at ?? position,
-      data: data,
-    ));
+    observers.add(
+      StoryEvent(
+        type: type,
+        kind: _replay
+            ? StoryEventKind.replay
+            : restore
+            ? StoryEventKind.restore
+            : StoryEventKind.action,
+        time: DateTime.now(),
+        seq: observers.nextSeq(),
+        session: observers.sessionId,
+        playthrough: blockedEntry ? _entryPlaythrough : playthroughId,
+        modified: !blockedEntry && playthroughModified,
+        locale: localizer.activeLocale,
+        chapter: blockedEntry ? null : _chapter,
+        at: blockedEntry ? null : at ?? position,
+        data: data,
+      ),
+    );
   }
 
   /// Whether [condition] reads cross-playthrough memory.
@@ -915,24 +919,26 @@ class RealFsseEngine extends FsseEngine {
   void _pushFrame(ItemType item) {
     final conversation = currentConversation!;
     _conversations[conversation.key] = conversation;
-    _frames.add(RollbackFrame(
-      item: item,
-      conversationKey: conversation.key,
-      dialogIndex: dialogIndex,
-      scene: _scene,
-      dataMap: Map.of(dataMap),
-      historyLength: _history.length,
-      callStack: _callStack.toList(),
-      chosen: _chosen.toSet(),
-      evidenceTries: Map.of(_evidenceTries),
-      stage: _copyStage(stage),
-      awaitingResult: _awaitingResult,
-      lastItemKey: _lastItemKey,
-      previouslySeen: lastItemPreviouslySeen,
-      roll: _rolls.position,
-      preAwaitingDataMap: _preAwaitingDataMap == null ? null : Map.of(_preAwaitingDataMap!),
-      chapter: _chapter,
-    ));
+    _frames.add(
+      RollbackFrame(
+        item: item,
+        conversationKey: conversation.key,
+        dialogIndex: dialogIndex,
+        scene: _scene,
+        dataMap: Map.of(dataMap),
+        historyLength: _history.length,
+        callStack: _callStack.toList(),
+        chosen: _chosen.toSet(),
+        evidenceTries: Map.of(_evidenceTries),
+        stage: _copyStage(stage),
+        awaitingResult: _awaitingResult,
+        lastItemKey: _lastItemKey,
+        previouslySeen: lastItemPreviouslySeen,
+        roll: _rolls.position,
+        preAwaitingDataMap: _preAwaitingDataMap == null ? null : Map.of(_preAwaitingDataMap!),
+        chapter: _chapter,
+      ),
+    );
     if (_frames.length > _maxRollback) {
       _frames.removeAt(0);
       _rolls.dropBefore(_frames.first.roll);
@@ -998,9 +1004,7 @@ class RealFsseEngine extends FsseEngine {
 
   Channel? getChannel(String? id) {
     if (id == null) return null;
-    final byId = _localizedChannelsById ??= {
-      for (final channel in channels) channel.id: channel.localized(localizer),
-    };
+    final byId = _localizedChannelsById ??= {for (final channel in channels) channel.id: channel.localized(localizer)};
     return byId[id];
   }
 
@@ -1151,17 +1155,13 @@ class RealFsseEngine extends FsseEngine {
         case EvidenceItemType(:final fallback) when !_anyClueFound():
           tracer?.call(conversation.key, dialogIndex, ItemPass.fallback, null);
           if (execute) {
-            _send(
-              StoryEventType.evidenceAnswered,
-              {
-                "result": "no_clues",
-                "played": fallback == null ? "none" : "fallback",
-                "attempt": null,
-                "seconds": null,
-                "timed_out": null,
-              },
-              at: _positionOf("${conversation.key}#$dialogIndex"),
-            );
+            _send(StoryEventType.evidenceAnswered, {
+              "result": "no_clues",
+              "played": fallback == null ? "none" : "fallback",
+              "attempt": null,
+              "seconds": null,
+              "timed_out": null,
+            }, at: _positionOf("${conversation.key}#$dialogIndex"));
           }
           _evidenceTries.remove("${conversation.key}#$dialogIndex");
           dialogIndex += 1;
@@ -1277,12 +1277,14 @@ class RealFsseEngine extends FsseEngine {
     } else {
       _placeSpeaker(prepared);
       if (!headless) {
-        _history.add(TranscriptEntry(
-          conversationKey: conversation.key,
-          mode: _scene!.mode,
-          channelId: _scene!.channelId,
-          item: prepared.toJson(),
-        ));
+        _history.add(
+          TranscriptEntry(
+            conversationKey: conversation.key,
+            mode: _scene!.mode,
+            channelId: _scene!.channelId,
+            item: prepared.toJson(),
+          ),
+        );
       }
     }
     if (headless) {
@@ -1372,18 +1374,21 @@ class RealFsseEngine extends FsseEngine {
     _applyEffects(itemResult.effects);
 
     final scene = _scene;
-    final playerText = itemResult.localizedText ??
+    final playerText =
+        itemResult.localizedText ??
         switch (itemResult.text) {
           final text? => LocalizedText(text),
           null => null,
         };
     if (playerText != null && scene != null && !headless) {
-      _history.add(TranscriptEntry(
-        conversationKey: currentConversation!.key,
-        mode: scene.mode,
-        channelId: scene.channelId,
-        playerText: playerText,
-      ));
+      _history.add(
+        TranscriptEntry(
+          conversationKey: currentConversation!.key,
+          mode: scene.mode,
+          channelId: scene.channelId,
+          playerText: playerText,
+        ),
+      );
     }
 
     final target = itemResult.target;
@@ -1441,13 +1446,15 @@ class RealFsseEngine extends FsseEngine {
       if (result.variable != null) state[result.variable!] = clue.id;
       // The title in every language, so the reply follows a language switch like the rest of the history.
       if (!headless) {
-        _history.add(TranscriptEntry(
-          conversationKey: conversation.key,
-          mode: _scene!.mode,
-          channelId: _scene!.channelId,
-          playerText: clue.title,
-          clueId: clue.id,
-        ));
+        _history.add(
+          TranscriptEntry(
+            conversationKey: conversation.key,
+            mode: _scene!.mode,
+            channelId: _scene!.channelId,
+            playerText: clue.title,
+            clueId: clue.id,
+          ),
+        );
       }
       final used = _evidenceTries[key] ?? 0;
       if (question.responseFor(clue.id) case final response?) {
@@ -1517,8 +1524,12 @@ class RealFsseEngine extends FsseEngine {
       "seconds": result.seconds,
       "timed_out": null,
     });
-    tracer?.call(conversation.key, dialogIndex - 1, response != null ? ItemPass.response : ItemPass.fallback,
-        response != null ? step.outcomes.indexOf(response) : null);
+    tracer?.call(
+      conversation.key,
+      dialogIndex - 1,
+      response != null ? ItemPass.response : ItemPass.fallback,
+      response != null ? step.outcomes.indexOf(response) : null,
+    );
     if (outcome == null) return;
 
     _applyEffects(outcome.effects);
@@ -1595,11 +1606,10 @@ class RealFsseEngine extends FsseEngine {
     final gate = this.gate;
     if (gate != null && !await gate(conversation)) {
       final entry = _entry;
-      _send(
-        StoryEventType.gateReached,
-        {"closed": conversation.key, "during": entry ?? "play"},
-        blockedEntry: entry != null,
-      );
+      _send(StoryEventType.gateReached, {
+        "closed": conversation.key,
+        "during": entry ?? "play",
+      }, blockedEntry: entry != null);
       throw StoryGateException(conversation);
     }
     final previous = _scene;
@@ -1634,8 +1644,10 @@ class RealFsseEngine extends FsseEngine {
       await _saveMetaNow();
       listener?.onCheckpointUnlocked(checkpoint);
       if (_entry == null) {
-        _send(StoryEventType.checkpointUnlocked, {"checkpoint": conversation.key, "first": first},
-            at: _positionOf("${conversation.key}#0"));
+        _send(StoryEventType.checkpointUnlocked, {
+          "checkpoint": conversation.key,
+          "first": first,
+        }, at: _positionOf("${conversation.key}#0"));
       }
     }
   }

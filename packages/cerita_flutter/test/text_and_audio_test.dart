@@ -6,18 +6,29 @@ import 'support.dart';
 
 Widget _wrap(Widget child) => MaterialApp(home: Scaffold(body: child));
 
-Map<String, dynamic> _text(String text, {String profile = "nora:0", String? voice}) =>
-    {"type": "TEXT", "text": text, "profile": profile, "voice": ?voice};
+Map<String, dynamic> _text(String text, {String profile = "nora:0", String? voice}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": profile,
+  "voice": ?voice,
+};
 
-Map<String, dynamic> _story(List<Map<String, dynamic>> items, {Map<String, dynamic> scene = const {"mode": "VN"}}) =>
-    {"conversation_id": "cvn", "scene": scene, "conversations": items};
+Map<String, dynamic> _story(List<Map<String, dynamic>> items, {Map<String, dynamic> scene = const {"mode": "VN"}}) => {
+  "conversation_id": "cvn",
+  "scene": scene,
+  "conversations": items,
+};
 
 void main() {
   setUp(mockAudioChannels);
 
   /// Without [settle], returns as soon as the first line is on screen, before it is typed out.
-  Future<(StoryController, SilentAudio)> pumpStory(WidgetTester tester, Map<String, dynamic> index,
-      {PlayerSettings settings = const PlayerSettings(), bool settle = true}) async {
+  Future<(StoryController, SilentAudio)> pumpStory(
+    WidgetTester tester,
+    Map<String, dynamic> index, {
+    PlayerSettings settings = const PlayerSettings(),
+    bool settle = true,
+  }) async {
     final storage = InMemoryStoryStorage();
     await storage.saveSettings(settings);
     final audio = SilentAudio();
@@ -40,18 +51,28 @@ void main() {
   }
 
   group('TypewriterText', () {
-    Future<GlobalKey<TypewriterTextState>> pumpLine(WidgetTester tester, String text,
-        {int msPerChar = 10, bool instant = false, Duration? autoResume, VoidCallback? onTyped}) async {
+    Future<GlobalKey<TypewriterTextState>> pumpLine(
+      WidgetTester tester,
+      String text, {
+      int msPerChar = 10,
+      bool instant = false,
+      Duration? autoResume,
+      VoidCallback? onTyped,
+    }) async {
       final key = GlobalKey<TypewriterTextState>();
-      await tester.pumpWidget(_wrap(TypewriterText(
-        text,
-        key: key,
-        msPerChar: msPerChar,
-        instant: instant,
-        autoResume: autoResume,
-        onTyped: onTyped,
-        builder: (context, text, done) => Column(children: [text, if (done) const Text("NEXT")]),
-      )));
+      await tester.pumpWidget(
+        _wrap(
+          TypewriterText(
+            text,
+            key: key,
+            msPerChar: msPerChar,
+            instant: instant,
+            autoResume: autoResume,
+            onTyped: onTyped,
+            builder: (context, text, done) => Column(children: [text, if (done) const Text("NEXT")]),
+          ),
+        ),
+      );
       return key;
     }
 
@@ -136,12 +157,20 @@ void main() {
   testWidgets('NVL shows the page, and a page action starts a new one', (tester) async {
     final (controller, _) = await pumpStory(
       tester,
-      _story([
-        _text("First line"),
-        {"type": "NARRATION", "text": "The rain gets louder."},
-        {"type": "STAGE", "actions": [{"action": "page"}]},
-        _text("New page"),
-      ], scene: const {"mode": "VN", "textbox": "nvl"}),
+      _story(
+        [
+          _text("First line"),
+          {"type": "NARRATION", "text": "The rain gets louder."},
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "page"},
+            ],
+          },
+          _text("New page"),
+        ],
+        scene: const {"mode": "VN", "textbox": "nvl"},
+      ),
       settings: const PlayerSettings(textMsPerChar: 0),
     );
     expect(find.byType(NvlPage), findsOneWidget);
@@ -194,17 +223,20 @@ void main() {
   testWidgets('music and ambience follow the scene and stage, with fades', (tester) async {
     final (controller, audio) = await pumpStory(
       tester,
-      _story([
-        _text("one"),
-        {
-          "type": "STAGE",
-          "actions": [
-            {"action": "music", "file": "night.mp3", "fade_ms": 3000},
-            {"action": "ambience", "file": null, "fade_ms": 0},
-          ],
-        },
-        _text("two"),
-      ], scene: const {"mode": "VN", "music": "theme.mp3", "ambience": "rain.mp3"}),
+      _story(
+        [
+          _text("one"),
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "music", "file": "night.mp3", "fade_ms": 3000},
+              {"action": "ambience", "file": null, "fade_ms": 0},
+            ],
+          },
+          _text("two"),
+        ],
+        scene: const {"mode": "VN", "music": "theme.mp3", "ambience": "rain.mp3"},
+      ),
       settings: const PlayerSettings(textMsPerChar: 0),
     );
     expect(audio.calls, containsAll(["bgm assets/story/music/theme.mp3 -", "ambience assets/story/music/rain.mp3 -"]));
@@ -240,7 +272,11 @@ void main() {
     final loader = FakeEngineLoader({
       "index": _story([_text("Hey", profile: "miki:0", voice: "m.mp3"), _text("Hi")]),
     });
-    await tester.pumpWidget(MaterialApp(home: SettingsScreen(settings: prefs, loader: loader)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(settings: prefs, loader: loader),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text("Miki"), 100);
     expect(find.text("Character voices"), findsOneWidget);

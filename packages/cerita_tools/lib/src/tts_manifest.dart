@@ -34,7 +34,10 @@ Map<String, Object?> buildTtsManifest(StoryProject project, Diagnostics diagnost
       final file = localeVariant(clip, locale);
       final (firstText, firstSpan) = firstUse.putIfAbsent((kind, file), () => (value, item.span));
       if (firstText != value) {
-        diagnostics.warning(item.span, "'$file' is also voiced at $firstSpan with other text, so one of them won't match");
+        diagnostics.warning(
+          item.span,
+          "'$file' is also voiced at $firstSpan with other text, so one of them won't match",
+        );
       }
       lines.add({
         "id": _stem(clip),

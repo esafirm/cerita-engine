@@ -94,8 +94,9 @@ class RouteMap {
       return found.toList();
     }
 
-    final roots =
-        isCheckpoint(Conversation.indexKey) ? ["c:${Conversation.indexKey}"] : successors(Conversation.indexKey);
+    final roots = isCheckpoint(Conversation.indexKey)
+        ? ["c:${Conversation.indexKey}"]
+        : successors(Conversation.indexKey);
     final next = <String, List<String>>{};
     final order = <String>[];
     final queue = [...roots];
@@ -173,8 +174,12 @@ class RouteMap {
         },
     };
     return RouteMap._(
-      [for (final row in rowIds) [for (final id in row) nodes[id]!]],
-      {for (final id in order) nodes[id]!: [for (final target in next[id]!) nodes[target]!]},
+      [
+        for (final row in rowIds) [for (final id in row) nodes[id]!],
+      ],
+      {
+        for (final id in order) nodes[id]!: [for (final target in next[id]!) nodes[target]!],
+      },
       [
         for (final id in order)
           for (final target in next[id]!)

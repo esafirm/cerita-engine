@@ -77,10 +77,12 @@ abstract class _StoryCommand extends Command<int> {
     }
     if (summary) {
       final total = errors + warnings;
-      err.writeln(total == 0
-          ? "No problems"
-          : "$total ${total == 1 ? "problem" : "problems"} "
-              "($errors ${errors == 1 ? "error" : "errors"}, $warnings ${warnings == 1 ? "warning" : "warnings"})");
+      err.writeln(
+        total == 0
+            ? "No problems"
+            : "$total ${total == 1 ? "problem" : "problems"} "
+                  "($errors ${errors == 1 ? "error" : "errors"}, $warnings ${warnings == 1 ? "warning" : "warnings"})",
+      );
     }
     return errors > 0;
   }
@@ -121,12 +123,12 @@ class _CompileCommand extends _StoryCommand {
         (name.startsWith("cvn_") && name.endsWith(".json")) || name == "channels.json" || name == "clues.json";
     final stale = dir.existsSync()
         ? (dir
-            .listSync()
-            .whereType<File>()
-            .map((file) => p.basename(file.path))
-            .where((name) => isManagedJson(name) && !result.files.containsKey(name))
-            .toList()
-          ..sort())
+              .listSync()
+              .whereType<File>()
+              .map((file) => p.basename(file.path))
+              .where((name) => isManagedJson(name) && !result.files.containsKey(name))
+              .toList()
+            ..sort())
         : <String>[];
 
     if (args.flag("check")) {
@@ -164,7 +166,9 @@ class _CompileCommand extends _StoryCommand {
       written++;
     }
     for (final name in stale) {
-      err.writeln("warning: ${p.join(outDir, name)} has no conversation in the scripts. Delete it if it's no longer used");
+      err.writeln(
+        "warning: ${p.join(outDir, name)} has no conversation in the scripts. Delete it if it's no longer used",
+      );
     }
     out.writeln("Compiled ${result.files.length} files to $outDir ($written changed)");
     return exitOk;
@@ -181,7 +185,11 @@ class _LintCommand extends _StoryCommand {
 
   _LintCommand(super.cli) {
     argParser
-      ..addFlag("release", negatable: false, help: "Fail on warnings too, including missing translations and skipped asset checks.")
+      ..addFlag(
+        "release",
+        negatable: false,
+        help: "Fail on warnings too, including missing translations and skipped asset checks.",
+      )
       ..addOption("assets", help: "Asset folder with bg/, sprites/, media/ and music/. Overrides cerita.yaml.");
   }
 
@@ -301,9 +309,11 @@ class _AssetsCommand extends _StoryCommand {
     }
     final byKind = {for (final kind in assetKinds) kind: ?grouped[kind]};
     if (args.flag("json")) {
-      out.write(encodeJson({
-        for (final MapEntry(key: kind, value: refs) in byKind.entries) kind: [for (final ref in refs) ref.path],
-      }));
+      out.write(
+        encodeJson({
+          for (final MapEntry(key: kind, value: refs) in byKind.entries) kind: [for (final ref in refs) ref.path],
+        }),
+      );
       return exitOk;
     }
     if (byKind.isEmpty) {
@@ -331,14 +341,36 @@ class _CoverageCommand extends _StoryCommand {
 
   _CoverageCommand(super.cli) {
     argParser
-      ..addOption("runs", help: "Most runs in a chain. Memory earned in the last run starts no further run.", defaultsTo: "3")
+      ..addOption(
+        "runs",
+        help: "Most runs in a chain. Memory earned in the last run starts no further run.",
+        defaultsTo: "3",
+      )
       ..addOption("max-states", help: "State cap. Reaching it makes what is left undetermined.", defaultsTo: "5000000")
-      ..addOption("random-limit", help: "Most values tried for one random() roll. A wider roll is sampled.", defaultsTo: "12")
-      ..addOption("locale", help: "The language default values and choice values are read in. Default: the source locale.")
-      ..addFlag("quick", negatable: false, help: "Stop once every ending, clue and story-awarded gallery item is reached.")
-      ..addFlag("strict", negatable: false, help: "Exit with 1 on anything not reached, or a route that stops without an ending.")
+      ..addOption(
+        "random-limit",
+        help: "Most values tried for one random() roll. A wider roll is sampled.",
+        defaultsTo: "12",
+      )
+      ..addOption(
+        "locale",
+        help: "The language default values and choice values are read in. Default: the source locale.",
+      )
+      ..addFlag(
+        "quick",
+        negatable: false,
+        help: "Stop once every ending, clue and story-awarded gallery item is reached.",
+      )
+      ..addFlag(
+        "strict",
+        negatable: false,
+        help: "Exit with 1 on anything not reached, or a route that stops without an ending.",
+      )
       ..addFlag("json", negatable: false, help: "Print the report as JSON.")
-      ..addOption("routes", help: "Write a route test for each item reached to this folder. Needs 'out' in cerita.yaml.");
+      ..addOption(
+        "routes",
+        help: "Write a route test for each item reached to this folder. Needs 'out' in cerita.yaml.",
+      );
   }
 
   @override
@@ -356,8 +388,13 @@ class _CoverageCommand extends _StoryCommand {
     final CoverageOptions options;
     try {
       options = coverageOptions(
-        {for (final flag in ["runs", "max-states", "random-limit", "locale"]) "--$flag": args.option(flag)},
-        {for (final flag in ["quick"]) if (args.flag(flag)) "--$flag"},
+        {
+          for (final flag in ["runs", "max-states", "random-limit", "locale"]) "--$flag": args.option(flag),
+        },
+        {
+          for (final flag in ["quick"])
+            if (args.flag(flag)) "--$flag",
+        },
         progress: err.writeln,
       );
     } on FormatException catch (error) {
@@ -369,7 +406,9 @@ class _CoverageCommand extends _StoryCommand {
       return exitProblems;
     }
     final result = await RouteCoverage(CompiledStoryLoader.fromCompiled(compiled.files), options).run();
-    out.write(args.flag("json") ? result.toJsonString() : result.format(locate: (place) => locate(root, project, place)));
+    out.write(
+      args.flag("json") ? result.toJsonString() : result.format(locate: (place) => locate(root, project, place)),
+    );
     if (routes != null) {
       final file = writeRouteTests(result, routes, story: p.normalize(p.join(root, project.config.out!)));
       err.writeln("Wrote ${result.goals.where((entry) => entry.reached).length} route tests to ${file.path}.");

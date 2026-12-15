@@ -8,10 +8,10 @@ class BranchItemType extends ItemType {
   final String? fallbackTarget;
 
   BranchItemType.fromJson(super.json)
-      : branches = (json["branches"] as List<dynamic>? ?? const [])
-            .map((e) => Branch.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-        fallbackTarget = json["fallback_target"] as String?;
+    : branches = (json["branches"] as List<dynamic>? ?? const [])
+          .map((e) => Branch.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList(),
+      fallbackTarget = json["fallback_target"] as String?;
 
   @override
   String getType() => type;

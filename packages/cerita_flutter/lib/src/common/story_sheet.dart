@@ -60,14 +60,8 @@ abstract final class StorySheet {
       backgroundColor: Colors.transparent,
       elevation: 0,
       barrierColor: Colors.black54,
-      builder: (sheetContext) => frame(
-        sheetContext,
-        builder: builder,
-        title: title,
-        icon: icon,
-        expand: expand,
-        fullScreen: fullScreen,
-      ),
+      builder: (sheetContext) =>
+          frame(sheetContext, builder: builder, title: title, icon: icon, expand: expand, fullScreen: fullScreen),
     );
   }
 

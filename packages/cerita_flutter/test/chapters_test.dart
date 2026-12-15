@@ -6,55 +6,77 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support.dart';
 
 Map<String, dynamic> _chapter(String chapter, String title, int day, List<Map<String, dynamic>> items) => {
-      "conversation_id": "cvn",
-      "chapter": chapter,
-      "title": title,
-      "checkpoint": true,
-      "scene": {"mode": "VN", "day": day},
-      "conversations": items,
-    };
+  "conversation_id": "cvn",
+  "chapter": chapter,
+  "title": title,
+  "checkpoint": true,
+  "scene": {"mode": "VN", "day": day},
+  "conversations": items,
+};
 
-Map<String, dynamic> _ending(String id, String title, {String? condition}) =>
-    {"type": "ENDING", "ending_id": id, "title": title, "category": "GOOD", "condition": ?condition};
+Map<String, dynamic> _ending(String id, String title, {String? condition}) => {
+  "type": "ENDING",
+  "ending_id": id,
+  "title": title,
+  "category": "GOOD",
+  "condition": ?condition,
+};
 
 /// Day 5 splits into the Harbor and Network routes. Harbor has two endings, Network one.
 Map<String, Map<String, dynamic>> _story() => {
-      "index": _chapter("Prologue", "The Call", 0, [
-        {
-          "type": "CHOICE",
-          "text": "Where to?",
-          "choices": [
-            {"text": "Harbor", "target": "harbor"},
-            {"text": "Network", "target": "network"},
-          ],
-        },
-      ]),
-      "harbor": _chapter("Day 5", "The Pier", 5, [
-        {"type": "BRANCH", "branches": [{"condition": "storm", "target": "storm"}], "fallback_target": "calm"},
-      ]),
-      "network": _chapter("Day 5", "The Server Room", 5, [_ending("end_net", "Signal Lost")]),
-      "storm": {"conversation_id": "cvn", "conversations": [_ending("end_storm", "Into the Storm")]},
-      "calm": {"conversation_id": "cvn", "conversations": [_ending("end_calm", "Still Water")]},
-    };
+  "index": _chapter("Prologue", "The Call", 0, [
+    {
+      "type": "CHOICE",
+      "text": "Where to?",
+      "choices": [
+        {"text": "Harbor", "target": "harbor"},
+        {"text": "Network", "target": "network"},
+      ],
+    },
+  ]),
+  "harbor": _chapter("Day 5", "The Pier", 5, [
+    {
+      "type": "BRANCH",
+      "branches": [
+        {"condition": "storm", "target": "storm"},
+      ],
+      "fallback_target": "calm",
+    },
+  ]),
+  "network": _chapter("Day 5", "The Server Room", 5, [_ending("end_net", "Signal Lost")]),
+  "storm": {
+    "conversation_id": "cvn",
+    "conversations": [_ending("end_storm", "Into the Storm")],
+  },
+  "calm": {
+    "conversation_id": "cvn",
+    "conversations": [_ending("end_calm", "Still Water")],
+  },
+};
 
 Map<String, dynamic> _jump(String target) => {"type": "JUMP", "target": target};
 
 Map<String, dynamic> _branch(Map<String, String> targets, String fallback) => {
-      "type": "BRANCH",
-      "branches": [for (final MapEntry(key: condition, value: target) in targets.entries) {"condition": condition, "target": target}],
-      "fallback_target": fallback,
-    };
+  "type": "BRANCH",
+  "branches": [
+    for (final MapEntry(key: condition, value: target) in targets.entries) {"condition": condition, "target": target},
+  ],
+  "fallback_target": fallback,
+};
 
 /// Wrong Number's shape: two reached checkpoints, then an unreached Day 2 with its four endings.
 Map<String, Map<String, dynamic>> _wrongNumber() => {
-      "index": _chapter("Prologue", "A Quiet Evening", 0, [_jump("day1")]),
-      "day1": _chapter("Day 1", "Wrong Number", 1, [_jump("day2")]),
-      "day2": _chapter("Day 2", "The Second Call", 2, [
-        _branch({"a": "good", "b": "bad", "c": "secret"}, "true"),
-      ]),
-      for (final id in ["good", "bad", "secret", "true"])
-        id: {"conversation_id": "cvn", "conversations": [_ending("end_$id", "Ending $id")]},
-    };
+  "index": _chapter("Prologue", "A Quiet Evening", 0, [_jump("day1")]),
+  "day1": _chapter("Day 1", "Wrong Number", 1, [_jump("day2")]),
+  "day2": _chapter("Day 2", "The Second Call", 2, [
+    _branch({"a": "good", "b": "bad", "c": "secret"}, "true"),
+  ]),
+  for (final id in ["good", "bad", "secret", "true"])
+    id: {
+      "conversation_id": "cvn",
+      "conversations": [_ending("end_$id", "Ending $id")],
+    },
+};
 
 /// The ten endings of [_lastSeen], by `ending_id`.
 const _lastSeenEndings = {
@@ -75,44 +97,57 @@ const _lastSeenEndings = {
 /// rows are: 4 single checkpoints, Day 4 with an ending, the two Day 5s, the two Day 6s with an ending, Day 7
 /// with an ending, and 7 endings.
 Map<String, Map<String, dynamic>> _lastSeen() => {
-      "index": _chapter("Prolog", "Panggilan Dinda", 0, [_jump("day1")]),
-      "day1": _chapter("Hari 1", "Rumah Kosong", 1, [_jump("day2")]),
-      "day2": _chapter("Hari 2", "Grup Chat", 2, [_jump("day3")]),
-      "day3": _chapter("Hari 3", "Dermaga", 3, [_branch({"gave_phone": "end_handed"}, "day4")]),
-      "day4": _chapter("Hari 4", "Malam Itu", 4, [
-        {
-          "type": "CHOICE",
-          "text": "Ke mana?",
-          "choices": [
-            {"text": "Pelabuhan", "target": "harbor5"},
-            {"text": "Jaringan", "target": "network5"},
-          ],
-        },
-      ]),
-      "harbor5": _chapter("Hari 5", "Retak di Pelabuhan", 5, [_branch({"wrong": "end_wrong"}, "harbor6")]),
-      "network5": _chapter("Hari 5", "Retak di Jaringan", 5, [_branch({"wrong": "end_wrong"}, "network6")]),
-      "harbor6": _chapter("Hari 6", "Badai di Muara", 6, [_branch({"unprepared": "end_storm"}, "day7")]),
-      "network6": _chapter("Hari 6", "Badai di Server", 6, [_branch({"unprepared": "end_storm"}, "day7")]),
-      "day7": _chapter("Hari 7", "Terakhir Terlihat", 7, [
-        _branch({
-          "true_end": "end_undertow",
-          "still": "end_still",
-          "episode": "end_episode",
-          "unsent": "end_unsent",
-          "low": "end_low",
-          "record": "end_record",
-        }, "end_runaway"),
-      ]),
-      for (final MapEntry(key: id, value: title) in _lastSeenEndings.entries)
-        id: {"conversation_id": "cvn", "conversations": [_ending(id, title)]},
-    };
+  "index": _chapter("Prolog", "Panggilan Dinda", 0, [_jump("day1")]),
+  "day1": _chapter("Hari 1", "Rumah Kosong", 1, [_jump("day2")]),
+  "day2": _chapter("Hari 2", "Grup Chat", 2, [_jump("day3")]),
+  "day3": _chapter("Hari 3", "Dermaga", 3, [
+    _branch({"gave_phone": "end_handed"}, "day4"),
+  ]),
+  "day4": _chapter("Hari 4", "Malam Itu", 4, [
+    {
+      "type": "CHOICE",
+      "text": "Ke mana?",
+      "choices": [
+        {"text": "Pelabuhan", "target": "harbor5"},
+        {"text": "Jaringan", "target": "network5"},
+      ],
+    },
+  ]),
+  "harbor5": _chapter("Hari 5", "Retak di Pelabuhan", 5, [
+    _branch({"wrong": "end_wrong"}, "harbor6"),
+  ]),
+  "network5": _chapter("Hari 5", "Retak di Jaringan", 5, [
+    _branch({"wrong": "end_wrong"}, "network6"),
+  ]),
+  "harbor6": _chapter("Hari 6", "Badai di Muara", 6, [
+    _branch({"unprepared": "end_storm"}, "day7"),
+  ]),
+  "network6": _chapter("Hari 6", "Badai di Server", 6, [
+    _branch({"unprepared": "end_storm"}, "day7"),
+  ]),
+  "day7": _chapter("Hari 7", "Terakhir Terlihat", 7, [
+    _branch({
+      "true_end": "end_undertow",
+      "still": "end_still",
+      "episode": "end_episode",
+      "unsent": "end_unsent",
+      "low": "end_low",
+      "record": "end_record",
+    }, "end_runaway"),
+  ]),
+  for (final MapEntry(key: id, value: title) in _lastSeenEndings.entries)
+    id: {
+      "conversation_id": "cvn",
+      "conversations": [_ending(id, title)],
+    },
+};
 
 Checkpoint _checkpoint(String key) => Checkpoint(conversationKey: key, dataMap: const {}, unlockedAt: DateTime(2026));
 
 GlobalMetaState _reached(List<String> checkpoints, {Set<String> endings = const {}}) => GlobalMetaState(
-      unlockedCheckpoints: {for (final key in checkpoints) key: _checkpoint(key)},
-      unlockedEndingIds: endings,
-    );
+  unlockedCheckpoints: {for (final key in checkpoints) key: _checkpoint(key)},
+  unlockedEndingIds: endings,
+);
 
 /// Lays the screen out as a 360 x 640 dp phone.
 void _phone(WidgetTester tester) {
@@ -130,8 +165,11 @@ void _expectWhole(WidgetTester tester, String text) {
     expect(tester.renderObject<RenderParagraph>(finder).didExceedMaxLines, isFalse, reason: "$text is cut off");
     final card = tester.getRect(find.ancestor(of: finder, matching: find.byType(Card)));
     final rect = tester.getRect(finder);
-    expect(card.contains(rect.topLeft) && card.contains(rect.bottomRight - const Offset(0.01, 0.01)), isTrue,
-        reason: "$text spills out of its node");
+    expect(
+      card.contains(rect.topLeft) && card.contains(rect.bottomRight - const Offset(0.01, 0.01)),
+      isTrue,
+      reason: "$text spills out of its node",
+    );
   }
 }
 
@@ -157,15 +195,20 @@ void main() {
     final picked = <String>[];
     final loader = FakeEngineLoader(story ?? _story());
     final setup = StorySetup(config: const LoaderConfig(), loader: loader, storage: storage);
-    final language = StoryLanguage(locale: locale, locales: const StoryLocales(locales: ["id", "en"]));
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => StoryLanguageScope(language: language, child: child!),
-      home: ChaptersScreen(
-        setup: setup,
-        onSelect: (checkpoint) => picked.add("play ${checkpoint.conversationKey}"),
-        onReplay: (checkpoint) => picked.add("replay ${checkpoint.conversationKey}"),
+    final language = StoryLanguage(
+      locale: locale,
+      locales: const StoryLocales(locales: ["id", "en"]),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => StoryLanguageScope(language: language, child: child!),
+        home: ChaptersScreen(
+          setup: setup,
+          onSelect: (checkpoint) => picked.add("play ${checkpoint.conversationKey}"),
+          onReplay: (checkpoint) => picked.add("replay ${checkpoint.conversationKey}"),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     return picked;
   }
@@ -218,10 +261,15 @@ void main() {
     expect(find.byType(RouteFlowchart), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
-    await pumpChapters(tester, story: {
-      "index": _chapter("Prologue", "The Call", 0, [{"type": "JUMP", "target": "harbor"}]),
-      "harbor": _chapter("Day 5", "The Pier", 5, [_ending("end_storm", "Into the Storm")]),
-    });
+    await pumpChapters(
+      tester,
+      story: {
+        "index": _chapter("Prologue", "The Call", 0, [
+          {"type": "JUMP", "target": "harbor"},
+        ]),
+        "harbor": _chapter("Day 5", "The Pier", 5, [_ending("end_storm", "Into the Storm")]),
+      },
+    );
     expect(find.byType(RouteFlowchart), findsNothing);
     expect(find.byTooltip("Show flowchart"), findsOneWidget);
   });
@@ -275,10 +323,18 @@ void main() {
     await pumpChapters(
       tester,
       story: _lastSeen(),
-      meta: _reached(
-        ["index", "day1", "day2", "day3", "day4", "harbor5", "network5", "harbor6", "network6", "day7"],
-        endings: _lastSeenEndings.keys.toSet(),
-      ),
+      meta: _reached([
+        "index",
+        "day1",
+        "day2",
+        "day3",
+        "day4",
+        "harbor5",
+        "network5",
+        "harbor6",
+        "network6",
+        "day7",
+      ], endings: _lastSeenEndings.keys.toSet()),
       locale: "id",
     );
     expect(find.byIcon(Icons.lock_outline), findsNothing);

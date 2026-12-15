@@ -10,13 +10,17 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "tasya", "name": "Tasya", "sprites": ["tasya.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "tasya",
+          "name": "Tasya",
+          "sprites": ["tasya.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -27,60 +31,79 @@ class _FakeEngineLoader extends EngineLoader {
 }
 
 Map<String, dynamic> _conversation(List<Map<String, dynamic>> items, {String? chapter, bool checkpoint = false}) => {
-      "conversation_id": "cvn",
-      "chapter": ?chapter,
-      "checkpoint": checkpoint,
-      "scene": {"mode": "VN"},
-      "conversations": items,
-    };
+  "conversation_id": "cvn",
+  "chapter": ?chapter,
+  "checkpoint": checkpoint,
+  "scene": {"mode": "VN"},
+  "conversations": items,
+};
 
-Map<String, dynamic> _text(String text, {String? condition, List<Map<String, dynamic>>? effects}) =>
-    {"type": "TEXT", "text": text, "profile": "tasya:0", "condition": ?condition, "effects": ?effects};
+Map<String, dynamic> _text(String text, {String? condition, List<Map<String, dynamic>>? effects}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": "tasya:0",
+  "condition": ?condition,
+  "effects": ?effects,
+};
 
-Map<String, dynamic> _ending(String id) =>
-    {"type": "ENDING", "ending_id": id, "title": id, "category": "GOOD", "summary": "."};
+Map<String, dynamic> _ending(String id) => {
+  "type": "ENDING",
+  "ending_id": id,
+  "title": id,
+  "category": "GOOD",
+  "summary": ".",
+};
 
 const _rememberBoat = {"variable": "knows_boat", "op": "meta_set"};
 
 /// Two routes from a hub. The harbor route remembers the boat's name and ends in the storm. The network
 /// route reacts to what earlier runs found.
 Map<String, Map<String, dynamic>> _story() => {
-      "index": _conversation([
-        _text("Day five."),
+  "index": _conversation(
+    [
+      _text("Day five."),
+      {
+        "type": "CHOICE",
+        "text": "Where to?",
+        "choices": [
+          {"text": "Harbor", "target": "harbor"},
+          {"text": "Network", "target": "network"},
+        ],
+      },
+    ],
+    chapter: "Day 5",
+    checkpoint: true,
+  ),
+  "harbor": _conversation([
+    _text("The boat is the Kenanga.", effects: [_rememberBoat]),
+    _ending("end_storm"),
+  ]),
+  "network": _conversation([
+    _text("Tasya: The Kenanga? How do you know that?", condition: "meta.flag.knows_boat"),
+    _text("Tasya: Found anything?"),
+    {
+      "type": "CHOICE",
+      "text": "Answer",
+      "choices": [
         {
-          "type": "CHOICE",
-          "text": "Where to?",
-          "choices": [
-            {"text": "Harbor", "target": "harbor"},
-            {"text": "Network", "target": "network"},
+          "text": "Mention the storm",
+          "condition": "meta.ending.end_storm && found_photo",
+          "memory_marker": true,
+          "target": "true_route",
+        },
+        {"text": "Show the receipt", "condition": "has_receipt"},
+        {
+          "text": "Nothing yet",
+          "effects": [
+            {"variable": "found_photo", "op": "set", "value": true},
           ],
         },
-      ], chapter: "Day 5", checkpoint: true),
-      "harbor": _conversation([
-        _text("The boat is the Kenanga.", effects: [_rememberBoat]),
-        _ending("end_storm"),
-      ]),
-      "network": _conversation([
-        _text("Tasya: The Kenanga? How do you know that?", condition: "meta.flag.knows_boat"),
-        _text("Tasya: Found anything?"),
-        {
-          "type": "CHOICE",
-          "text": "Answer",
-          "choices": [
-            {
-              "text": "Mention the storm",
-              "condition": "meta.ending.end_storm && found_photo",
-              "memory_marker": true,
-              "target": "true_route",
-            },
-            {"text": "Show the receipt", "condition": "has_receipt"},
-            {"text": "Nothing yet", "effects": [{"variable": "found_photo", "op": "set", "value": true}]},
-          ],
-        },
-        _ending("end_good"),
-      ]),
-      "true_route": _conversation([_ending("end_true")]),
-    };
+      ],
+    },
+    _ending("end_good"),
+  ]),
+  "true_route": _conversation([_ending("end_true")]),
+};
 
 Future<RealFsseEngine> _start(StoryStorage storage, {SaveSlot? save, Checkpoint? checkpoint}) async {
   final engine = RealFsseEngine(_FakeEngineLoader(_story()), storage: storage);
@@ -185,7 +208,10 @@ void main() {
               "type": "CHOICE",
               "text": "?",
               "choices": [
-                {"text": "Read the hull", "effects": [_rememberBoat]},
+                {
+                  "text": "Read the hull",
+                  "effects": [_rememberBoat],
+                },
               ],
             },
             _text("Done."),
@@ -325,13 +351,16 @@ void main() {
 
   group('StoryLinter', () {
     Future<List<String>> lint(List<Map<String, dynamic>> items) async => [
-          for (final issue in await StoryLinter(_FakeEngineLoader({"index": _conversation(items)})).lint()) "$issue",
-        ];
+      for (final issue in await StoryLinter(_FakeEngineLoader({"index": _conversation(items)})).lint()) "$issue",
+    ];
 
     test('knows facts come from meta_set and endings from ENDING items', () async {
       expect(
         await lint([
-          {"type": "SET", "effects": [_rememberBoat]},
+          {
+            "type": "SET",
+            "effects": [_rememberBoat],
+          },
           _text("Again?", condition: "meta.flag.knows_boat && meta.ending.end_storm"),
           _ending("end_storm"),
         ]),
@@ -344,14 +373,22 @@ void main() {
         _text("a", condition: "meta.flag.knows_host"),
         _text("b", condition: "meta.ending.end_lost"),
         _text("c", condition: "meta.route.harbor"),
-        {"type": "SET", "effects": [{"variable": "meta.flag.knows_host", "op": "set", "value": true}]},
+        {
+          "type": "SET",
+          "effects": [
+            {"variable": "meta.flag.knows_host", "op": "set", "value": true},
+          ],
+        },
       ]);
-      expect(issues, containsAll([
-        "error   index.json #2  Unknown memory variable 'meta.route.harbor'. "
-            "Use meta.ending.<ending_id> or meta.flag.<name>",
-        "error   index.json #3 effects[0]  'meta.flag.knows_host' is read-only. Remember facts with the meta_set op",
-        "warning index.json #1  No ENDING has ending_id 'end_lost' (read as 'meta.ending.end_lost')",
-      ]));
+      expect(
+        issues,
+        containsAll([
+          "error   index.json #2  Unknown memory variable 'meta.route.harbor'. "
+              "Use meta.ending.<ending_id> or meta.flag.<name>",
+          "error   index.json #3 effects[0]  'meta.flag.knows_host' is read-only. Remember facts with the meta_set op",
+          "warning index.json #1  No ENDING has ending_id 'end_lost' (read as 'meta.ending.end_lost')",
+        ]),
+      );
     });
 
     test('warns about facts read but never remembered', () async {

@@ -11,7 +11,12 @@ const _timeout = "<timeout>";
 
 /// Plays Last Seen headlessly in [locale], so every route and JSON file is exercised. A choice without an
 /// answer in [run] takes its first available option. Pass [meta] to carry cross-run memory from an earlier run.
-Future<(EndingItemType, RealFsseEngine)> _play(String locale, _Run run, {GlobalMetaState? meta, StoryGate? gate}) async {
+Future<(EndingItemType, RealFsseEngine)> _play(
+  String locale,
+  _Run run, {
+  GlobalMetaState? meta,
+  StoryGate? gate,
+}) async {
   final engine = RealFsseEngine(AssetEngineLoader(const LoaderConfig()), gate: gate)..locale = locale;
   if (meta != null) engine.meta = meta;
   final inputs = [...run.inputs];
@@ -267,8 +272,13 @@ void main() {
     final catalog = await StoryCatalog.load(AssetEngineLoader(const LoaderConfig()));
     final chapters = {for (final c in catalog.conversations) c.chapterText?.resolve("id")};
     expect(chapters, containsAll(FullGame.freeChapters));
-    expect(chapters.where((chapter) => !FullGame.freeChapters.contains(chapter)),
-        {"Hari 3", "Hari 4", "Hari 5", "Hari 6", "Hari 7"});
+    expect(chapters.where((chapter) => !FullGame.freeChapters.contains(chapter)), {
+      "Hari 3",
+      "Hari 4",
+      "Hari 5",
+      "Hari 6",
+      "Hari 7",
+    });
   });
 
   for (final locale in ["id", "en"]) {
@@ -304,8 +314,25 @@ void main() {
       expect(engine.dataMap["bima_on_edge"], isTrue);
       expect(engine.dataMap["group_alerted"], isNull);
       expect(engine.dataMap["hid_threat"], isNull);
-      for (final clue in ["unsent_message", "ep12_teaser", "stake_map", "ferry_schedule", "missing_recorder",
-          "sekar_notebook", "threat_message", "listener_photo", "tasya_warning", "bima_deleted", "ep12_draft", "boat_registration", "cctv_still", "didit_card", "didit_call", "notebook_page", "sunrise_photo"]) {
+      for (final clue in [
+        "unsent_message",
+        "ep12_teaser",
+        "stake_map",
+        "ferry_schedule",
+        "missing_recorder",
+        "sekar_notebook",
+        "threat_message",
+        "listener_photo",
+        "tasya_warning",
+        "bima_deleted",
+        "ep12_draft",
+        "boat_registration",
+        "cctv_still",
+        "didit_card",
+        "didit_call",
+        "notebook_page",
+        "sunrise_photo",
+      ]) {
         expect(engine.dataMap["clue_$clue"], isTrue, reason: clue);
       }
     });
@@ -452,7 +479,10 @@ void main() {
     test('Network remembers the logbook ($locale): the boat by name, then the log on the jetty', () async {
       final meta = GlobalMetaState();
       await _play(locale, _kind, meta: meta);
-      final (ending, engine) = await _play(locale, (picks: {..._network.picks, "KIDNAP": "crossing_log"}, inputs: _kind.inputs), meta: meta);
+      final (ending, engine) = await _play(locale, (
+        picks: {..._network.picks, "KIDNAP": "crossing_log"},
+        inputs: _kind.inputs,
+      ), meta: meta);
       expect(ending.endingId, "end_01_undertow");
       expect(engine.dataMap["SRI_REJEKI"], "boat");
       expect(engine.dataMap["LOGBOOK"], "tell");
@@ -463,7 +493,10 @@ void main() {
       final (_, harbor) = await _play(locale, _kind, meta: meta);
       expect(harbor.dataMap["ASK_0612"], isNull, reason: "the Network note is still missing");
       await _play(locale, _network, meta: meta);
-      expect(meta.rememberedFacts, containsAll(["heard_unsent_01", "heard_unsent_02", "heard_unsent_03", "heard_unsent_04"]));
+      expect(
+        meta.rememberedFacts,
+        containsAll(["heard_unsent_01", "heard_unsent_02", "heard_unsent_03", "heard_unsent_04"]),
+      );
       final (ending, _) = await _play(locale, _secret, meta: meta);
       expect(ending.endingId, "end_10_off_the_record");
     });

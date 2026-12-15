@@ -20,13 +20,13 @@ class _ChannelLoader extends FakeEngineLoader {
 const _miki = Channel(id: "dm", name: "Miki", status: "last seen Saturday 6:12 AM", members: ["miki"]);
 
 Map<String, dynamic> _code() => {
-      "type": "INPUT",
-      "text": "Enter the four-digit code.",
-      "variable": "CODE",
-      "keyboard": "digits",
-      "min_length": 4,
-      "max_length": 4,
-    };
+  "type": "INPUT",
+  "text": "Enter the four-digit code.",
+  "variable": "CODE",
+  "keyboard": "digits",
+  "min_length": 4,
+  "max_length": 4,
+};
 
 void main() {
   setUp(mockAudioChannels);
@@ -63,7 +63,9 @@ void main() {
         "scene": {"mode": mode, "channel_id": "dm"},
         "conversations": [_code()],
       });
-      final field = tester.widget<TextField>(find.descendant(of: find.byType(InputPrompt), matching: find.byType(TextField)));
+      final field = tester.widget<TextField>(
+        find.descendant(of: find.byType(InputPrompt), matching: find.byType(TextField)),
+      );
       expect(field.keyboardType, TextInputType.number);
       expect(sendEnabled(tester), isFalse, reason: "nothing typed yet");
 
@@ -118,10 +120,10 @@ void main() {
 
   group('chat header', () {
     Map<String, dynamic> chat(Map<String, dynamic> scene) => {
-          "conversation_id": "cvn",
-          "scene": {"mode": "CHAT", "channel_id": "dm", ...scene},
-          "conversations": [_code()],
-        };
+      "conversation_id": "cvn",
+      "scene": {"mode": "CHAT", "channel_id": "dm", ...scene},
+      "conversations": [_code()],
+    };
 
     testWidgets("shows the time like the story's timestamps, then the channel status, and no day", (tester) async {
       await pumpStory(tester, chat({"day": 0, "time": "23:58"}));

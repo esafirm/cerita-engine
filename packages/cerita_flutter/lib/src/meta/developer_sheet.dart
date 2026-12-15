@@ -55,12 +55,14 @@ class DeveloperSheet extends StatelessWidget {
               ),
             ),
           ),
-          TabBar(tabs: [
-            const Tab(text: "Variables"),
-            const Tab(text: "Jump"),
-            const Tab(text: "Check"),
-            if (log) const Tab(text: "Log"),
-          ]),
+          TabBar(
+            tabs: [
+              const Tab(text: "Variables"),
+              const Tab(text: "Jump"),
+              const Tab(text: "Check"),
+              if (log) const Tab(text: "Log"),
+            ],
+          ),
           Expanded(
             child: TabBarView(
               children: [
@@ -89,8 +91,9 @@ class _VariableDialog extends StatefulWidget {
 
 class _VariableDialogState extends State<_VariableDialog> {
   late final TextEditingController _name = TextEditingController(text: widget.name);
-  late final TextEditingController _value =
-      TextEditingController(text: widget.value is String ? '"${widget.value}"' : widget.value?.toString() ?? "");
+  late final TextEditingController _value = TextEditingController(
+    text: widget.value is String ? '"${widget.value}"' : widget.value?.toString() ?? "",
+  );
 
   @override
   void dispose() {
@@ -107,7 +110,11 @@ class _VariableDialogState extends State<_VariableDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (widget.name == null)
-            TextField(controller: _name, autofocus: true, decoration: const InputDecoration(labelText: "Name")),
+            TextField(
+              controller: _name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: "Name"),
+            ),
           TextField(
             controller: _value,
             autofocus: widget.name != null,
@@ -152,9 +159,8 @@ class _Variables extends StatelessWidget {
         };
         final names = variables.keys.toList()..sort();
         // Remembered facts are read-only: only the meta_set effect remembers one, and only Reset progress forgets it.
-        final facts = [
-          for (final fact in controller.engine.meta.rememberedFacts) "${StoryState.flagPrefix}$fact",
-        ]..sort();
+        final facts = [for (final fact in controller.engine.meta.rememberedFacts) "${StoryState.flagPrefix}$fact"]
+          ..sort();
         return ListView(
           children: [
             for (final name in names)
@@ -174,11 +180,7 @@ class _Variables extends StatelessWidget {
                   children: [Icon(Icons.lock_outline, size: 16), SizedBox(width: 4), Text("true")],
                 ),
               ),
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: const Text("Add variable"),
-              onTap: () => _edit(context),
-            ),
+            ListTile(leading: const Icon(Icons.add), title: const Text("Add variable"), onTap: () => _edit(context)),
           ],
         );
       },
@@ -220,10 +222,10 @@ class _JumpState extends State<_Jump> {
               ExpansionTile(
                 initiallyExpanded: conversation.key == current,
                 title: Text(
-                  [language.maybe(conversation.chapterText), language.maybe(conversation.titleText)]
-                      .whereType<String>()
-                      .join(" · ")
-                      .ifEmpty(conversation.key),
+                  [
+                    language.maybe(conversation.chapterText),
+                    language.maybe(conversation.titleText),
+                  ].whereType<String>().join(" · ").ifEmpty(conversation.key),
                 ),
                 subtitle: Text(conversation.key, style: const TextStyle(fontFamily: "monospace")),
                 children: [
@@ -239,8 +241,11 @@ class _JumpState extends State<_Jump> {
                         dense: true,
                         leading: const Icon(Icons.label_outline),
                         title: Text("#$id", style: const TextStyle(fontFamily: "monospace")),
-                        subtitle: Text("#$index ${item.getType()}${item.getText() == null ? "" : ": ${TextMarkup.plain(item.getText()!)}"}",
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(
+                          "#$index ${item.getType()}${item.getText() == null ? "" : ": ${TextMarkup.plain(item.getText()!)}"}",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         onTap: () => _jump("${conversation.key}#$id"),
                       ),
                 ],

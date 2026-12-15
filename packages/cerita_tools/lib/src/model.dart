@@ -83,8 +83,15 @@ class EffectNode {
   /// Written as `clue <id>`: [variable] is `clue_<id>`.
   final bool isClue;
 
-  const EffectNode(this.variable, this.op, this.span,
-      {this.value, this.hasValue = false, this.expr, this.isClue = false});
+  const EffectNode(
+    this.variable,
+    this.op,
+    this.span, {
+    this.value,
+    this.hasValue = false,
+    this.expr,
+    this.isClue = false,
+  });
 
   /// The clue a `clue <id>` line awards.
   String? get clue => isClue ? variable.substring(cluePrefix.length) : null;
@@ -435,6 +442,22 @@ class ScriptFile {
 
 /// Words that start a statement, so they can't be speaker names.
 const statementKeywords = {
-  "narration", "system", "timestamp", "media", "choice", "input", "wait", "branch", "ending", "call", "return",
-  "set", "toggle", "remember", "stage", "clue", "evidence", "custom",
+  "narration",
+  "system",
+  "timestamp",
+  "media",
+  "choice",
+  "input",
+  "wait",
+  "branch",
+  "ending",
+  "call",
+  "return",
+  "set",
+  "toggle",
+  "remember",
+  "stage",
+  "clue",
+  "evidence",
+  "custom",
 };

@@ -73,7 +73,9 @@ class StoryLink {
           }
           if (retry?.target case final target?) yield link(target, LinkKind.choice, "retry", ["retry", "target"]);
           if (fallback?.target case final target?) yield link(target, LinkKind.fallback, null, ["fallback", "target"]);
-          if (timeout?.target case final target?) yield link(target, LinkKind.choice, "time out", ["timeout", "target"]);
+          if (timeout?.target case final target?) {
+            yield link(target, LinkKind.choice, "time out", ["timeout", "target"]);
+          }
         case CustomItemType(:final outcomes, :final fallback):
           for (final (at, outcome) in outcomes.indexed) {
             if (outcome.target case final target?) {
@@ -109,9 +111,9 @@ class StoryGraph {
 
   /// Links between different conversations.
   List<StoryLink> get links => [
-        for (final conversation in conversations)
-          ...StoryLink.of(conversation).where((link) => link.targetKey != conversation.key),
-      ];
+    for (final conversation in conversations)
+      ...StoryLink.of(conversation).where((link) => link.targetKey != conversation.key),
+  ];
 
   /// Keys of the conversations reachable from [Conversation.indexKey].
   Set<String> get reachable {

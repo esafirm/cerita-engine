@@ -299,12 +299,14 @@ void main() {
 }
 
 /// The issues as text, without "story stops" warnings unless [stops].
-Future<List<String>> _lint(Map<String, Map<String, dynamic>> files,
-        {Set<String> custom = const {"lock_screen"}, bool stops = false}) async =>
-    [
-      for (final issue in await StoryLinter(_Loader(files), customSteps: custom).lint())
-        if (stops || !issue.message.startsWith("The story can stop here")) "$issue",
-    ];
+Future<List<String>> _lint(
+  Map<String, Map<String, dynamic>> files, {
+  Set<String> custom = const {"lock_screen"},
+  bool stops = false,
+}) async => [
+  for (final issue in await StoryLinter(_Loader(files), customSteps: custom).lint())
+    if (stops || !issue.message.startsWith("The story can stop here")) "$issue",
+];
 
 Map<String, dynamic> _step(Map<String, dynamic> fields) => {"type": "CUSTOM", "custom": "lock_screen", ...fields};
 
@@ -314,11 +316,16 @@ void lintTests() {
   });
 
   test("names the app doesn't register are errors", () async {
-    expect(await _lint(_story(_lock()), custom: {}),
-        contains("error   index.json #2 custom  Custom step 'lock_screen' isn't registered"));
+    expect(
+      await _lint(_story(_lock()), custom: {}),
+      contains("error   index.json #2 custom  Custom step 'lock_screen' isn't registered"),
+    );
     expect(
       [
-        for (final issue in await StoryLinter(_Loader(_story(_lock())), customStepsHint: "Name it with --custom").lint())
+        for (final issue in await StoryLinter(
+          _Loader(_story(_lock())),
+          customStepsHint: "Name it with --custom",
+        ).lint())
           if (issue.isError) issue.message,
       ],
       ["Custom step 'lock_screen' isn't registered. Name it with --custom"],
@@ -326,30 +333,41 @@ void lintTests() {
   });
 
   test("bad steps", () async {
-    final issues = await _lint(_story({
-      "type": "SET",
-      "effects": [
-        {"variable": "X", "op": "set", "value": 1},
-      ],
-    })
-      ..[Conversation.indexKey]!["conversations"] = [
-        _step({
-          "variable": "CODE",
-          "outcomes": [
-            {"value": "1"},
-            {"value": 1},
-            {"value": 1.0},
-            {"value": [1]},
+    final issues = await _lint(
+      _story({
+          "type": "SET",
+          "effects": [
+            {"variable": "X", "op": "set", "value": 1},
           ],
-          "samples": ["1", "2"],
-          "default_result": "3",
-        }),
-        _step({"variable": "persistent.code", "samples": [false]}),
-        _step({"variable": "EMPTY"}),
-        _step({"outcomes": [], "default_result": 1}),
-        _step({"variable": "CODE", "samples": ["x"], "default_result": {"a": 1}}),
-        {"type": "ENDING", "ending_id": "end", "title": "End", "category": "GOOD", "summary": "."},
-      ]);
+        })
+        ..[Conversation.indexKey]!["conversations"] = [
+          _step({
+            "variable": "CODE",
+            "outcomes": [
+              {"value": "1"},
+              {"value": 1},
+              {"value": 1.0},
+              {
+                "value": [1],
+              },
+            ],
+            "samples": ["1", "2"],
+            "default_result": "3",
+          }),
+          _step({
+            "variable": "persistent.code",
+            "samples": [false],
+          }),
+          _step({"variable": "EMPTY"}),
+          _step({"outcomes": [], "default_result": 1}),
+          _step({
+            "variable": "CODE",
+            "samples": ["x"],
+            "default_result": {"a": 1},
+          }),
+          {"type": "ENDING", "ending_id": "end", "title": "End", "category": "GOOD", "summary": "."},
+        ],
+    );
     expect(issues, [
       "error   index.json #0 outcomes[2]  Two outcomes for 1.0",
       "error   index.json #0 outcomes[3]  Outcome value [1] isn't a string, number or boolean",
@@ -364,8 +382,9 @@ void lintTests() {
   });
 
   test("warns about a missing fallback only when an outcome has a target", () async {
-    expect(await _lint(_story(_lock())),
-        ["warning index.json #2  Custom step 'lock_screen' has no fallback: a result that matches no outcome carries on after it"]);
+    expect(await _lint(_story(_lock())), [
+      "warning index.json #2  Custom step 'lock_screen' has no fallback: a result that matches no outcome carries on after it",
+    ]);
     final noTargets = _step({
       "variable": "PASSCODE",
       "outcomes": [
@@ -383,10 +402,7 @@ void lintTests() {
   });
 
   test("labels and replies are text: tags are checked and variables read", () async {
-    final step = _lock(fallback: {
-      "reply": "{shaek}no {{MOOD}}",
-      "target": "#locked_out",
-    })
+    final step = _lock(fallback: {"reply": "{shaek}no {{MOOD}}", "target": "#locked_out"})
       ..["labels"] = {"hint": "{wobble}{{HINT}}"};
     final issues = await _lint(_story(step));
     expect(issues, [
@@ -399,28 +415,30 @@ void lintTests() {
 
   test("leads on when every outcome and the fallback have a target", () async {
     Map<String, Map<String, dynamic>> files(Map<String, dynamic>? fallback) => {
-          Conversation.indexKey: {
-            "conversation_id": "cvn",
-            "scene": {"mode": "VN"},
-            "conversations": [
-              _step({
-                "variable": "CODE",
-                "outcomes": [
-                  {"value": "1", "target": "end"},
-                ],
-                "fallback": ?fallback,
-              }),
+      Conversation.indexKey: {
+        "conversation_id": "cvn",
+        "scene": {"mode": "VN"},
+        "conversations": [
+          _step({
+            "variable": "CODE",
+            "outcomes": [
+              {"value": "1", "target": "end"},
             ],
-          },
-          "end": {
-            "conversation_id": "cvn",
-            "conversations": [
-              {"type": "ENDING", "ending_id": "end", "title": "End", "category": "GOOD", "summary": "."},
-            ],
-          },
-        };
-    Future<List<String>> stops(Map<String, dynamic>? fallback) async =>
-        [for (final issue in await _lint(files(fallback), stops: true)) if (issue.contains("can stop")) issue];
+            "fallback": ?fallback,
+          }),
+        ],
+      },
+      "end": {
+        "conversation_id": "cvn",
+        "conversations": [
+          {"type": "ENDING", "ending_id": "end", "title": "End", "category": "GOOD", "summary": "."},
+        ],
+      },
+    };
+    Future<List<String>> stops(Map<String, dynamic>? fallback) async => [
+      for (final issue in await _lint(files(fallback), stops: true))
+        if (issue.contains("can stop")) issue,
+    ];
 
     expect(await stops({"target": "end"}), isEmpty);
     expect(await stops({"reply": "No"}), hasLength(1));
@@ -450,27 +468,41 @@ void lintTests() {
   });
 
   test("the graph labels outcome links with the reply, else the value", () {
-    final conversation = Conversation.fromJson(_story(_lock(fallback: {"target": "#locked_out"}))[Conversation.indexKey]!,
-        key: Conversation.indexKey);
+    final conversation = Conversation.fromJson(
+      _story(_lock(fallback: {"target": "#locked_out"}))[Conversation.indexKey]!,
+      key: Conversation.indexKey,
+    );
     final links = StoryLink.of(conversation).where((link) => link.itemIndex == 2).toList();
-    expect([for (final link in links) (link.label, link.kind, link.path.join("."))], [
-      ("Kode {b}{{PASSCODE}}{/b}", LinkKind.choice, "outcomes.0.target"),
-      ("530", LinkKind.choice, "outcomes.1.target"),
-      ("true", LinkKind.choice, "outcomes.2.target"),
-      (null, LinkKind.fallback, "fallback.target"),
-    ]);
+    expect(
+      [for (final link in links) (link.label, link.kind, link.path.join("."))],
+      [
+        ("Kode {b}{{PASSCODE}}{/b}", LinkKind.choice, "outcomes.0.target"),
+        ("530", LinkKind.choice, "outcomes.1.target"),
+        ("true", LinkKind.choice, "outcomes.2.target"),
+        (null, LinkKind.fallback, "fallback.target"),
+      ],
+    );
   });
 
   test("cerita lint takes --custom", () async {
     final story = Directory.systemTemp.createTempSync("cerita_custom");
     addTearDown(() => story.deleteSync(recursive: true));
-    File("${story.path}/profiles.json").writeAsStringSync(jsonEncode({
-      "profiles": [
-        {"id": "rin", "name": "Rin"},
-      ],
-    }));
+    File("${story.path}/profiles.json").writeAsStringSync(
+      jsonEncode({
+        "profiles": [
+          {"id": "rin", "name": "Rin"},
+        ],
+      }),
+    );
     final index = _story(_lock(fallback: {"target": "#locked_out"}))[Conversation.indexKey]!;
-    (index["conversations"] as List).insert(2, _step({"custom": "map", "variable": "PLACE", "samples": ["pier"]}));
+    (index["conversations"] as List).insert(
+      2,
+      _step({
+        "custom": "map",
+        "variable": "PLACE",
+        "samples": ["pier"],
+      }),
+    );
     (index["conversations"] as List).add(_text("{{PLACE}}"));
     File("${story.path}/index.json").writeAsStringSync(jsonEncode(index));
 
@@ -481,7 +513,10 @@ void lintTests() {
     }
 
     expect(await lint([]), contains("Custom step 'lock_screen' isn't registered. Name it with --custom"));
-    expect(await lint(["--custom=lock_screen"]), allOf(contains("'map' isn't"), isNot(contains("'lock_screen' isn't"))));
+    expect(
+      await lint(["--custom=lock_screen"]),
+      allOf(contains("'map' isn't"), isNot(contains("'lock_screen' isn't"))),
+    );
     expect(await lint(["--custom=lock_screen, map"]), isNot(contains("isn't registered")));
     expect(await lint(["--custom=lock_screen", "--custom=map"]), isNot(contains("isn't registered")));
   });
@@ -489,32 +524,38 @@ void lintTests() {
 
 void unlockerTests() {
   Map<String, Map<String, dynamic>> story(Map<String, dynamic> step) => {
-        Conversation.indexKey: {
-          "conversation_id": "cvn",
-          "scene": {"mode": "VN"},
-          "conversations": [
-            step,
-            {"type": "JUMP", "target": "vault"},
-          ],
-        },
-        "vault": {
-          "conversation_id": "cvn",
-          "chapter": "Vault",
-          "checkpoint": true,
-          "conversations": [
-            _text("Inside"),
-            {"type": "ENDING", "ending_id": "end", "title": "End", "category": "GOOD", "summary": "."},
-          ],
-        },
-      };
+    Conversation.indexKey: {
+      "conversation_id": "cvn",
+      "scene": {"mode": "VN"},
+      "conversations": [
+        step,
+        {"type": "JUMP", "target": "vault"},
+      ],
+    },
+    "vault": {
+      "conversation_id": "cvn",
+      "chapter": "Vault",
+      "checkpoint": true,
+      "conversations": [
+        _text("Inside"),
+        {"type": "ENDING", "ending_id": "end", "title": "End", "category": "GOOD", "summary": "."},
+      ],
+    },
+  };
 
   test("a custom step gets its default_result", () async {
     final meta = GlobalMetaState();
-    final report = await StoryUnlocker(_Loader(story(_step({
-      "variable": "CODE",
-      "samples": ["0000"],
-      "default_result": 4,
-    })))).unlockAll(meta);
+    final report = await StoryUnlocker(
+      _Loader(
+        story(
+          _step({
+            "variable": "CODE",
+            "samples": ["0000"],
+            "default_result": 4,
+          }),
+        ),
+      ),
+    ).unlockAll(meta);
     expect(meta.unlockedCheckpoints["vault"]!.dataMap, containsPair("CODE", 4));
     expect([...report.unplayedChapters, ...report.stops], isEmpty);
   });
@@ -528,7 +569,16 @@ void unlockerTests() {
 
   test("a step without a default_result stops the run and is named", () async {
     final meta = GlobalMetaState();
-    final report = await StoryUnlocker(_Loader(story(_step({"variable": "CODE", "samples": ["0000"]})))).unlockAll(meta);
+    final report = await StoryUnlocker(
+      _Loader(
+        story(
+          _step({
+            "variable": "CODE",
+            "samples": ["0000"],
+          }),
+        ),
+      ),
+    ).unlockAll(meta);
     expect(report.unplayedChapters, ["vault"]);
     expect(report.stops, ["lock_screen"]);
     expect(meta.unlockedCheckpoints["vault"]!.dataMap, isEmpty);

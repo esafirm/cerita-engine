@@ -65,18 +65,17 @@ class RouteStep {
   final int? roll;
   final int? of;
 
-  const RouteStep._(this.kind,
-      {this.at, this.option, this.value, this.blank = false, this.roll, this.of, this.result});
+  const RouteStep._(this.kind, {this.at, this.option, this.value, this.blank = false, this.roll, this.of, this.result});
 
   const RouteStep.choice(String at, int option, String text)
-      : this._(RouteStepKind.choice, at: at, option: option, value: text);
+    : this._(RouteStepKind.choice, at: at, option: option, value: text);
 
   const RouteStep.present(String at, String clue) : this._(RouteStepKind.present, at: at, value: clue);
 
   const RouteStep.timeout(String at) : this._(RouteStepKind.timeout, at: at);
 
   const RouteStep.input(String at, String answer, {bool blank = false})
-      : this._(RouteStepKind.input, at: at, value: answer, blank: blank);
+    : this._(RouteStepKind.input, at: at, value: answer, blank: blank);
 
   const RouteStep.custom(String at, Object? result) : this._(RouteStepKind.custom, at: at, result: result);
 
@@ -87,38 +86,38 @@ class RouteStep {
   const RouteStep.roll(int roll, int of) : this._(RouteStepKind.roll, roll: roll, of: of);
 
   factory RouteStep.fromJson(Map<String, dynamic> json) => RouteStep._(
-        RouteStepKind.values.byName(json["kind"] as String),
-        at: json["at"] as String?,
-        option: json["option"] as int?,
-        value: json["value"] as String?,
-        blank: json["blank"] as bool? ?? false,
-        roll: json["roll"] as int?,
-        of: json["of"] as int?,
-        result: json["result"],
-      );
+    RouteStepKind.values.byName(json["kind"] as String),
+    at: json["at"] as String?,
+    option: json["option"] as int?,
+    value: json["value"] as String?,
+    blank: json["blank"] as bool? ?? false,
+    roll: json["roll"] as int?,
+    of: json["of"] as int?,
+    result: json["result"],
+  );
 
   Map<String, dynamic> toJson() => {
-        "kind": kind.name,
-        "at": ?at,
-        "option": ?option,
-        "value": ?value,
-        if (blank) "blank": true,
-        "roll": ?roll,
-        "of": ?of,
-        "result": ?result,
-      };
+    "kind": kind.name,
+    "at": ?at,
+    "option": ?option,
+    "value": ?value,
+    if (blank) "blank": true,
+    "roll": ?roll,
+    "of": ?of,
+    "result": ?result,
+  };
 
   @override
   String toString() => switch (kind) {
-        RouteStepKind.choice => "$at option $option \"$value\"",
-        RouteStepKind.present => "$at present $value",
-        RouteStepKind.timeout => "$at time out",
-        RouteStepKind.input => blank ? "$at leave blank (\"$value\")" : "$at type \"$value\"",
-        RouteStepKind.custom => result == null ? "$at finish" : "$at result ${jsonEncode(result)}",
-        RouteStepKind.hangUp => "hang up after $at",
-        RouteStepKind.decline => "decline the call at $at",
-        RouteStepKind.roll => "roll ${roll! + 1} of $of",
-      };
+    RouteStepKind.choice => "$at option $option \"$value\"",
+    RouteStepKind.present => "$at present $value",
+    RouteStepKind.timeout => "$at time out",
+    RouteStepKind.input => blank ? "$at leave blank (\"$value\")" : "$at type \"$value\"",
+    RouteStepKind.custom => result == null ? "$at finish" : "$at result ${jsonEncode(result)}",
+    RouteStepKind.hangUp => "hang up after $at",
+    RouteStepKind.decline => "decline the call at $at",
+    RouteStepKind.roll => "roll ${roll! + 1} of $of",
+  };
 }
 
 /// One playthrough of a [CoverageRoute], from New game.
@@ -133,15 +132,14 @@ class RouteRun {
 
   const RouteRun(this.steps, {this.quitAfter});
 
-  factory RouteRun.fromJson(Map<String, dynamic> json) => RouteRun(
-        [for (final step in json["steps"] as List) RouteStep.fromJson(Map<String, dynamic>.from(step as Map))],
-        quitAfter: json["quit_after"] as String?,
-      );
+  factory RouteRun.fromJson(Map<String, dynamic> json) => RouteRun([
+    for (final step in json["steps"] as List) RouteStep.fromJson(Map<String, dynamic>.from(step as Map)),
+  ], quitAfter: json["quit_after"] as String?);
 
   Map<String, dynamic> toJson() => {
-        "steps": [for (final step in steps) step.toJson()],
-        "quit_after": ?quitAfter,
-      };
+    "steps": [for (final step in steps) step.toJson()],
+    "quit_after": ?quitAfter,
+  };
 }
 
 /// The decisions of every run on the way to something coverage reached, earlier runs first (PRD 10.2). Plays back
@@ -155,18 +153,18 @@ class CoverageRoute {
       CoverageRoute([for (final run in json["runs"] as List) RouteRun.fromJson(Map<String, dynamic>.from(run as Map))]);
 
   Map<String, dynamic> toJson() => {
-        "runs": [for (final run in runs) run.toJson()],
-      };
+    "runs": [for (final run in runs) run.toJson()],
+  };
 
   /// One line per decision, each run headed by its number.
   List<String> describe() => [
-        for (final (index, run) in runs.indexed) ...[
-          "run ${index + 1}:${run.steps.isEmpty ? " no decisions" : ""}",
-          for (final step in run.steps) "  $step",
-          if (run.quitAfter case final quit?)
-            quit == RouteRun.quitAtStop ? "  New game when the story stops" : "  New game after $quit",
-        ],
-      ];
+    for (final (index, run) in runs.indexed) ...[
+      "run ${index + 1}:${run.steps.isEmpty ? " no decisions" : ""}",
+      for (final step in run.steps) "  $step",
+      if (run.quitAfter case final quit?)
+        quit == RouteRun.quitAtStop ? "  New game when the story stops" : "  New game after $quit",
+    ],
+  ];
 }
 
 /// Where a [replayRoute] got to.
@@ -199,7 +197,12 @@ class RouteReplay {
 /// Pass the [locale] the coverage report names. Starts from [meta] when given, else from an empty meta-state.
 ///
 /// Throws [StateError] when the story doesn't follow the route, for example after a story change.
-Future<RouteReplay> replayRoute(EngineLoader loader, CoverageRoute route, {String? locale, GlobalMetaState? meta}) async {
+Future<RouteReplay> replayRoute(
+  EngineLoader loader,
+  CoverageRoute route, {
+  String? locale,
+  GlobalMetaState? meta,
+}) async {
   var memory = meta ?? GlobalMetaState();
   for (final (number, run) in route.runs.indexed) {
     final last = number == route.runs.length - 1;
@@ -229,7 +232,7 @@ Future<RouteReplay> replayRoute(EngineLoader loader, CoverageRoute route, {Strin
 
     ItemResult? result;
     String? ending, stopped;
-    for (var count = 0;; count++) {
+    for (var count = 0; ; count++) {
       if (count > 100000) fail("too many items");
       final ItemType? item;
       try {
@@ -254,7 +257,9 @@ Future<RouteReplay> replayRoute(EngineLoader loader, CoverageRoute route, {Strin
         ending = item.endingId;
         break;
       }
-      if (last && next == steps.length && (item is EvidenceItemType || item is ChoiceItemType || item is InputItemType || item is CustomItemType)) {
+      if (last &&
+          next == steps.length &&
+          (item is EvidenceItemType || item is ChoiceItemType || item is InputItemType || item is CustomItemType)) {
         return RouteReplay(engine, pausedAt: at);
       }
       if (item is EvidenceItemType) {
@@ -269,7 +274,8 @@ Future<RouteReplay> replayRoute(EngineLoader loader, CoverageRoute route, {Strin
         }
       } else if (item is ChoiceItemType) {
         final step = take(RouteStepKind.choice, at) ?? fail("no answer for the choice at $at");
-        final choice = item.availableChoices.where((choice) => choice.index == step.option).firstOrNull ??
+        final choice =
+            item.availableChoices.where((choice) => choice.index == step.option).firstOrNull ??
             fail("option ${step.option} isn't available at $at");
         result = ItemResult.choice(item.variable, choice);
       } else if (item is InputItemType) {

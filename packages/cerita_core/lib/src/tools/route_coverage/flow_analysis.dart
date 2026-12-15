@@ -37,11 +37,11 @@ class Fact {
   }
 
   static String _exactly(Object? value) => switch (value) {
-        null => "-",
-        String text => "'$text",
-        bool flag => flag ? "T" : "F",
-        _ => "#$value",
-      };
+    null => "-",
+    String text => "'$text",
+    bool flag => flag ? "T" : "F",
+    _ => "#$value",
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -49,8 +49,8 @@ class Fact {
       (exact
           ? other.exact
           : !other.exact &&
-              cuts!.length == other.cuts!.length &&
-              Iterable.generate(cuts!.length).every((i) => cuts![i] == other.cuts![i]));
+                cuts!.length == other.cuts!.length &&
+                Iterable.generate(cuts!.length).every((i) => cuts![i] == other.cuts![i]));
 
   @override
   int get hashCode => exact ? -1 : Object.hashAll(cuts!);
@@ -308,9 +308,8 @@ class FlowAnalysis {
               action["unlock_id"] as String,
       };
       // A plain line's condition only picks which text shows, so it can't change a route.
-      final plain = const {"TEXT", "NARRATION", "WAIT", "STAGE", "MEDIA"}.contains(type) &&
-          effects.isEmpty &&
-          unlocks.isEmpty;
+      final plain =
+          const {"TEXT", "NARRATION", "WAIT", "STAGE", "MEDIA"}.contains(type) && effects.isEmpty && unlocks.isEmpty;
       if (condition != null) {
         _expressions.add(condition);
         if (!plain) node._condition = condition;
@@ -333,8 +332,9 @@ class FlowAnalysis {
               _expressions.add(routeCondition);
               node._postConditions.add(routeCondition);
             }
-            node.post.add(FlowEdge(_target(node, branch["target"]),
-                guards: guard(routeCondition), slot: Slot.slotIndex + index));
+            node.post.add(
+              FlowEdge(_target(node, branch["target"]), guards: guard(routeCondition), slot: Slot.slotIndex + index),
+            );
           }
           final fallback = json["fallback_target"] as String?;
           node.post.add(FlowEdge(fallback == null ? next : _target(node, fallback), slot: Slot.branchFallback));
@@ -361,14 +361,16 @@ class FlowAnalysis {
               if (value is num && value is! int) _fractional.add(variable);
               _interpolated.putIfAbsent(variable, () => {}).addAll(_interpolatedIn(value));
             }
-            node.post.add(FlowEdge(
-              _target(node, option["target"]) ?? (option["target"] == null ? next : null),
-              effects: optionEffects,
-              kills: {?variable},
-              killReads: _interpolatedIn(value),
-              guards: guard(optionCondition),
-              slot: Slot.slotIndex + index,
-            ));
+            node.post.add(
+              FlowEdge(
+                _target(node, option["target"]) ?? (option["target"] == null ? next : null),
+                effects: optionEffects,
+                kills: {?variable},
+                killReads: _interpolatedIn(value),
+                guards: guard(optionCondition),
+                slot: Slot.slotIndex + index,
+              ),
+            );
           }
         case "INPUT":
           node.prompt = true;
@@ -416,7 +418,10 @@ class FlowAnalysis {
     final responses = [for (final raw in json["responses"] as List? ?? const []) raw as Map];
     final answering = {for (final response in responses) "${Clue.variablePrefix}${response["clue"]}"};
     final group = "any:${node.id}";
-    anyGroups[group] = {for (final clue in clueVariables) if (!answering.contains(clue)) clue};
+    anyGroups[group] = {
+      for (final clue in clueVariables)
+        if (!answering.contains(clue)) clue,
+    };
     node.postReads = {
       for (final clue in answering) clue: const Fact.exact(),
       group: const Fact.exact(),
@@ -426,7 +431,12 @@ class FlowAnalysis {
       final effects = _effects(json?["effects"]);
       _noteEffects(effects);
       final target = json?["target"];
-      return FlowEdge(target is String ? _target(node, target) : fallbackTo, effects: effects, kills: kills, slot: slot);
+      return FlowEdge(
+        target is String ? _target(node, target) : fallbackTo,
+        effects: effects,
+        kills: kills,
+        slot: slot,
+      );
     }
 
     final fallback = json["fallback"] as Map?;
@@ -463,8 +473,10 @@ class FlowAnalysis {
     }
     node.post.add(outcome(json["fallback"] as Map?, Slot.fallback));
     if (variable != null &&
-        [for (final raw in outcomes) raw["value"], ...json["samples"] as List? ?? const []]
-            .any((value) => value is num && value is! int)) {
+        [
+          for (final raw in outcomes) raw["value"],
+          ...json["samples"] as List? ?? const [],
+        ].any((value) => value is num && value is! int)) {
       _fractional.add(variable);
     }
   }
@@ -510,24 +522,31 @@ class FlowAnalysis {
           for (final use in found)
             if ((use.op == "==" || use.op == "!=") && use.literal is String) use.literal as String,
         };
-        node.unlistedInput = opaque.contains(variable) ||
+        node.unlistedInput =
+            opaque.contains(variable) ||
             found.any((use) => !use.asBoolean && !((use.op == "==" || use.op == "!=") && use.literal is String));
       } else if (node.type == "CUSTOM") {
         final declared = [
           for (final raw in json["outcomes"] as List? ?? const []) (raw as Map)["value"],
           ...json["samples"] as List? ?? const [],
         ];
-        node.unlistedCustom = opaque.contains(variable) ||
-            found.any((use) =>
-                !use.asBoolean &&
-                !((use.op == "==" || use.op == "!=") &&
-                    declared.any((value) => CustomItemType.sameResult(value, use.literal))));
+        node.unlistedCustom =
+            opaque.contains(variable) ||
+            found.any(
+              (use) =>
+                  !use.asBoolean &&
+                  !((use.op == "==" || use.op == "!=") &&
+                      declared.any((value) => CustomItemType.sameResult(value, use.literal))),
+            );
       } else if (json["source"] == "clues") {
         final others = {for (final clue in anyGroups["any:${node.id}"]!) clue.substring(Clue.variablePrefix.length)};
-        node.everyClue = opaque.contains(variable) ||
-            found.any((use) =>
-                !use.asBoolean &&
-                !((use.op == "==" || use.op == "!=") && use.literal is String && !others.contains(use.literal)));
+        node.everyClue =
+            opaque.contains(variable) ||
+            found.any(
+              (use) =>
+                  !use.asBoolean &&
+                  !((use.op == "==" || use.op == "!=") && use.literal is String && !others.contains(use.literal)),
+            );
         if (node.everyClue) {
           node.postReads.remove("any:${node.id}");
           for (final clue in clueVariables) {
@@ -564,7 +583,9 @@ class FlowAnalysis {
           found.addAll([literal, literal + 1]);
       }
     }
-    return {for (final MapEntry(:key, :value) in cuts.entries) key: value == null ? const Fact.exact() : Fact.cuts(value)};
+    return {
+      for (final MapEntry(:key, :value) in cuts.entries) key: value == null ? const Fact.exact() : Fact.cuts(value),
+    };
   }
 
   static void _join(Facts into, Facts other) {
@@ -580,9 +601,9 @@ class FlowAnalysis {
     final stack = <int>[];
     var counter = 0;
     List<int> successors(int node) => [
-          for (final edge in [...nodes[node].pre, ...nodes[node].post])
-            if (edge.to != null) edge.to!,
-        ];
+      for (final edge in [...nodes[node].pre, ...nodes[node].post])
+        if (edge.to != null) edge.to!,
+    ];
     for (final root in Iterable<int>.generate(nodes.length)) {
       if (index[root] >= 0) continue;
       final work = <(int, List<int>, int)>[(root, successors(root), 0)];
@@ -694,10 +715,10 @@ class FlowAnalysis {
 
   /// [value] as the engine adds it: a number, or text that reads as one.
   static num? _numeric(Object? value) => switch (value) {
-        num number => number,
-        String text => num.tryParse(text),
-        _ => null,
-      };
+    num number => number,
+    String text => num.tryParse(text),
+    _ => null,
+  };
 
   /// Narrows [env] by the comparisons with a number that [guards] require. False when no value gets through.
   bool _refine(Map<String, (double, double)> env, List<String> guards) {
@@ -828,8 +849,13 @@ class FlowAnalysis {
   }
 
   /// Drops cuts no value in [range] can fall on either side of, and widens what keeps changing.
-  Facts _bound(int id, Facts facts, Map<String, (double, double)>? range, Map<(int, String), int> changes,
-      {required bool prompt}) {
+  Facts _bound(
+    int id,
+    Facts facts,
+    Map<String, (double, double)>? range,
+    Map<(int, String), int> changes, {
+    required bool prompt,
+  }) {
     final old = (prompt ? atPrompt[id] : into[id]) ?? const {};
     final result = <String, Fact>{};
     for (final MapEntry(key: name, value: fact) in facts.entries) {
@@ -849,7 +875,8 @@ class FlowAnalysis {
     return result;
   }
 
-  static bool _same(Facts a, Facts b) => a.length == b.length && a.entries.every((entry) => b[entry.key] == entry.value);
+  static bool _same(Facts a, Facts b) =>
+      a.length == b.length && a.entries.every((entry) => b[entry.key] == entry.value);
 
   /// Every node [from] can lead to, itself included.
   Set<int> reachableFrom(int from) {

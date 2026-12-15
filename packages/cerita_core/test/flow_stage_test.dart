@@ -10,14 +10,22 @@ class _FakeEngineLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({
-          "profiles": [
-            {"id": "nora", "name": "Nora", "sprites": ["a.png", "b.png"]},
-            {"id": "miki", "name": "Miki", "sprites": ["c.png"]},
-          ],
-        }),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({
+      "profiles": [
+        {
+          "id": "nora",
+          "name": "Nora",
+          "sprites": ["a.png", "b.png"],
+        },
+        {
+          "id": "miki",
+          "name": "Miki",
+          "sprites": ["c.png"],
+        },
+      ],
+    }),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -25,18 +33,18 @@ class _FakeEngineLoader extends EngineLoader {
 }
 
 Map<String, dynamic> _conversation(List<Map<String, dynamic>> items, {String background = "room.png"}) => {
-      "conversation_id": "cvn",
-      "scene": {"mode": "VN", "background": background, "music": "theme.mp3"},
-      "conversations": items,
-    };
+  "conversation_id": "cvn",
+  "scene": {"mode": "VN", "background": background, "music": "theme.mp3"},
+  "conversations": items,
+};
 
 Map<String, dynamic> _text(String text, {String? id, String profile = "nora:0", String? position}) => {
-      "type": "TEXT",
-      "text": text,
-      "profile": profile,
-      "id": ?id,
-      "position": ?position,
-    };
+  "type": "TEXT",
+  "text": text,
+  "profile": profile,
+  "id": ?id,
+  "position": ?position,
+};
 
 Future<String?> _nextText(RealFsseEngine engine, {ItemResult? result}) async =>
     (await engine.next(prevResult: result)).getText();
@@ -81,16 +89,29 @@ void main() {
 
   group('Flow', () {
     test('labels, JUMP, SET and same-conversation / cross-conversation targets', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation([
-          {"type": "SET", "effects": [{"variable": "n", "op": "set", "value": 1}]},
-          {"type": "JUMP", "target": "#later"},
-          _text("skipped"),
-          _text("later {{n}}", id: "later"),
-          {"type": "JUMP", "target": "other#mid", "effects": [{"variable": "n", "op": "add", "value": 1}]},
-        ]),
-        "other": _conversation([_text("start of other"), _text("mid {{n}}", id: "mid")]),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation([
+            {
+              "type": "SET",
+              "effects": [
+                {"variable": "n", "op": "set", "value": 1},
+              ],
+            },
+            {"type": "JUMP", "target": "#later"},
+            _text("skipped"),
+            _text("later {{n}}", id: "later"),
+            {
+              "type": "JUMP",
+              "target": "other#mid",
+              "effects": [
+                {"variable": "n", "op": "add", "value": 1},
+              ],
+            },
+          ]),
+          "other": _conversation([_text("start of other"), _text("mid {{n}}", id: "mid")]),
+        }),
+      );
 
       expect(await _nextText(engine), "later 1");
       expect(await _nextText(engine), "mid 2");
@@ -98,23 +119,25 @@ void main() {
     });
 
     test('CALL returns with RETURN or at the end of the called conversation, and nests', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation([
-          {"type": "CALL", "target": "sub"},
-          _text("back in index"),
-          {"type": "CALL", "target": "#local"},
-          _text("after local"),
-          {"type": "RETURN"},
-          _text("local", id: "local"),
-          {"type": "RETURN"},
-        ]),
-        "sub": _conversation([
-          _text("in sub"),
-          {"type": "CALL", "target": "deep"},
-          _text("sub again"),
-        ]),
-        "deep": _conversation([_text("deep")]),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation([
+            {"type": "CALL", "target": "sub"},
+            _text("back in index"),
+            {"type": "CALL", "target": "#local"},
+            _text("after local"),
+            {"type": "RETURN"},
+            _text("local", id: "local"),
+            {"type": "RETURN"},
+          ]),
+          "sub": _conversation([
+            _text("in sub"),
+            {"type": "CALL", "target": "deep"},
+            _text("sub again"),
+          ]),
+          "deep": _conversation([_text("deep")]),
+        }),
+      );
 
       final lines = [for (var i = 0; i < 6; i++) await _nextText(engine)];
       expect(lines, ["in sub", "deep", "sub again", "back in index", "local", "after local"]);
@@ -125,7 +148,10 @@ void main() {
     test('call stack is saved and restored', () async {
       final storage = InMemoryStoryStorage();
       final loader = _FakeEngineLoader({
-        "index": _conversation([{"type": "CALL", "target": "sub"}, _text("returned")]),
+        "index": _conversation([
+          {"type": "CALL", "target": "sub"},
+          _text("returned"),
+        ]),
         "sub": _conversation([_text("one"), _text("two")]),
       });
       final engine = RealFsseEngine(loader, storage: storage);
@@ -139,9 +165,13 @@ void main() {
     });
 
     test('a missing label throws', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation([{"type": "JUMP", "target": "#nowhere"}]),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation([
+            {"type": "JUMP", "target": "#nowhere"},
+          ]),
+        }),
+      );
       expect(engine.next(), throwsException);
     });
 
@@ -183,7 +213,12 @@ void main() {
       final storage = InMemoryStoryStorage();
       final loader = _FakeEngineLoader({
         "index": _conversation([
-          {"type": "SET", "effects": [{"variable": "persistent.runs", "op": "add", "value": 1}]},
+          {
+            "type": "SET",
+            "effects": [
+              {"variable": "persistent.runs", "op": "add", "value": 1},
+            ],
+          },
           {"type": "TEXT", "text": "Run {{persistent.runs}}", "condition": "persistent.runs > 0"},
         ]),
       });
@@ -255,15 +290,25 @@ void main() {
     });
 
     test('a new scene with another background resets the stage', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation([
-          {"type": "STAGE", "actions": [{"action": "weather", "name": "snow"}]},
-          _text("one", position: "left"),
-          {"type": "JUMP", "target": "same"},
-        ]),
-        "same": _conversation([_text("two"), {"type": "JUMP", "target": "elsewhere"}]),
-        "elsewhere": _conversation([_text("three", profile: "miki:0")], background: "park.png"),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation([
+            {
+              "type": "STAGE",
+              "actions": [
+                {"action": "weather", "name": "snow"},
+              ],
+            },
+            _text("one", position: "left"),
+            {"type": "JUMP", "target": "same"},
+          ]),
+          "same": _conversation([
+            _text("two"),
+            {"type": "JUMP", "target": "elsewhere"},
+          ]),
+          "elsewhere": _conversation([_text("three", profile: "miki:0")], background: "park.png"),
+        }),
+      );
 
       await engine.next();
       await engine.next();
@@ -281,7 +326,12 @@ void main() {
       final storage = InMemoryStoryStorage();
       final loader = _FakeEngineLoader({
         "index": _conversation([
-          {"type": "STAGE", "actions": [{"action": "weather", "name": "rain"}]},
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "weather", "name": "rain"},
+            ],
+          },
           _text("before", position: "right"),
           {"type": "CALL", "target": "shared#buzz"},
           _text("after"),
@@ -313,13 +363,15 @@ void main() {
     });
 
     test('an offstage line keeps the stage as it is and dims everyone on it', () async {
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation([
-          _text("listening", position: "left"),
-          {"type": "TEXT", "text": "on the tape", "profile": "miki:0", "position": "right", "offstage": true},
-          {"type": "TEXT", "text": "aside", "profile": "nora:1", "offstage": true},
-        ]),
-      }));
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation([
+            _text("listening", position: "left"),
+            {"type": "TEXT", "text": "on the tape", "profile": "miki:0", "position": "right", "offstage": true},
+            {"type": "TEXT", "text": "aside", "profile": "nora:1", "offstage": true},
+          ]),
+        }),
+      );
 
       expect(await _nextText(engine), "listening");
       final item = await engine.next() as TextItemType;
@@ -334,14 +386,18 @@ void main() {
 
     test('a CHOICE speaker is not brought on stage, but one already there changes expression', () async {
       Map<String, dynamic> choice(String profile) => {
-            "type": "CHOICE",
-            "text": "Well?",
-            "profile": profile,
-            "choices": [{"text": "Go on"}],
-          };
-      final engine = RealFsseEngine(_FakeEngineLoader({
-        "index": _conversation([_text("hi", position: "left"), choice("miki:0"), choice("nora:1")]),
-      }));
+        "type": "CHOICE",
+        "text": "Well?",
+        "profile": profile,
+        "choices": [
+          {"text": "Go on"},
+        ],
+      };
+      final engine = RealFsseEngine(
+        _FakeEngineLoader({
+          "index": _conversation([_text("hi", position: "left"), choice("miki:0"), choice("nora:1")]),
+        }),
+      );
 
       await engine.next();
       final first = await engine.next() as ChoiceItemType;
@@ -349,7 +405,9 @@ void main() {
       expect(engine.stage.speakerId, "miki");
 
       await engine.next(prevResult: ItemResult.choice(null, first.choices.single));
-      expect(engine.stage.sprites.map((k, v) => MapEntry(k, "${v.id}:${v.spriteIndex}")), {SpritePosition.left: "nora:1"});
+      expect(engine.stage.sprites.map((k, v) => MapEntry(k, "${v.id}:${v.spriteIndex}")), {
+        SpritePosition.left: "nora:1",
+      });
       expect(engine.stage.speakerId, "nora");
     });
 
@@ -371,11 +429,26 @@ void main() {
             ],
           },
           _text("one"),
-          {"type": "STAGE", "actions": [{"action": "cg", "image": "cg_storm_b.png"}]},
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "cg", "image": "cg_storm_b.png"},
+            ],
+          },
           _text("two"),
-          {"type": "STAGE", "actions": [{"action": "cg", "image": null}]},
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "cg", "image": null},
+            ],
+          },
           _text("three"),
-          {"type": "STAGE", "actions": [{"action": "cg", "image": "cg_storm.png"}]},
+          {
+            "type": "STAGE",
+            "actions": [
+              {"action": "cg", "image": "cg_storm.png"},
+            ],
+          },
           {"type": "JUMP", "target": "elsewhere"},
         ]),
         "elsewhere": _conversation([_text("four")]),
@@ -414,17 +487,32 @@ void main() {
         Conversation.fromJson(
           _conversation([
             {"type": "MEDIA", "media_type": "CG", "uri": "cg_a.png", "unlock_id": "cg_a"},
-            {"type": "STAGE", "actions": [{"action": "cg", "image": "cg_b.png", "unlock_id": "cg_b"}]},
-            {"type": "STAGE", "actions": [{"action": "cg", "image": "cg_b2.png"}]},
-            {"type": "STAGE", "actions": [{"action": "cg", "image": "cg_b_again.png", "unlock_id": "cg_b"}]},
+            {
+              "type": "STAGE",
+              "actions": [
+                {"action": "cg", "image": "cg_b.png", "unlock_id": "cg_b"},
+              ],
+            },
+            {
+              "type": "STAGE",
+              "actions": [
+                {"action": "cg", "image": "cg_b2.png"},
+              ],
+            },
+            {
+              "type": "STAGE",
+              "actions": [
+                {"action": "cg", "image": "cg_b_again.png", "unlock_id": "cg_b"},
+              ],
+            },
           ]),
           key: "index",
         ),
       ]);
-      expect([for (final entry in catalog.media) (entry.item.unlockId, entry.item.mediaType, entry.item.uri)], [
-        ("cg_a", MediaType.cg, "cg_a.png"),
-        ("cg_b", MediaType.cg, "cg_b.png"),
-      ]);
+      expect(
+        [for (final entry in catalog.media) (entry.item.unlockId, entry.item.mediaType, entry.item.uri)],
+        [("cg_a", MediaType.cg, "cg_a.png"), ("cg_b", MediaType.cg, "cg_b.png")],
+      );
     });
 
     test('a held CG names its Gallery entry and unlock toast in the player\'s language', () async {

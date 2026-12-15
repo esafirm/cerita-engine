@@ -27,15 +27,19 @@ class NvlPage extends StatelessWidget {
 
   /// The page's lines: VN transcript entries from the page start that show text.
   static List<TranscriptEntry> linesOf(StoryController controller) => [
-        for (final entry in controller.history.skip(controller.stage.pageStart))
-          if (entry.mode == SceneMode.vn &&
-              (entry.isPlayer ||
-                  switch (entry.itemType) {
-                    TextItemType() || NarrationItemType() || ChoiceItemType() || InputItemType() || CustomItemType() => true,
-                    _ => false,
-                  }))
-            entry,
-      ];
+    for (final entry in controller.history.skip(controller.stage.pageStart))
+      if (entry.mode == SceneMode.vn &&
+          (entry.isPlayer ||
+              switch (entry.itemType) {
+                TextItemType() ||
+                NarrationItemType() ||
+                ChoiceItemType() ||
+                InputItemType() ||
+                CustomItemType() => true,
+                _ => false,
+              }))
+        entry,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +65,10 @@ class NvlPage extends StatelessWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(speaker, style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 14)),
+                Text(
+                  speaker,
+                  style: TextStyle(color: accent, fontWeight: FontWeight.bold, fontSize: 14),
+                ),
                 body,
               ],
             );
@@ -75,17 +82,19 @@ class NvlPage extends StatelessWidget {
         msPerChar: msPerChar,
         autoResume: autoResume,
         onTyped: onTyped,
-        builder: (context, body, done) => withSpeaker(Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Flexible(child: body),
-            AnimatedOpacity(
-              opacity: done ? 1 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: Icon(Icons.arrow_drop_down, color: accent),
-            ),
-          ],
-        )),
+        builder: (context, body, done) => withSpeaker(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(child: body),
+              AnimatedOpacity(
+                opacity: done ? 1 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(Icons.arrow_drop_down, color: accent),
+              ),
+            ],
+          ),
+        ),
       );
     }
 

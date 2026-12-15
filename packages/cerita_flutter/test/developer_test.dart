@@ -4,36 +4,42 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
 
-Map<String, dynamic> _text(String text, {String profile = "nora:0"}) =>
-    {"type": "TEXT", "text": text, "profile": profile};
+Map<String, dynamic> _text(String text, {String profile = "nora:0"}) => {
+  "type": "TEXT",
+  "text": text,
+  "profile": profile,
+};
 
 Map<String, Map<String, dynamic>> _files() => {
-      "index": {
-        "conversation_id": "cvn",
-        "chapter": "Prologue",
-        "scene": {"mode": "VN"},
-        "conversations": [
-          _text("One"),
-          _text("Two"),
-          {"type": "JUMP", "target": "day2"},
-        ],
-      },
-      "day2": {
-        "conversation_id": "cvn",
-        "chapter": "Day 2",
-        "scene": {"mode": "VN"},
-        "conversations": [
-          _text("Morning"),
-          {"type": "TEXT", "id": "cafe", "text": "At the café, {{NAME}}", "profile": "ghost:0"},
-        ],
-      },
-    };
+  "index": {
+    "conversation_id": "cvn",
+    "chapter": "Prologue",
+    "scene": {"mode": "VN"},
+    "conversations": [
+      _text("One"),
+      _text("Two"),
+      {"type": "JUMP", "target": "day2"},
+    ],
+  },
+  "day2": {
+    "conversation_id": "cvn",
+    "chapter": "Day 2",
+    "scene": {"mode": "VN"},
+    "conversations": [
+      _text("Morning"),
+      {"type": "TEXT", "id": "cafe", "text": "At the café, {{NAME}}", "profile": "ghost:0"},
+    ],
+  },
+};
 
 void main() {
   setUp(mockAudioChannels);
 
-  Future<(StoryController, Map<String, Map<String, dynamic>>)> pumpStory(WidgetTester tester,
-      {bool developer = true, StoryStorage? storage}) async {
+  Future<(StoryController, Map<String, Map<String, dynamic>>)> pumpStory(
+    WidgetTester tester, {
+    bool developer = true,
+    StoryStorage? storage,
+  }) async {
     final files = _files();
     final setup = StorySetup(
       config: const LoaderConfig(),

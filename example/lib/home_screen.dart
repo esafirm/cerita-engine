@@ -117,9 +117,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   setup: setup,
                   onSelect: (checkpoint) => _replaceWithStory(checkpoint: checkpoint),
                   // On top of the chapter list, so the replay comes back to it.
-                  onReplay: (checkpoint) => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => StoryScreen(setup: setup, checkpoint: checkpoint, replay: true),
-                  )),
+                  onReplay: (checkpoint) => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => StoryScreen(setup: setup, checkpoint: checkpoint, replay: true),
+                    ),
+                  ),
                 ),
               ),
             ),

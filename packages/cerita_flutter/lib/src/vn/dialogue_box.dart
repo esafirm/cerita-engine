@@ -65,10 +65,9 @@ class DialogueBoxState extends State<DialogueBox> {
         msPerChar: widget.msPerChar,
         autoResume: widget.autoResume,
         onTyped: widget.onTyped,
-        builder: (context, text, done) => StorySkin.of(context).dialogueFrame(
+        builder: (context, text, done) => StorySkin.of(
           context,
-          DialogueFrame(speaker: widget.speaker, done: done, body: text),
-        ),
+        ).dialogueFrame(context, DialogueFrame(speaker: widget.speaker, done: done, body: text)),
       ),
     );
     return Semantics(

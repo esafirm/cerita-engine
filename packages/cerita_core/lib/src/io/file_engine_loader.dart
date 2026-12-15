@@ -28,13 +28,15 @@ class FileEngineLoader extends EngineLoader {
   /// The story in [directory], with its asset folders inside it.
   factory FileEngineLoader.directory(String directory) {
     final dir = directory.endsWith("/") ? directory.substring(0, directory.length - 1) : directory;
-    return FileEngineLoader(LoaderConfig(
-      storyDir: dir,
-      musicDir: "$dir/music",
-      spritesDir: "$dir/sprites",
-      bgDir: "$dir/bg",
-      mediaDir: "$dir/media",
-    ));
+    return FileEngineLoader(
+      LoaderConfig(
+        storyDir: dir,
+        musicDir: "$dir/music",
+        spritesDir: "$dir/sprites",
+        bgDir: "$dir/bg",
+        mediaDir: "$dir/media",
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> _json(String name) async =>
@@ -69,7 +71,8 @@ class FileEngineLoader extends EngineLoader {
   Future<List<String>> listConversationKeys() async {
     final keys = [
       for (final name in Directory(config.storyDir).listSync().whereType<File>().map((file) => _name(file.path)))
-        if (name.startsWith(_prefix) && name.endsWith(".json")) name.substring(_prefix.length, name.length - ".json".length),
+        if (name.startsWith(_prefix) && name.endsWith(".json"))
+          name.substring(_prefix.length, name.length - ".json".length),
     ]..sort();
     return [Conversation.indexKey, ...keys];
   }
@@ -86,11 +89,11 @@ class FileEngineLoader extends EngineLoader {
   /// For [StoryLinter.assetExists]. App asset paths (`assets/...`, as avatars may use) are read from the
   /// app folder that holds [LoaderConfig.storyDir].
   bool exists(String path) => _existsCache.putIfAbsent(path, () {
-        final storyDir = config.storyDir;
-        final assets = storyDir.startsWith("assets/") ? 0 : storyDir.indexOf("/assets/") + 1;
-        final appPath = path.startsWith("assets/") && assets > 0 && !path.startsWith(storyDir)
-            ? "${storyDir.substring(0, assets)}$path"
-            : path;
-        return File(appPath).existsSync();
-      });
+    final storyDir = config.storyDir;
+    final assets = storyDir.startsWith("assets/") ? 0 : storyDir.indexOf("/assets/") + 1;
+    final appPath = path.startsWith("assets/") && assets > 0 && !path.startsWith(storyDir)
+        ? "${storyDir.substring(0, assets)}$path"
+        : path;
+    return File(appPath).existsSync();
+  });
 }

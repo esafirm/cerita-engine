@@ -22,13 +22,13 @@ class TextItemType extends ItemType {
   final bool offstage;
 
   TextItemType.fromJson(super.json, {Localizer localizer = const Localizer()})
-      : text = localizer.required(json, "text"),
-        profile = ProfileInfo.parse(json["profile"]),
-        position = SpritePosition.fromName(json["position"] as String?),
-        offstage = json["offstage"] == true,
-        typingDelayMs = (json["typing_delay_ms"] as num?)?.toInt(),
-        sfx = json["sfx"] as String?,
-        voice = json["voice"] as String?;
+    : text = localizer.required(json, "text"),
+      profile = ProfileInfo.parse(json["profile"]),
+      position = SpritePosition.fromName(json["position"] as String?),
+      offstage = json["offstage"] == true,
+      typingDelayMs = (json["typing_delay_ms"] as num?)?.toInt(),
+      sfx = json["sfx"] as String?,
+      voice = json["voice"] as String?;
 
   @override
   String getType() => type;

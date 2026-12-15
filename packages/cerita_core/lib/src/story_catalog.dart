@@ -19,34 +19,41 @@ class StoryCatalog {
 
   /// Gallery entries: `MEDIA` items and `cg` stage actions with an unlock id, the first of each id in file order.
   List<CatalogEntry<MediaItemType>> get media => _media
-      .fold(<String, CatalogEntry<MediaItemType>>{}, (map, entry) => map..putIfAbsent(entry.item.unlockId!, () => entry))
+      .fold(
+        <String, CatalogEntry<MediaItemType>>{},
+        (map, entry) => map..putIfAbsent(entry.item.unlockId!, () => entry),
+      )
       .values
       .toList();
 
   List<CatalogEntry<EndingItemType>> get endings => _collect<EndingItemType>((_) => true)
-      .fold(<String, CatalogEntry<EndingItemType>>{}, (map, entry) => map..putIfAbsent(entry.item.endingId, () => entry))
+      .fold(
+        <String, CatalogEntry<EndingItemType>>{},
+        (map, entry) => map..putIfAbsent(entry.item.endingId, () => entry),
+      )
       .values
       .toList();
 
   /// Music files in file order: scene music and `STAGE` music actions.
   List<String> get music => {
-        for (final conversation in conversations) ...[
-          if (conversation.hasScene && conversation.scene.music != null) conversation.scene.music!,
-          for (final item in conversation.conversations.whereType<StageItemType>())
-            for (final action in item.actions.whereType<MusicAction>())
-              if (action.file != null) action.file!,
-        ],
-      }.toList();
+    for (final conversation in conversations) ...[
+      if (conversation.hasScene && conversation.scene.music != null) conversation.scene.music!,
+      for (final item in conversation.conversations.whereType<StageItemType>())
+        for (final action in item.actions.whereType<MusicAction>())
+          if (action.file != null) action.file!,
+    ],
+  }.toList();
 
   /// Profile ids of the characters with voiced lines, in file order.
   List<String> get voicedProfiles => {
-        for (final conversation in conversations)
-          for (final item in conversation.conversations.whereType<TextItemType>())
-            if (item.voice != null && item.profile != null && !item.profile!.isPlayer) item.profile!.id,
-      }.toList();
+    for (final conversation in conversations)
+      for (final item in conversation.conversations.whereType<TextItemType>())
+        if (item.voice != null && item.profile != null && !item.profile!.isPlayer) item.profile!.id,
+  }.toList();
 
-  List<Conversation> get checkpoints => conversations.where((conversation) => conversation.checkpoint).toList()
-    ..sort((a, b) => (a.scene.day ?? 0).compareTo(b.scene.day ?? 0));
+  List<Conversation> get checkpoints =>
+      conversations.where((conversation) => conversation.checkpoint).toList()
+        ..sort((a, b) => (a.scene.day ?? 0).compareTo(b.scene.day ?? 0));
 
   Iterable<CatalogEntry<MediaItemType>> get _media sync* {
     for (final conversation in conversations) {

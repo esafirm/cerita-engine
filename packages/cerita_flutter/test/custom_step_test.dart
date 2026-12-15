@@ -7,34 +7,34 @@ import 'support.dart';
 /// Custom steps in the default UI (backlog CE-11, presentation modes §10).
 
 Map<String, dynamic> _pad({String? variable = "CODE"}) => {
-      "type": "CUSTOM",
-      "custom": "pad",
-      "text": "Enter the {b}code{/b}",
-      "labels": {"hint": "Our year"},
-      "variable": ?variable,
-      "params": {"digits": 4},
-      if (variable != null) ...{
-        "outcomes": [
-          {"value": "2019", "reply": "It's 2019", "target": "#right"},
-        ],
-        "fallback": {"target": "#wrong"},
-      },
-    };
+  "type": "CUSTOM",
+  "custom": "pad",
+  "text": "Enter the {b}code{/b}",
+  "labels": {"hint": "Our year"},
+  "variable": ?variable,
+  "params": {"digits": 4},
+  if (variable != null) ...{
+    "outcomes": [
+      {"value": "2019", "reply": "It's 2019", "target": "#right"},
+    ],
+    "fallback": {"target": "#wrong"},
+  },
+};
 
 Map<String, dynamic> _story(Map<String, dynamic> step, {String mode = "VN"}) => {
-      "conversation_id": "cvn",
-      "scene": {"mode": mode, if (mode == "CHAT") "channel_id": "dm", if (mode == "CALL") "channel_id": "nora"},
-      "conversations": [
-        {"type": "TEXT", "text": "Before", "profile": "nora"},
-        step,
-        {"type": "TEXT", "text": "After", "profile": "nora"},
-        {"type": "ENDING", "ending_id": "after", "title": "After", "category": "GOOD", "summary": "."},
-        {"type": "TEXT", "id": "right", "text": "Right", "profile": "nora"},
-        {"type": "ENDING", "ending_id": "right", "title": "Right", "category": "GOOD", "summary": "."},
-        {"type": "TEXT", "id": "wrong", "text": "Wrong", "profile": "nora"},
-        {"type": "ENDING", "ending_id": "wrong", "title": "Wrong", "category": "BAD", "summary": "."},
-      ],
-    };
+  "conversation_id": "cvn",
+  "scene": {"mode": mode, if (mode == "CHAT") "channel_id": "dm", if (mode == "CALL") "channel_id": "nora"},
+  "conversations": [
+    {"type": "TEXT", "text": "Before", "profile": "nora"},
+    step,
+    {"type": "TEXT", "text": "After", "profile": "nora"},
+    {"type": "ENDING", "ending_id": "after", "title": "After", "category": "GOOD", "summary": "."},
+    {"type": "TEXT", "id": "right", "text": "Right", "profile": "nora"},
+    {"type": "ENDING", "ending_id": "right", "title": "Right", "category": "GOOD", "summary": "."},
+    {"type": "TEXT", "id": "wrong", "text": "Wrong", "profile": "nora"},
+    {"type": "ENDING", "ending_id": "wrong", "title": "Wrong", "category": "BAD", "summary": "."},
+  ],
+};
 
 /// A tiny widget for the `pad` step: a key per result it can give, plus the labels and params it got.
 class _Pad extends StatelessWidget {
@@ -44,17 +44,16 @@ class _Pad extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text("hint: ${step.item.labels["hint"]} digits: ${step.item.params["digits"]} mode: ${step.mode.name}"),
-            Text(step.paused ? "paused" : "running"),
-            for (final code in ["2019", "1111"])
-              TextButton(onPressed: () => step.finish(code), child: Text("Key $code")),
-            TextButton(onPressed: () => step.finish(), child: const Text("Done")),
-          ],
-        ),
-      );
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text("hint: ${step.item.labels["hint"]} digits: ${step.item.params["digits"]} mode: ${step.mode.name}"),
+        Text(step.paused ? "paused" : "running"),
+        for (final code in ["2019", "1111"]) TextButton(onPressed: () => step.finish(code), child: Text("Key $code")),
+        TextButton(onPressed: () => step.finish(), child: const Text("Done")),
+      ],
+    ),
+  );
 }
 
 class _Recorder implements StoryObserver {

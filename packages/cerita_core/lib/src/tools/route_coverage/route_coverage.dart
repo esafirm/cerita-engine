@@ -121,7 +121,17 @@ class _Point {
   /// A later run's start: the memory it starts New game with.
   final GlobalMetaState? meta;
 
-  _Point(this.engine, this.item, this.kind, this.node, this.run, {this.parent, this.step, this.rolls = const [], this.meta});
+  _Point(
+    this.engine,
+    this.item,
+    this.kind,
+    this.node,
+    this.run, {
+    this.parent,
+    this.step,
+    this.rolls = const [],
+    this.meta,
+  });
 
   /// The decisions from the start of the run to here.
   List<RouteStep> steps() {
@@ -178,7 +188,13 @@ class _Seen {
       if (low == null || value < low!) low = value;
       if (high == null || value > high!) high = value;
     } else if (values.length < 6) {
-      values.add(value == null ? "unset" : value is String ? "'$value'" : "$value");
+      values.add(
+        value == null
+            ? "unset"
+            : value is String
+            ? "'$value'"
+            : "$value",
+      );
     } else {
       more = true;
     }
@@ -188,11 +204,7 @@ class _Seen {
     if (StoryState.isMeta(name)) {
       return values.contains("true") ? (values.contains("false") ? "sometimes" : "always") : "never";
     }
-    final parts = [
-      if (low != null) low == high ? "$low" : "$low..$high",
-      ...values,
-      if (more) "...",
-    ];
+    final parts = [if (low != null) low == high ? "$low" : "$low..$high", ...values, if (more) "..."];
     return parts.join(", ");
   }
 }
@@ -203,8 +215,7 @@ class _Search {
   final FlowAnalysis flow;
   final List<Clue> clues;
 
-  _Search(this.loader, this.options, this.flow, this.clues)
-      : _reached = Uint8List(flow.nodes.length * Slot.slots);
+  _Search(this.loader, this.options, this.flow, this.clues) : _reached = Uint8List(flow.nodes.length * Slot.slots);
 
   final _rolls = ScriptedRolls();
   late final _evaluator = ConditionEvaluator(_rolls);
@@ -246,6 +257,7 @@ class _Search {
       if (node.type == "ENDING" && node.json!["ending_id"] is String) node.json!["ending_id"] as String,
   };
   late final Set<String> _galleryIds = {for (final node in flow.nodes) ...node.unlocks};
+
   /// Indexes of the clues no route has found yet on the first run.
   late final List<int> _unfound = [for (var i = 0; i < clues.length; i++) i];
   late final int _goals = _endingIds.length + clues.length + _galleryIds.length;
@@ -255,9 +267,9 @@ class _Search {
   late final List<String> _memoryPersistent = _memoryNames(StoryState.persistentPrefix);
 
   List<String> _memoryNames(String prefix) => [
-        for (final name in flow.memoryRead)
-          if (name.startsWith(prefix)) name.substring(prefix.length),
-      ]..sort();
+    for (final name in flow.memoryRead)
+      if (name.startsWith(prefix)) name.substring(prefix.length),
+  ]..sort();
 
   /// Per node, what its key reads, sorted: at a prompt, and at a hang-up target.
   final Map<int, List<(_Read, String, String, Fact)>> _promptParts = {}, _targetParts = {};
@@ -269,6 +281,7 @@ class _Search {
   int _lastPlayed = -1;
   bool _novel = false;
   String? _lastHangUp;
+
   /// The memory of the play in progress, and a cheap mark to tell when it changes.
   String _memory = "";
   int _markFacts = 0, _markEndings = 0;
@@ -294,9 +307,11 @@ class _Search {
       await _explore(point);
       if (options.progress != null && _watch.elapsed - _lastProgress >= options.progressEvery) {
         _lastProgress = _watch.elapsed;
-        options.progress!("${_seen.length} points, ${_runs.length} runs, ${_endings.length} of ${_endingIds.length} "
-            "endings, ${_clues.length + _gallery.length} of ${clues.length + _galleryIds.length} clues and gallery "
-            "items, ${_watch.elapsed.inSeconds}s");
+        options.progress!(
+          "${_seen.length} points, ${_runs.length} runs, ${_endings.length} of ${_endingIds.length} "
+          "endings, ${_clues.length + _gallery.length} of ${clues.length + _galleryIds.length} clues and gallery "
+          "items, ${_watch.elapsed.inSeconds}s",
+        );
       }
     }
     _watch.stop();
@@ -362,26 +377,46 @@ class _Search {
 
   // Keys -------------------------------------------------------------------------------------------------------
 
-  List<(_Read, String, String, Fact)> _partsOf(int node, Facts facts, Map<int, List<(_Read, String, String, Fact)>> cache) =>
-      cache[node] ??= [
-        for (final name in facts.keys.toList()..sort())
-          switch (name) {
-            _ when name.startsWith("once:") => (_Read.once, name, name.substring(5), facts[name]!),
-            _ when name.startsWith("any:") => (_Read.any, name, name, facts[name]!),
-            _ when name.startsWith("tries:") => (_Read.tries, name, name.substring(6), facts[name]!),
-            _ when name.startsWith(StoryState.flagPrefix) =>
-              (_Read.flag, name, name.substring(StoryState.flagPrefix.length), facts[name]!),
-            _ when name.startsWith(StoryState.endingPrefix) =>
-              (_Read.ending, name, name.substring(StoryState.endingPrefix.length), facts[name]!),
-            _ when name.startsWith(StoryState.persistentPrefix) =>
-              (_Read.persistent, name, name.substring(StoryState.persistentPrefix.length), facts[name]!),
-            _ => (_Read.plain, name, name, facts[name]!),
-          },
-      ];
+  List<(_Read, String, String, Fact)> _partsOf(
+    int node,
+    Facts facts,
+    Map<int, List<(_Read, String, String, Fact)>> cache,
+  ) => cache[node] ??= [
+    for (final name in facts.keys.toList()..sort())
+      switch (name) {
+        _ when name.startsWith("once:") => (_Read.once, name, name.substring(5), facts[name]!),
+        _ when name.startsWith("any:") => (_Read.any, name, name, facts[name]!),
+        _ when name.startsWith("tries:") => (_Read.tries, name, name.substring(6), facts[name]!),
+        _ when name.startsWith(StoryState.flagPrefix) => (
+          _Read.flag,
+          name,
+          name.substring(StoryState.flagPrefix.length),
+          facts[name]!,
+        ),
+        _ when name.startsWith(StoryState.endingPrefix) => (
+          _Read.ending,
+          name,
+          name.substring(StoryState.endingPrefix.length),
+          facts[name]!,
+        ),
+        _ when name.startsWith(StoryState.persistentPrefix) => (
+          _Read.persistent,
+          name,
+          name.substring(StoryState.persistentPrefix.length),
+          facts[name]!,
+        ),
+        _ => (_Read.plain, name, name, facts[name]!),
+      },
+  ];
 
   /// The key of [engine]'s point at [node], with what [facts] keeps (PRD D3).
-  String _keyOf(String prefix, int node, Facts facts, RealFsseEngine engine,
-      Map<int, List<(_Read, String, String, Fact)>> cache) {
+  String _keyOf(
+    String prefix,
+    int node,
+    Facts facts,
+    RealFsseEngine engine,
+    Map<int, List<(_Read, String, String, Fact)>> cache,
+  ) {
     final out = StringBuffer(prefix)..write(node);
     for (final frame in engine.callStack) {
       out
@@ -485,7 +520,10 @@ class _Search {
       case ChoiceItemType():
         return [
           for (final choice in item.availableChoices)
-            _Answer(RouteStep.choice(place, choice.index, choice.text), result: ItemResult.choice(item.variable, choice)),
+            _Answer(
+              RouteStep.choice(place, choice.index, choice.text),
+              result: ItemResult.choice(item.variable, choice),
+            ),
         ];
       case InputItemType():
         return _inputAnswers(point.node, item, place);
@@ -503,8 +541,10 @@ class _Search {
     final answers = <String, _Answer>{};
     if (item.accepts("")) {
       final blank = item.defaultValue ?? "";
-      answers[blank] = _Answer(RouteStep.input(place, blank, blank: true),
-          result: ItemResult.input(item.variable, blank, defaulted: true));
+      answers[blank] = _Answer(
+        RouteStep.input(place, blank, blank: true),
+        result: ItemResult.input(item.variable, blank, defaulted: true),
+      );
     }
     for (final literal in literals.toList()..sort()) {
       if (literal != literal.trim() || !item.accepts(literal) || answers.containsKey(literal)) continue;
@@ -535,9 +575,7 @@ class _Search {
     }
     if (flow.nodes[node].unlistedCustom || results.isEmpty) _unlistedCustom.add(node);
     if (item.fallback != null && !item.samples.any(CustomItemType.isResult)) _unsampledFallbacks.add(node);
-    return [
-      for (final value in results) _Answer(RouteStep.custom(place, value), result: ItemResult.custom(value)),
-    ];
+    return [for (final value in results) _Answer(RouteStep.custom(place, value), result: ItemResult.custom(value))];
   }
 
   /// Plays [answer] at [point] on a copy of its engine, with [script] for the rolls, to the next decision.
@@ -635,8 +673,16 @@ class _Search {
     final key = _keyOf("", node, flow.atPrompt[node] ?? const {}, engine, _promptParts);
     if (!_seen.visit(key, _from!.run.depth)) return;
     if (item is ChoiceItemType && item is! EvidenceItemType) _observeOptions(node, item, engine);
-    final point = _Point(engine, item, _Kind.prompt, node, _from!.run,
-        parent: _from, step: _answer, rolls: _rollSteps());
+    final point = _Point(
+      engine,
+      item,
+      _Kind.prompt,
+      node,
+      _from!.run,
+      parent: _from,
+      step: _answer,
+      rolls: _rollSteps(),
+    );
     (_novel ? point.run.fresh : point.run.work).add(point);
   }
 
@@ -649,8 +695,16 @@ class _Search {
     if (key == _lastHangUp) return;
     _lastHangUp = key;
     if (!_seen.visit(key, _from!.run.depth)) return;
-    final point = _Point(engine.fork(), null, declined ? _Kind.decline : _Kind.hangUp, node, _from!.run,
-        parent: _from, step: _answer, rolls: _rollSteps());
+    final point = _Point(
+      engine.fork(),
+      null,
+      declined ? _Kind.decline : _Kind.hangUp,
+      node,
+      _from!.run,
+      parent: _from,
+      step: _answer,
+      rolls: _rollSteps(),
+    );
     (_novel ? point.run.fresh : point.run.work).add(point);
   }
 
@@ -793,7 +847,9 @@ class _Search {
 
     CoverageEntry goal(String kind, String id, (int, CoverageRoute)? found, List<(int, int)> sources) {
       final place = sources.isEmpty ? null : _place(sources.first.$1);
-      if (found != null) return CoverageEntry(kind, id, CoverageVerdict.reached, run: found.$1, route: found.$2, place: place);
+      if (found != null) {
+        return CoverageEntry(kind, id, CoverageVerdict.reached, run: found.$1, route: found.$2, place: place);
+      }
       final (verdict, reasons) = verdictOf(sources.map((source) => source.$1));
       return CoverageEntry(kind, id, verdict, reasons: reasons, place: place, blockers: _blockers(sources));
     }
@@ -846,7 +902,9 @@ class _Search {
         allEndingsAt: _allEndingsAt,
         everythingAt: _everythingAt,
       ),
-      endings: [for (final id in _endingIds.toList()..sort()) goal("ending", id, _endings[id], endingSources[id] ?? [])],
+      endings: [
+        for (final id in _endingIds.toList()..sort()) goal("ending", id, _endings[id], endingSources[id] ?? []),
+      ],
       clues: [for (final clue in clues) goal("clue", clue.id, _clues[clue.id], clueSources[clue.variable] ?? [])],
       gallery: [
         for (final id in _galleryIds.toList()..sort()) goal("gallery", id, _gallery[id], gallerySources[id] ?? []),
@@ -862,8 +920,17 @@ class _Search {
     final result = <CoverageEntry>[];
     void add(String kind, int node, String part, int slot, {String? text}) {
       final (verdict, reasons) = verdictOf([node]);
-      result.add(CoverageEntry(kind, "${flow.nodes[node].place} $part".trim(), verdict,
-          reasons: reasons, place: _place(node), text: text, blockers: _blockers([(node, slot)])));
+      result.add(
+        CoverageEntry(
+          kind,
+          "${flow.nodes[node].place} $part".trim(),
+          verdict,
+          reasons: reasons,
+          place: _place(node),
+          text: text,
+          blockers: _blockers([(node, slot)]),
+        ),
+      );
     }
 
     final entered = {
@@ -886,7 +953,9 @@ class _Search {
       switch (type) {
         case "BRANCH":
           for (final index in Iterable<int>.generate((json["branches"] as List? ?? const []).length)) {
-            if (!_taken(node.id, Slot.slotIndex + index)) add("branch", node.id, "branch $index", Slot.slotIndex + index);
+            if (!_taken(node.id, Slot.slotIndex + index)) {
+              add("branch", node.id, "branch $index", Slot.slotIndex + index);
+            }
           }
           if (json["fallback_target"] != null && !_taken(node.id, Slot.branchFallback)) {
             add("branch", node.id, "fallback", Slot.branchFallback);
@@ -894,10 +963,18 @@ class _Search {
         case "CHOICE" when json["source"] == "clues":
           for (final (index, raw) in (json["responses"] as List? ?? const []).indexed) {
             if (!_taken(node.id, Slot.slotIndex + index)) {
-              add("response", node.id, "response $index", Slot.slotIndex + index, text: (raw as Map)["clue"] as String?);
+              add(
+                "response",
+                node.id,
+                "response $index",
+                Slot.slotIndex + index,
+                text: (raw as Map)["clue"] as String?,
+              );
             }
           }
-          if ((json["retries"] as num? ?? 0) > 0 && !_taken(node.id, Slot.retry)) add("retry", node.id, "retry", Slot.retry);
+          if ((json["retries"] as num? ?? 0) > 0 && !_taken(node.id, Slot.retry)) {
+            add("retry", node.id, "retry", Slot.retry);
+          }
           if (json["fallback"] != null && !_taken(node.id, Slot.fallback)) {
             add("fallback", node.id, "fallback", Slot.fallback);
           }
@@ -917,8 +994,13 @@ class _Search {
           for (final (index, raw) in (json["choices"] as List? ?? const []).indexed) {
             if (_taken(node.id, Slot.slotIndex + index)) continue;
             final text = (raw as Map)["text"];
-            add("option", node.id, "option $index", Slot.slotIndex + index,
-                text: text is Map ? "${text.values.first}" : "$text");
+            add(
+              "option",
+              node.id,
+              "option $index",
+              Slot.slotIndex + index,
+              text: text is Map ? "${text.values.first}" : "$text",
+            );
           }
       }
     }
@@ -954,10 +1036,13 @@ class _Search {
     final seen = _observed[FlowAnalysis.site(node, slot)] ?? const {};
     final site = FlowAnalysis.site(node, slot);
     final shadowed = _shadowed.contains(site) || (slot == Slot.branchFallback && _played(node));
-    return CoverageBlocker(_place(node), _partOf(node, slot),
-        condition: _conditionOf(node, slot),
-        shadowed: shadowed,
-        seen: {for (final MapEntry(:key, :value) in seen.entries) key: value.describe(key)});
+    return CoverageBlocker(
+      _place(node),
+      _partOf(node, slot),
+      condition: _conditionOf(node, slot),
+      shadowed: shadowed,
+      seen: {for (final MapEntry(:key, :value) in seen.entries) key: value.describe(key)},
+    );
   }
 
   /// Where each variable is set: a node, and the [Slot] of the edge that sets it, or -1 for the item's own effects.

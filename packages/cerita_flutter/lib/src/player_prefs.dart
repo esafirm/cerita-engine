@@ -12,8 +12,8 @@ class PlayerPrefs extends ValueNotifier<PlayerSettings> {
 
   /// Loads the stored settings once. Later calls return the same future.
   Future<void> load() => _loading ??= storage.loadSettings().then((settings) {
-        if (!_updated) value = settings;
-      });
+    if (!_updated) value = settings;
+  });
 
   Future<void> update(PlayerSettings settings) async {
     _updated = true;

@@ -120,7 +120,9 @@ class Cast {
           expressions.add(expression);
           sprites.add(spriteNode.value?.toString() ?? "");
           spriteSpans.add(yamlSpan(file, spriteNode));
-          if (spriteNode.value == null) diagnostics.error(yamlSpan(file, nameNode), "Expression '$expression' has no sprite");
+          if (spriteNode.value == null) {
+            diagnostics.error(yamlSpan(file, nameNode), "Expression '$expression' has no sprite");
+          }
         });
       } else if (expressionsNode != null && expressionsNode.value != null) {
         diagnostics.error(yamlSpan(file, expressionsNode), "'expressions' must map names to sprite files");
@@ -219,7 +221,9 @@ class ChannelDef {
       }
       const known = {"name", "avatar", "status", "members", "owner"};
       for (final field in node.nodes.keys.cast<YamlNode>()) {
-        if (!known.contains(field.value)) diagnostics.error(yamlSpan(file, field), "Unknown thread field '${field.value}'");
+        if (!known.contains(field.value)) {
+          diagnostics.error(yamlSpan(file, field), "Unknown thread field '${field.value}'");
+        }
       }
       final name = config.localizedFromYaml(file, node.nodes["name"], diagnostics, "name");
       if (name == null) diagnostics.error(span, "Thread '$id' has no name");
@@ -239,18 +243,20 @@ class ChannelDef {
         diagnostics.error(yamlSpan(file, ownerNode), "'owner' must be a character name");
       }
       final avatarNode = node.nodes["avatar"];
-      channels.add(ChannelDef(
-        id: id,
-        span: span,
-        name: name,
-        avatar: avatarNode?.value?.toString(),
-        avatarSpan: avatarNode == null ? null : yamlSpan(file, avatarNode),
-        status: config.localizedFromYaml(file, node.nodes["status"], diagnostics, "status"),
-        members: members,
-        memberSpans: memberSpans,
-        owner: ownerNode?.value is String ? ownerNode!.value as String : null,
-        ownerSpan: ownerNode == null ? null : yamlSpan(file, ownerNode),
-      ));
+      channels.add(
+        ChannelDef(
+          id: id,
+          span: span,
+          name: name,
+          avatar: avatarNode?.value?.toString(),
+          avatarSpan: avatarNode == null ? null : yamlSpan(file, avatarNode),
+          status: config.localizedFromYaml(file, node.nodes["status"], diagnostics, "status"),
+          members: members,
+          memberSpans: memberSpans,
+          owner: ownerNode?.value is String ? ownerNode!.value as String : null,
+          ownerSpan: ownerNode == null ? null : yamlSpan(file, ownerNode),
+        ),
+      );
     });
     return channels;
   }
@@ -333,16 +339,18 @@ class ClueFile {
           diagnostics.error(yamlSpan(file, keyField), "'key' must be true or false");
         }
         final imageNode = node.nodes["image"];
-        clues.add(ClueDef(
-          id: id,
-          span: span,
-          title: title,
-          description: config.localizedFromYaml(file, node.nodes["description"], diagnostics, "description"),
-          image: imageNode?.value?.toString(),
-          imageSpan: imageNode == null ? null : yamlSpan(file, imageNode),
-          key: keyField?.value == true,
-          chapter: config.localizedFromYaml(file, node.nodes["chapter"], diagnostics, "chapter"),
-        ));
+        clues.add(
+          ClueDef(
+            id: id,
+            span: span,
+            title: title,
+            description: config.localizedFromYaml(file, node.nodes["description"], diagnostics, "description"),
+            image: imageNode?.value?.toString(),
+            imageSpan: imageNode == null ? null : yamlSpan(file, imageNode),
+            key: keyField?.value == true,
+            chapter: config.localizedFromYaml(file, node.nodes["chapter"], diagnostics, "chapter"),
+          ),
+        );
       });
     } else if (cluesNode != null && cluesNode.value != null) {
       diagnostics.error(yamlSpan(file, cluesNode), "'clues' must map clue ids to clues");

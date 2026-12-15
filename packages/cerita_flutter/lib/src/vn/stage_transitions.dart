@@ -8,8 +8,12 @@ import 'package:flutter/widgets.dart';
 /// With [keepOutgoing] the child stays as it is while [animation] runs in reverse, so in an
 /// [AnimatedSwitcher] only the incoming background animates over the outgoing one (a dissolve).
 /// `fade_black` still fades the outgoing child out first, then the incoming one in.
-Widget stageTransition(StageTransition transition, Animation<double> animation, Widget child,
-    {bool keepOutgoing = false}) {
+Widget stageTransition(
+  StageTransition transition,
+  Animation<double> animation,
+  Widget child, {
+  bool keepOutgoing = false,
+}) {
   if (transition == StageTransition.none) return child;
   return AnimatedBuilder(
     animation: animation,
@@ -24,13 +28,13 @@ Widget stageTransition(StageTransition transition, Animation<double> animation, 
         StageTransition.slideRight => _slide(Offset(1 - t, 0), t, child!),
         StageTransition.slideUp => _slide(Offset(0, 1 - t), t, child!),
         StageTransition.zoom => Opacity(
-            opacity: t,
-            child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
-          ),
+          opacity: t,
+          child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
+        ),
         StageTransition.wipeLeft || StageTransition.wipeRight => ClipRect(
-            clipper: _WipeClipper(t, fromLeft: transition == StageTransition.wipeLeft),
-            child: child,
-          ),
+          clipper: _WipeClipper(t, fromLeft: transition == StageTransition.wipeLeft),
+          child: child,
+        ),
         _ => Opacity(opacity: t, child: child),
       };
     },
@@ -38,9 +42,9 @@ Widget stageTransition(StageTransition transition, Animation<double> animation, 
 }
 
 Widget _slide(Offset offset, double t, Widget child) => FractionalTranslation(
-      translation: offset,
-      child: Opacity(opacity: min(1, t * 2), child: child),
-    );
+  translation: offset,
+  child: Opacity(opacity: min(1, t * 2), child: child),
+);
 
 /// Reveals [progress] of the width, from the left or the right edge.
 class _WipeClipper extends CustomClipper<Rect> {

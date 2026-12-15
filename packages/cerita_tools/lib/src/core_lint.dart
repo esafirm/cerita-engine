@@ -26,13 +26,11 @@ class CompiledStoryLoader extends core.EngineLoader {
 
   @override
   Future<core.EnginePackage> initialLoad() async => core.EnginePackage(
-        conversation: await loadConversation(core.Conversation.indexKey),
-        profiles: core.ProfileData.fromJson(_json("profiles.json")),
-        channels: files.containsKey("channels.json") ? core.Channel.listFromJson(_json("channels.json")) : const [],
-        clues: files.containsKey("clues.json")
-            ? core.ClueCatalog.fromJson(_json("clues.json"))
-            : core.ClueCatalog.empty,
-      );
+    conversation: await loadConversation(core.Conversation.indexKey),
+    profiles: core.ProfileData.fromJson(_json("profiles.json")),
+    channels: files.containsKey("channels.json") ? core.Channel.listFromJson(_json("channels.json")) : const [],
+    clues: files.containsKey("clues.json") ? core.ClueCatalog.fromJson(_json("clues.json")) : core.ClueCatalog.empty,
+  );
 
   @override
   Future<core.Conversation> loadConversation(String conversationId) async {
@@ -43,10 +41,10 @@ class CompiledStoryLoader extends core.EngineLoader {
 
   @override
   Future<List<String>> listConversationKeys() async => [
-        core.Conversation.indexKey,
-        for (final name in files.keys.toList()..sort())
-          if (name.startsWith("cvn_") && name.endsWith(".json")) name.substring(4, name.length - 5),
-      ];
+    core.Conversation.indexKey,
+    for (final name in files.keys.toList()..sort())
+      if (name.startsWith("cvn_") && name.endsWith(".json")) name.substring(4, name.length - 5),
+  ];
 }
 
 /// Fields that hold localized text (CE-01, data schema §5.1).
@@ -79,7 +77,13 @@ Future<Diagnostics> lintCompiled(StoryProject project, Map<String, String> compi
   final loader = CompiledStoryLoader(decoded);
   final linter = core.StoryLinter(
     loader,
-    config: const core.LoaderConfig(storyDir: ".", musicDir: "music", spritesDir: "sprites", bgDir: "bg", mediaDir: "media"),
+    config: const core.LoaderConfig(
+      storyDir: ".",
+      musicDir: "music",
+      spritesDir: "sprites",
+      bgDir: "bg",
+      mediaDir: "media",
+    ),
     assetExists: files == null ? null : (path) => _assetExists(project, files, path),
     customSteps: project.config.customSteps,
     customStepsHint: "List it in custom_steps in cerita.yaml",
@@ -164,9 +168,9 @@ SourceSpan _locateProfile(Cast cast, String message) {
 /// effect or a stage action. The compiler writes them in script order, so JSON indexes match. Null for the item.
 SourceSpan? _locatePart(ItemNode item, List<Object> path) {
   SourceSpan? effect(List<EffectNode> effects, List<Object> rest) => switch (rest) {
-        ["effects", final int at, ...] when at < effects.length => effects[at].span,
-        _ => null,
-      };
+    ["effects", final int at, ...] when at < effects.length => effects[at].span,
+    _ => null,
+  };
   return switch ((item, path)) {
     (final EvidenceItem evidence, ["responses", final int at, ...final rest]) when at < evidence.responses.length =>
       _locateAnswer(evidence.responses.elementAt(at), rest),
@@ -190,15 +194,15 @@ SourceSpan? _locatePart(ItemNode item, List<Object> path) {
 
 /// A custom step's outcome or fallback: its target line, an effect line, its reply, or its `?` line.
 SourceSpan _locateOutcome(CustomOutcomeNode outcome, List<Object> rest) => switch (rest) {
-      ["target", ...] => outcome.target?.span ?? outcome.span,
-      ["effects", final int at, ...] when at < outcome.effects.length => outcome.effects[at].span,
-      ["reply", ...] => outcome.texts["reply"]?.span ?? outcome.span,
-      _ => outcome.span,
-    };
+  ["target", ...] => outcome.target?.span ?? outcome.span,
+  ["effects", final int at, ...] when at < outcome.effects.length => outcome.effects[at].span,
+  ["reply", ...] => outcome.texts["reply"]?.span ?? outcome.span,
+  _ => outcome.span,
+};
 
 /// An evidence response or outcome: its target line, an effect line, or its `?` line.
 SourceSpan _locateAnswer(OptionNode answer, List<Object> rest) => switch (rest) {
-      ["target", ...] => answer.target?.span ?? answer.span,
-      ["effects", final int at, ...] when at < answer.effects.length => answer.effects[at].span,
-      _ => answer.span,
-    };
+  ["target", ...] => answer.target?.span ?? answer.span,
+  ["effects", final int at, ...] when at < answer.effects.length => answer.effects[at].span,
+  _ => answer.span,
+};

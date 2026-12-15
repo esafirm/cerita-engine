@@ -27,8 +27,10 @@ class TextMarkup {
       final text = buffer.toString();
       buffer.clear();
       // Merges with the previous run when an unknown tag split it.
-      if (tokens.lastOrNull case MarkupText(text: final previous, style: final previousStyle)
-          when previousStyle == style) {
+      if (tokens.lastOrNull case MarkupText(
+        text: final previous,
+        style: final previousStyle,
+      ) when previousStyle == style) {
         tokens[tokens.length - 1] = MarkupText(previous + text, style);
       } else {
         tokens.add(MarkupText(text, style));
@@ -107,13 +109,13 @@ class TextMarkup {
       "wave" when value == null => style.copyWith(effect: MarkupEffect.wave),
       "color" when trimmed != null && _hexColor.hasMatch(trimmed) => style.copyWith(color: trimmed),
       "size" when trimmed != null => switch (double.tryParse(trimmed)) {
-          final n? when n > 0 => style.copyWith(size: n),
-          _ => null,
-        },
+        final n? when n > 0 => style.copyWith(size: n),
+        _ => null,
+      },
       "speed" when trimmed != null => switch (double.tryParse(trimmed)) {
-          final n? when n > 0 => style.copyWith(speed: n),
-          _ => null,
-        },
+        final n? when n > 0 => style.copyWith(speed: n),
+        _ => null,
+      },
       _ => null,
     };
   }
@@ -201,17 +203,16 @@ class MarkupStyle {
     double? size,
     MarkupEffect? effect,
     double? speed,
-  }) =>
-      MarkupStyle(
-        bold: bold ?? this.bold,
-        italic: italic ?? this.italic,
-        underline: underline ?? this.underline,
-        strike: strike ?? this.strike,
-        color: color ?? this.color,
-        size: size ?? this.size,
-        effect: effect ?? this.effect,
-        speed: speed ?? this.speed,
-      );
+  }) => MarkupStyle(
+    bold: bold ?? this.bold,
+    italic: italic ?? this.italic,
+    underline: underline ?? this.underline,
+    strike: strike ?? this.strike,
+    color: color ?? this.color,
+    size: size ?? this.size,
+    effect: effect ?? this.effect,
+    speed: speed ?? this.speed,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -229,14 +230,6 @@ class MarkupStyle {
   int get hashCode => Object.hash(bold, italic, underline, strike, color, size, effect, speed);
 
   @override
-  String toString() => "MarkupStyle(${[
-        if (bold) "b",
-        if (italic) "i",
-        if (underline) "u",
-        if (strike) "s",
-        if (color != null) "color=$color",
-        if (size != 1) "size=$size",
-        if (effect != MarkupEffect.none) effect.name,
-        if (speed != 1) "speed=$speed",
-      ].join(",")})";
+  String toString() =>
+      "MarkupStyle(${[if (bold) "b", if (italic) "i", if (underline) "u", if (strike) "s", if (color != null) "color=$color", if (size != 1) "size=$size", if (effect != MarkupEffect.none) effect.name, if (speed != 1) "speed=$speed"].join(",")})";
 }

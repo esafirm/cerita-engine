@@ -10,8 +10,8 @@ class WaitItemType extends ItemType {
   final String? notificationText;
 
   WaitItemType.fromJson(super.json, {Localizer localizer = const Localizer()})
-      : durationMs = (json["duration_ms"] as num? ?? 0).toInt(),
-        notificationText = localizer.json(json["notification_text"]);
+    : durationMs = (json["duration_ms"] as num? ?? 0).toInt(),
+      notificationText = localizer.json(json["notification_text"]);
 
   @override
   String getType() => type;

@@ -7,13 +7,16 @@ import 'support.dart';
 
 /// The INPUT a one-statement `input` line compiles to, or the errors.
 Object _input(String header) {
-  final result = compileStory(story({
-    "a.cerita": """
+  final result = compileStory(
+    story({
+      "a.cerita":
+          """
 @conversation index
 $header
   en: Enter the four-digit code.
 """,
-  }));
+    }),
+  );
   final errors = result.diagnostics.sorted().where((d) => d.severity == Severity.error).map((d) => d.format());
   if (errors.isNotEmpty) return errors.toList();
   final json = jsonDecode(result.files["index.json"]!) as Map<String, dynamic>;
@@ -48,10 +51,14 @@ void main() {
   test('reports bad keyboards and lengths', () {
     expect(_input("input CODE keyboard=pin"), ["a.cerita:2: error: Unknown keyboard 'pin'. Use text, digits"]);
     expect(_input("input CODE length=0"), ["a.cerita:2: error: length must be a whole number from 1, not '0'"]);
-    expect(_input("input CODE max_length=four"),
-        ["a.cerita:2: error: max_length must be a whole number from 1, not 'four'"]);
-    expect(_input("input CODE min_length=6 max_length=4"), ["a.cerita:2: error: min_length (6) is more than max_length (4)"]);
-    expect(_input("input CODE length=4 max_length=6"),
-        ["a.cerita:2: error: Use length= or min_length= and max_length=, not both"]);
+    expect(_input("input CODE max_length=four"), [
+      "a.cerita:2: error: max_length must be a whole number from 1, not 'four'",
+    ]);
+    expect(_input("input CODE min_length=6 max_length=4"), [
+      "a.cerita:2: error: min_length (6) is more than max_length (4)",
+    ]);
+    expect(_input("input CODE length=4 max_length=6"), [
+      "a.cerita:2: error: Use length= or min_length= and max_length=, not both",
+    ]);
   });
 }

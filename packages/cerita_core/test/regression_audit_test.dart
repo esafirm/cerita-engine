@@ -12,10 +12,10 @@ class _MapLoader extends EngineLoader {
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
-        profiles: ProfileData.fromJson({"profiles": profiles}),
-        channels: Channel.listFromJson({"channels": channels}),
-        conversation: await loadConversation(Conversation.indexKey),
-      );
+    profiles: ProfileData.fromJson({"profiles": profiles}),
+    channels: Channel.listFromJson({"channels": channels}),
+    conversation: await loadConversation(Conversation.indexKey),
+  );
 
   @override
   Future<Conversation> loadConversation(String conversationId) async =>
@@ -74,25 +74,27 @@ void main() {
 
   group('RealFsseEngine & StageState fixes', () {
     test('BRANCH applies item effects before branching', () async {
-      final engine = RealFsseEngine(_MapLoader({
-        "index": {
-          "conversation_id": "index",
-          "conversations": [
-            {
-              "type": "BRANCH",
-              "effects": [
-                {"variable": "flag", "op": "set", "value": true},
-              ],
-              "branches": [
-                {"condition": "flag == true", "target": "#yes"},
-              ],
-              "fallback_target": "#no",
-            },
-            {"type": "TEXT", "id": "yes", "text": "Took yes"},
-            {"type": "TEXT", "id": "no", "text": "Took no"},
-          ],
-        },
-      }));
+      final engine = RealFsseEngine(
+        _MapLoader({
+          "index": {
+            "conversation_id": "index",
+            "conversations": [
+              {
+                "type": "BRANCH",
+                "effects": [
+                  {"variable": "flag", "op": "set", "value": true},
+                ],
+                "branches": [
+                  {"condition": "flag == true", "target": "#yes"},
+                ],
+                "fallback_target": "#no",
+              },
+              {"type": "TEXT", "id": "yes", "text": "Took yes"},
+              {"type": "TEXT", "id": "no", "text": "Took no"},
+            ],
+          },
+        }),
+      );
       await engine.start();
       final item = await engine.next();
       expect(item.getText(), "Took yes");
@@ -150,11 +152,17 @@ void main() {
       stage.apply(const BackgroundAction("bg_b.png"));
 
       // Entering a scene with bg_b.png matches the current stage background, so sprites stay.
-      stage.enterScene(const Scene(mode: SceneMode.vn, background: "bg_b.png"), previous: sceneA);
+      stage.enterScene(
+        const Scene(mode: SceneMode.vn, background: "bg_b.png"),
+        previous: sceneA,
+      );
       expect(stage.sprites, isNotEmpty);
 
       // Entering a scene with bg_a.png differs from current stage background (bg_b.png), so sprites clear.
-      stage.enterScene(sceneA, previous: const Scene(mode: SceneMode.vn, background: "bg_b.png"));
+      stage.enterScene(
+        sceneA,
+        previous: const Scene(mode: SceneMode.vn, background: "bg_b.png"),
+      );
       expect(stage.sprites, isEmpty);
     });
   });
@@ -205,11 +213,7 @@ void main() {
                 "type": "TEXT",
                 "text": {"id": "Halo {{MISSING_VAR}}", "en": "Hi {badtag}"},
               },
-              {
-                "type": "INPUT",
-                "text": "Name?",
-                "variable": "meta.flag.nope",
-              },
+              {"type": "INPUT", "text": "Name?", "variable": "meta.flag.nope"},
               {
                 "type": "STAGE",
                 "actions": [
@@ -222,10 +226,19 @@ void main() {
           },
         },
         profiles: [
-          {"id": "nora", "name": "Nora", "sprites": ["n.png"]},
+          {
+            "id": "nora",
+            "name": "Nora",
+            "sprites": ["n.png"],
+          },
         ],
         channels: [
-          {"id": "c1", "name": "C1", "avatar": "missing_avatar.png", "members": ["nora"]},
+          {
+            "id": "c1",
+            "name": "C1",
+            "avatar": "missing_avatar.png",
+            "members": ["nora"],
+          },
         ],
       );
       final issues = await StoryLinter(loader, assetExists: (_) => false).lint();
@@ -371,9 +384,7 @@ void main() {
           ],
         },
       };
-      final engine = RealFsseEngine(
-        _ClearTrackingLoader(files, onClear: () => cleared++),
-      );
+      final engine = RealFsseEngine(_ClearTrackingLoader(files, onClear: () => cleared++));
       expect((await engine.next()).getText(), "Old");
       files["index"] = {
         "conversation_id": "index",
@@ -390,11 +401,7 @@ void main() {
       final loader = _MapLoader({
         "index": {
           "conversation_id": "index",
-          "scene": {
-            "mode": "CALL",
-            "stay": "Wait {{NEVER_READ}}",
-            "status": "Status {literal}",
-          },
+          "scene": {"mode": "CALL", "stay": "Wait {{NEVER_READ}}", "status": "Status {literal}"},
           "conversations": [
             {
               "type": "STAGE",

@@ -20,8 +20,10 @@ const _secretEnding = "end_10_off_the_record";
 
 void _log(CoverageReport report, String name) {
   final s = report.search;
-  print("$name: ${s.points} points, ${s.runs} runs, ${s.elapsed}, endings at ${s.allEndingsAt}, "
-      "everything at ${s.everythingAt}");
+  print(
+    "$name: ${s.points} points, ${s.runs} runs, ${s.elapsed}, endings at ${s.allEndingsAt}, "
+    "everything at ${s.everythingAt}",
+  );
 }
 
 void main() {

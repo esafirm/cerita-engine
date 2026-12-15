@@ -64,23 +64,23 @@ class SaveSlot {
   });
 
   SaveSlot copyWith({int? slotId}) => SaveSlot(
-        slotId: slotId ?? this.slotId,
-        conversationKey: conversationKey,
-        dialogIndex: dialogIndex,
-        dataMap: dataMap,
-        history: history,
-        updatedAt: DateTime.now(),
-        callStack: callStack,
-        chosen: chosen,
-        stage: stage,
-        scene: scene,
-        rollback: rollback,
-        viewedClues: viewedClues,
-        evidenceTries: evidenceTries,
-        playthrough: playthrough,
-        chapter: chapter,
-        title: title,
-      );
+    slotId: slotId ?? this.slotId,
+    conversationKey: conversationKey,
+    dialogIndex: dialogIndex,
+    dataMap: dataMap,
+    history: history,
+    updatedAt: DateTime.now(),
+    callStack: callStack,
+    chosen: chosen,
+    stage: stage,
+    scene: scene,
+    rollback: rollback,
+    viewedClues: viewedClues,
+    evidenceTries: evidenceTries,
+    playthrough: playthrough,
+    chapter: chapter,
+    title: title,
+  );
 
   factory SaveSlot.fromJson(Map<String, dynamic> json) {
     return SaveSlot(
@@ -112,28 +112,29 @@ class SaveSlot {
   }
 
   Map<String, dynamic> toJson() => {
-        "slot_id": slotId,
-        "conversation_key": conversationKey,
-        "dialog_index": dialogIndex,
-        "data_map": dataMap,
-        "history": history.map((e) => e.toJson()).toList(),
-        "updated_at": updatedAt.toIso8601String(),
-        if (callStack.isNotEmpty) "call_stack": callStack.map((e) => e.toJson()).toList(),
-        if (chosen.isNotEmpty) "chosen": chosen.toList(),
-        if (stage != null) "stage": stage!.toJson(),
-        if (scene != null) "scene": scene!.toJson(),
-        if (rollback != null) "rollback": rollback!.toJson(),
-        if (viewedClues != null) "viewed_clues": viewedClues!.toList(),
-        if (evidenceTries.isNotEmpty) "evidence_tries": evidenceTries,
-        if (playthrough != null) "playthrough": playthrough!.toJson(),
-        if (chapter != null) "chapter": chapter!.toJson(),
-        if (title != null) "title": title!.toJson(),
-      };
+    "slot_id": slotId,
+    "conversation_key": conversationKey,
+    "dialog_index": dialogIndex,
+    "data_map": dataMap,
+    "history": history.map((e) => e.toJson()).toList(),
+    "updated_at": updatedAt.toIso8601String(),
+    if (callStack.isNotEmpty) "call_stack": callStack.map((e) => e.toJson()).toList(),
+    if (chosen.isNotEmpty) "chosen": chosen.toList(),
+    if (stage != null) "stage": stage!.toJson(),
+    if (scene != null) "scene": scene!.toJson(),
+    if (rollback != null) "rollback": rollback!.toJson(),
+    if (viewedClues != null) "viewed_clues": viewedClues!.toList(),
+    if (evidenceTries.isNotEmpty) "evidence_tries": evidenceTries,
+    if (playthrough != null) "playthrough": playthrough!.toJson(),
+    if (chapter != null) "chapter": chapter!.toJson(),
+    if (title != null) "title": title!.toJson(),
+  };
 }
 
 /// Reads the `evidence_tries` map of a save or rollback frame.
-Map<String, int> evidenceTriesFromJson(Object? json) =>
-    {for (final MapEntry(:key, :value) in (json as Map? ?? const {}).entries) key.toString(): (value as num).toInt()};
+Map<String, int> evidenceTriesFromJson(Object? json) => {
+  for (final MapEntry(:key, :value) in (json as Map? ?? const {}).entries) key.toString(): (value as num).toInt(),
+};
 
 /// Where a `RETURN` continues: item [dialogIndex] of [conversationKey].
 class CallFrame {
@@ -162,10 +163,10 @@ class PlaythroughInfo {
   const PlaythroughInfo(this.id, {this.modified = false, this.chapter});
 
   factory PlaythroughInfo.fromJson(Map<String, dynamic> json) => PlaythroughInfo(
-        json["id"] as String,
-        modified: json["modified"] as bool? ?? false,
-        chapter: json["chapter"] as String?,
-      );
+    json["id"] as String,
+    modified: json["modified"] as bool? ?? false,
+    chapter: json["chapter"] as String?,
+  );
 
   Map<String, dynamic> toJson() => {"id": id, if (modified) "modified": true, if (chapter != null) "chapter": chapter};
 }
