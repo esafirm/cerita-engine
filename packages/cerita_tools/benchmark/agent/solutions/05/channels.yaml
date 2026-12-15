@@ -1,0 +1,11 @@
+thread_bayu:
+  name: Bayu
+  avatar: assets/story/sprites/bayu_avatar.png
+  status: terakhir dilihat kemarin
+  members: [bayu]
+
+thread_group:
+  name: Cari Bayu
+  avatar: assets/story/sprites/sari_avatar.png
+  status: 2 anggota
+  members: [sari, bayu]

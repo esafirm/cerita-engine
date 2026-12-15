@@ -1,0 +1,27 @@
+# Prologue at the harbor.
+@conversation index chapter="Prolog" chapter.en="Prologue" title="Dermaga" title.en="The Pier" checkpoint
+@scene VN bg=bg_pier_dusk.webp music=bgm_harbor.mp3 day=1 time=18:10
+
+narration
+  id: Pelabuhan Muara Angke, menjelang magrib.
+  en: Muara Angke harbor, just before dusk.
+sari:worried [left]
+  id: Kapal terakhir udah berangkat. Bayu nggak ada di dalamnya.
+  en: The last ferry has left. Bayu wasn't on it.
+  +trust_sari 1
+sari:neutral [left]
+  id: Kamu mau bantu aku cari dia?
+  en: Will you help me find him?
+
+choice HELP by=sari
+  id: Apa jawabmu?
+  en: What do you say?
+? Tentu. Ayo cari. | Of course. Let's look.
+  value yes
+  +trust_sari 2
+  clue ferry_ticket
+  -> d1_chat
+? Aku sibuk malam ini. | I'm busy tonight.
+  value no
+  -trust_sari 2
+  -> endings#alone

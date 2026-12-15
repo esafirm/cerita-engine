@@ -1700,3 +1700,68 @@ Both are Done. What was left, and the calls made finishing it:
   most values in the keys of every 16th new point, at most 10,000 values kept per name. Sampling keeps the cost out
   of the full search. Counting every point would add work to all 1.9 million Seawall points for a hint that only
   shows when the cap is hit.
+
+## CE-12 is authoring with agents, not editor support
+
+*2026-12-15. PRD [CE-12](../specs/backlog/12-agent-authoring.md).*
+
+CE-12 was first drafted as editor support for `.cerita`: colors, live lint problems and go to definition in VS
+Code and other editors. The author now writes most scripts by directing AI agents and rarely uses VS Code, so
+those features would help a way of working the author has left. CE-12 was rewritten for agents: a short guide
+that ships with the tools, `lint --json` with suggestions, and a lookup command.
+
+- **Why not move to an existing language** (Yarn Spinner, Ink, Ren'Py) for their editor tools? Their checkers
+  know none of Cerita's scenes, clues, gates or custom steps, and all three keep translations apart from the line,
+  while `.cerita` writes both languages side by side (CE-01). Moving would mean a new parser and rewriting
+  Seawall's 6,227 lines, mostly for colors. `.cerita` already has a statement for every engine item, and 43% of
+  Seawall's lines are the story's own text, so it stays.
+- **Editor support is parked in Ideas.** It can reuse CE-12's lookup if a human editor becomes the main way of
+  writing again.
+
+## CE-12 benchmark
+
+*2026-12-15. PRD [CE-12](../specs/backlog/12-agent-authoring.md) §5,
+[benchmark](../packages/cerita_tools/benchmark/agent/README.md).*
+
+The 10 tasks from §5 now exist as a benchmark in `cerita_tools`: a small bilingual story ("Ferry Night"), one
+prompt per task, one reference solution per task, and a scorer.
+
+- **A run passes when lint is clean and the task's checks hold.** Lint alone would pass an agent that changed
+  nothing. The checks read the compiled JSON, not the script text, so any way of writing the same thing passes,
+  and conditions accept equal forms such as `>= 3` and `> 2`.
+- **The first attempt runs no commands.** If the agent could run lint itself it would loop until clean, and the
+  score would show how patient it is, not what it knows. The harness runs lint and sends the problems back once,
+  which is the "one round of fixes" in §5.
+- **The baseline points the agent at the full specification.** That is what an agent has in a story repository
+  today. The guide condition swaps that line for the guide command, so the two runs differ in one thing only.
+- **A test keeps the set fair:** each reference solution passes its own task, and the untouched story fails
+  every task.
+
+## CE-12 baseline measured
+
+*2026-12-15. [Benchmark results](../packages/cerita_tools/benchmark/agent/README.md#results).*
+
+Without a guide, pointed at the full specification, Claude Code and Codex each passed 9 of 10 tasks on the first
+attempt. Every attempt did what the task asked. Both failed task 06 the same way: an `input` with
+`default=Raka` and no `default.en`. Lint said only "Missing 'en' text" on a line whose prompt already had `en`
+text. After that message Claude added `default.en`, and Codex reworded the prompt instead and still failed.
+
+The baseline already meets the target §5 set for the guide (8 of 10 first, 10 of 10 after one fix, missed only by
+Codex's fix). The specification is 550 lines, close to the guide's 400 line limit. So on these tasks the guide
+has little room to help, and the failure that did happen is a lint message problem, which 10.3 covers. The PRD's
+priorities are open for review before any CE-12 code is written.
+
+## CE-12 rescoped to lint messages first
+
+*2026-12-15. PRD [CE-12](../specs/backlog/12-agent-authoring.md) D8.*
+
+After the baseline, CE-12 leads with clear lint messages (10.1): every error and warning names the statement and
+attribute it is about, and the fix when there is a usual one. `lint --json`, suggestions and lookup stay Musts.
+The agent guide moves from Must to Could (10.6).
+
+- **Why not keep the guide?** The baseline met the guide's own target without it, and the one failure came from
+  a vague message that a guide would not have fixed. With a 550 line specification, a 400 line guide saves little.
+- **When would it come back?** Only if a harder task set (vague asks on Seawall, across files) shows
+  first-attempt failures that clearer messages and suggestions don't fix.
+- **New target:** both agents pass all 10 tasks within one fix round, and first attempts stay at 9 of 10 or
+  better.

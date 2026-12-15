@@ -1,0 +1,20 @@
+sari:
+  id: 5a1001
+  name: Sari
+  handle: "@sari.laut"
+  bio: Nunggu kapal pagi.
+  avatar: assets/story/sprites/sari_avatar.png
+  expressions:
+    neutral: sari_neutral.png
+    worried: sari_worried.png
+
+bayu:
+  id: 5a1002
+  name: Bayu
+  handle: "@bayu_angke"
+  bio: Jangan cari.
+  avatar: assets/story/sprites/bayu_avatar.png
+  expressions:
+    neutral: bayu_neutral.png
+    angry: bayu_angry.png
+    tired: bayu_tired.png

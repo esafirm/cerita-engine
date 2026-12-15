@@ -1,0 +1,36 @@
+# Day 1: Bayu answers the player's messages.
+@conversation d1_chat chapter="Hari 1" chapter.en="Day 1" title="Pesan Bayu" title.en="Bayu's Messages" checkpoint
+@scene CHAT channel=thread_bayu day=1 time=21:30
+
+timestamp
+  id: Hari 1, 21.30
+  en: Day 1, 9:30 PM
+bayu:angry typing=1.5s
+  id: jangan cari aku.
+  en: don't look for me.
+bayu:tired typing=2s
+  id: aku cuma butuh waktu.
+  en: i just need time.
+player
+  id: Sari khawatir banget.
+  en: Sari is really worried.
+
+choice REPLY by=bayu timeout=8s
+  id: Bayu nunggu jawabanmu.
+  en: Bayu is waiting for your answer.
+? Kami tunggu kamu. | We'll wait for you.
+  value wait
+  +trust_sari 1
+? Pulang sekarang! | Come home now!
+  value now
+  -trust_sari 1
+? ... | ... [default] [silent]
+  value silent
+media IMAGE photo_torn_map.png by=bayu unlock=photo_torn_map typing=2s
+  id: kalau mau tahu, ini petanya.
+  en: if you want to know, here's the map.
+  clue torn_map
+
+branch
+  if trust_sari >= 2 -> endings#home
+  -> endings#alone

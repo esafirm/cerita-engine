@@ -1,0 +1,4 @@
+# Ferry Night, the story the CE-12 agent benchmark starts every task from (see ../README.md).
+source_locale: id
+locales: [id, en]
+custom_steps: [lock_screen]

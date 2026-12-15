@@ -1,0 +1,21 @@
+# Day 2: the group chat.
+@conversation d2_group chapter="Hari 2" chapter.en="Day 2" title="Cari Bayu" title.en="Find Bayu"
+@scene CHAT channel=thread_group day=2 time=07:00
+
+timestamp
+  id: Hari 2, 07.00
+  en: Day 2, 7:00 AM
+sari typing=1.5s
+  id: Bayu, kamu pulang hari ini?
+  en: Bayu, are you coming home today?
+player
+  id: Aku tunggu di dermaga.
+  en: I'll wait at the pier.
+media IMAGE photo_pier.png by=sari unlock=photo_pier typing=2s
+  id: ini dermaganya pagi ini.
+  en: this is the pier this morning.
+bayu:tired typing=2s
+  id: otw.
+  en: on my way.
+
+-> endings#home

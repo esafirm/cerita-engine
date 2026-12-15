@@ -1,0 +1,5 @@
+thread_bayu:
+  name: Bayu
+  avatar: assets/story/sprites/bayu_avatar.png
+  status: terakhir dilihat kemarin
+  members: [bayu]

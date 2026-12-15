@@ -1,0 +1,18 @@
+# Both endings.
+@conversation endings chapter="Akhir" chapter.en="Endings" title="Akhir" title.en="Endings"
+
+ending end_01_home GOOD label=home
+  id: Pulang
+  en: Home
+  summary id: Sari dan Bayu pulang bersama dengan kapal pagi.
+  summary en: Sari and Bayu took the morning ferry home together.
+ending end_02_alone BAD label=alone
+  id: Sendirian
+  en: Alone
+  summary id: Sari menunggu di dermaga sampai pagi. Bayu tidak datang.
+  summary en: Sari waited at the pier until morning. Bayu never came.
+ending end_03_lost BAD label=lost
+  id: Tersesat
+  en: Lost
+  summary id: Sari naik kapal yang salah dan tidak pernah menemukan Bayu.
+  summary en: Sari took the wrong boat and never found Bayu.

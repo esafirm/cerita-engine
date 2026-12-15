@@ -1,0 +1,14 @@
+# Day 1: Bayu calls.
+@conversation d1_call chapter="Hari 1" chapter.en="Day 1" title="Telepon Bayu" title.en="Bayu Calls"
+@scene CALL channel=thread_bayu ring=sfx_ring.mp3 hangup=endings#alone day=1 time=22:10
+
+bayu:tired
+  id: Aku di Pulau Pari.
+  en: I'm on Pulau Pari.
+bayu
+  id: Aku pulang kalau Sari masih mau aku pulang.
+  en: I'll come back if Sari still wants me to.
+
+branch
+  if trust_sari >= 2 -> endings#home
+  -> endings#alone

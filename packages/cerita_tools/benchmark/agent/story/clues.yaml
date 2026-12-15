@@ -1,0 +1,8 @@
+clues:
+  ferry_ticket:
+    title: Tiket kapal
+    description: Tiket kapal pagi atas nama Bayu, belum dipakai.
+    key: true
+  torn_map:
+    title: Peta sobek
+    description: Separuh peta Kepulauan Seribu dengan satu pulau dilingkari.
