@@ -418,7 +418,8 @@ no event carries text the player typed or a value stored from them (§11.5).
 | `StoryPosition` | `conversation` key, item `index`, and `label` (the item's `id`) when it has one |
 
 `RealFsseEngine.observers` is null by default, so headless runs (the admin unlocker, route coverage, tests) send
-nothing unless a test gives it a `StoryObservers`. `RealFsseEngine.report(type, data)` lets the Flutter layer send
+nothing unless a test gives it a `StoryObservers`. A `fork()` (authoring tools §6.2) never copies the observers, so a
+fork sends nothing either. `RealFsseEngine.report(type, data)` lets the Flutter layer send
 its own events (§11.3, player events) through the same envelope. `RealFsseEngine.position` is the envelope's `at`
 for the current state.
 

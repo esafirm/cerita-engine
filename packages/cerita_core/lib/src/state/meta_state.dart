@@ -41,6 +41,19 @@ class GlobalMetaState {
         rememberedFacts = rememberedFacts ?? {},
         heardMusic = heardMusic ?? {};
 
+  /// A copy whose sets and maps can change without touching this one. [seenItems] is left empty with
+  /// [withSeenItems] false, for headless runs that never read it.
+  GlobalMetaState copy({bool withSeenItems = true}) => GlobalMetaState(
+        unlockedMediaIds: {...unlockedMediaIds},
+        unlockedEndingIds: {...unlockedEndingIds},
+        unlockedCheckpoints: {...unlockedCheckpoints},
+        seenItems: withSeenItems ? {...seenItems} : {},
+        chosenChoices: {...chosenChoices},
+        persistent: {...persistent},
+        rememberedFacts: {...rememberedFacts},
+        heardMusic: {...heardMusic},
+      );
+
   factory GlobalMetaState.fromJson(Map<String, dynamic> json) {
     Set<String> stringSet(String key) => (json[key] as List<dynamic>? ?? const []).map((e) => e.toString()).toSet();
     final checkpoints = Map<String, dynamic>.from(json["unlocked_checkpoints"] as Map? ?? const {});

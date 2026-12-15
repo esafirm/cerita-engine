@@ -75,6 +75,26 @@ void main() {
     expect(jsonDecode(stdout), isEmpty);
   });
 
+  test('coverage names script lines and fails --strict on what is not reached', () async {
+    final (code, stdout, _) = await _run(["coverage", wrongNumberDir]);
+    expect(code, exitOk);
+    expect(stdout, contains("Endings (4 of 4 reached)"));
+    expect(stdout, contains("scripts/01_prologue.cerita:20 leave blank"));
+
+    final (jsonCode, json, _) = await _run(["coverage", "--json", "--quick", wrongNumberDir]);
+    expect(jsonCode, exitOk);
+    expect((jsonDecode(json) as Map)["search"]["stopped_early"], isTrue);
+
+    final (strictCode, _, stderr) = await _run(["coverage", "--strict", "--max-states", "2", wrongNumberDir]);
+    expect(strictCode, exitProblems);
+    expect(stderr, contains("strict: ending"));
+
+    expect((await _run(["coverage", "--runs", "0", wrongNumberDir])).$1, exitUsage);
+    expect((await _run(["coverage", "--locale", "fr", wrongNumberDir])).$1, exitUsage);
+    // The fixture has no 'out' folder for route tests to replay.
+    expect((await _run(["coverage", "--routes", temp.path, wrongNumberDir])).$1, exitUsage);
+  });
+
   test('usage errors exit with 64', () async {
     expect((await _run(["lint"])).$1, exitUsage);
     expect((await _run(["nope"])).$1, exitUsage);

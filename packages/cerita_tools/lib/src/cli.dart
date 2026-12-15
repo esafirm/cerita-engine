@@ -2,10 +2,13 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
+import 'package:cerita_core/coverage.dart';
+import 'package:cerita_core/io.dart' show coverageExitCode, coverageOptions, writeRouteTests;
 import 'package:path/path.dart' as p;
 
 import 'assets.dart';
 import 'compiler.dart';
+import 'core_lint.dart';
 import 'diagnostics.dart';
 import 'linter.dart';
 import 'project.dart';
@@ -30,7 +33,8 @@ class CeritaCli {
       ..addCommand(_LintCommand(this))
       ..addCommand(_StatsCommand(this))
       ..addCommand(_TtsManifestCommand(this))
-      ..addCommand(_AssetsCommand(this));
+      ..addCommand(_AssetsCommand(this))
+      ..addCommand(_CoverageCommand(this));
     try {
       return await runner.run(args) ?? exitOk;
     } on UsageException catch (e) {
@@ -314,5 +318,70 @@ class _AssetsCommand extends _StoryCommand {
     }
     out.writeln("${missing.length} missing");
     return exitOk;
+  }
+}
+
+class _CoverageCommand extends _StoryCommand {
+  @override
+  final name = "coverage";
+  @override
+  final description = "Play every route of a story and report what no route reaches (route coverage).";
+  @override
+  String get invocation => "cerita_tools coverage <story>";
+
+  _CoverageCommand(super.cli) {
+    argParser
+      ..addOption("runs", help: "Most runs in a chain. Memory earned in the last run starts no further run.", defaultsTo: "3")
+      ..addOption("max-states", help: "State cap. Reaching it makes what is left undetermined.", defaultsTo: "5000000")
+      ..addOption("random-limit", help: "Most values tried for one random() roll. A wider roll is sampled.", defaultsTo: "12")
+      ..addOption("locale", help: "The language default values and choice values are read in. Default: the source locale.")
+      ..addFlag("quick", negatable: false, help: "Stop once every ending, clue and story-awarded gallery item is reached.")
+      ..addFlag("strict", negatable: false, help: "Exit with 1 on anything not reached, or a route that stops without an ending.")
+      ..addFlag("json", negatable: false, help: "Print the report as JSON.")
+      ..addOption("routes", help: "Write a route test for each item reached to this folder. Needs 'out' in cerita.yaml.");
+  }
+
+  @override
+  Future<int> run() async {
+    final root = storyDir();
+    final project = load(root, loadAssets: false);
+    final locale = args.option("locale");
+    if (locale != null && !project.config.locales.contains(locale)) {
+      usageException("Unknown locale '$locale'. The story's locales are ${project.config.locales.join(", ")}");
+    }
+    final routes = args.option("routes");
+    if (routes != null && project.config.out == null) {
+      usageException("--routes needs 'out' in cerita.yaml: route tests replay the compiled story from there");
+    }
+    final CoverageOptions options;
+    try {
+      options = coverageOptions(
+        {for (final flag in ["runs", "max-states", "random-limit", "locale"]) "--$flag": args.option(flag)},
+        {for (final flag in ["quick"]) if (args.flag(flag)) "--$flag"},
+        progress: err.writeln,
+      );
+    } on FormatException catch (error) {
+      usageException(error.message);
+    }
+    final compiled = compileStory(project);
+    if (!compiled.ok) {
+      report(root, compiled.diagnostics);
+      return exitProblems;
+    }
+    final result = await RouteCoverage(CompiledStoryLoader.fromCompiled(compiled.files), options).run();
+    out.write(args.flag("json") ? result.toJsonString() : result.format(locate: (place) => locate(root, project, place)));
+    if (routes != null) {
+      final file = writeRouteTests(result, routes, story: p.normalize(p.join(root, project.config.out!)));
+      err.writeln("Wrote ${result.goals.where((entry) => entry.reached).length} route tests to ${file.path}.");
+    }
+    return coverageExitCode(result, strict: args.flag("strict"), err: err);
+  }
+
+  /// The script line of a coverage place: its item, else its conversation, else the place as the engine names it.
+  String locate(String root, StoryProject project, CoveragePlace place) {
+    final conversation = project.conversationsByKey[place.key];
+    if (conversation == null) return "$place";
+    final span = place.index < conversation.items.length ? conversation.items[place.index].span : conversation.span;
+    return "${display(root, span.file)}:${span.line}";
   }
 }

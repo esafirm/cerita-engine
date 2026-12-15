@@ -1481,6 +1481,48 @@ in 0.4 to 1.2 seconds, and replayed it from a fresh New game.
   is the check for routes that stop without an ending and the list of unreached options. The PRD's D2, D3 and §5
   were reworded the same day to match what was measured, with 30 minutes as the target for finishing the search.
 
+## Route coverage build (CE-09)
+
+*2026-12-14. Authoring tools §6, engine and state.*
+
+- **A fork tells no observer and saves nothing.** `fork()` copies no storage, listener, observers or playthrough
+  id. Coverage plays millions of forks, and a playtest log full of them would bury the real playthrough. A tool
+  that wants to watch a fork can pass it observers of its own.
+- **Headless also skips choice marks and debug logging.** Besides the transcript, rollback frames and read lines,
+  a headless engine marks no choice as chosen in the meta-state and writes no `developer.log` line. Choice marks
+  would leak from one route into the next through the shared memory. The log line alone cost a third of the
+  search's time when a debugger was attached.
+- **The engine reports what it plays through a tracer.** `RealFsseEngine.tracer` is told each item played or
+  skipped, the branch route taken, the option picked and the evidence outcome. Working the same out from state
+  changes after each step missed silent items, like a `BRANCH` whose route changes nothing.
+- **Cheaper found-clue checks.** The engine worked out each clue's variable name again for every item it played,
+  about a quarter of the search's time. It now keeps them per clue catalog, and an engine with no listener and no
+  observers skips the check. Text with no `{{` skips variable replacement. One Seawall run went from 70 to 27
+  seconds.
+- **A report entry keeps the shortest chain of runs.** Runs take turns, so run 2 often gets to an ending before
+  run 1 does. The report would then say an ending needs memory when it doesn't. An item reached again on a shorter
+  chain keeps that route instead.
+- **A blocker follows the variable back.** On the blocked Seawall copy the first condition that never held was
+  the `JUMP` at `d6h_sekar#25`, `ASK_0612 == 'ask'`. That is true but not useful: the cause is option 0 of the
+  choice before it, which never showed. So a condition that never held is followed to the options, routes and
+  items that set what it reads and were never taken, and those are listed too.
+- **A branch route shadowed by one above it says so.** On Seawall, `d7n_cold#13` route 2 and its fallback are
+  never taken. Its condition, `bima_confessed == true`, did hold, but a route above was taken each time. Listing
+  the values seen there (`unset, true`) read as a contradiction.
+- **Measured on Seawall** (§6.8): `--quick` in about a minute, the full search in 10 to 11.5 minutes, the blocked
+  copy in about 11 minutes. All under PRD §5's targets.
+- **A route to a clue or gallery item stops at the next prompt.** `replayRoute` plays the last run until its
+  decisions run out and returns there. That is where the clue or gallery item was found.
+- **Route tests go in one file.** `--routes <dir>` writes `coverage_routes_test.dart` with one test per item
+  reached, replaying from the JSON story. `cerita_tools coverage --routes` needs `out` in `cerita.yaml`, since route
+  tests replay the compiled files.
+- **The code lives in `route_coverage/`.** The repository's `.gitignore` ignores every `coverage/` folder, for test
+  coverage output.
+- **`random()` sampling is evenly spaced, not seeded.** The PRD says a wide roll is sampled with a fixed seed.
+  Evenly spaced values give the same result on every machine too, and they always include both ends of the range.
+  The limit is 12 values, as authoring tools §6.1 sets, not the PRD's 6. Wrong Number's only roll has 2 values and
+  Seawall has none, so neither number is measured yet.
+
 ## Accessibility: names, system text size, no font option
 
 *2026-12-12. Presentation modes §8.*

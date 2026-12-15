@@ -104,7 +104,7 @@ class StoryUnlocker {
   Future<Map<String, Checkpoint>> playToCheckpoints() async {
     final found = <String, Checkpoint>{};
     for (final policy in UnlockPolicy.values) {
-      final engine = RealFsseEngine(loader);
+      final engine = RealFsseEngine(loader)..headless = true;
       await engine.start();
       ItemResult? result;
       for (var step = 0; step < maxSteps; step++) {

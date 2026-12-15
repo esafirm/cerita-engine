@@ -1,4 +1,4 @@
-# Authoring Tools Specification
+  | `--routes <dir>` | none | Writes `coverage_routes_test.dart` to `<dir>`, one test per item reached. Each replays from the JSON story. `cerita_tools` needs `out` in `cerita.yaml` for it |# Authoring Tools Specification
 
 Tools for writers working on a story: a linter that finds mistakes before a player does, a graph of how the story flows, a developer panel inside the running story, and route coverage, which checks that every ending can be reached.
 
@@ -190,7 +190,11 @@ prototype outside the repo that forks a copy of the engine.
 
 - `dart run cerita_core:cerita coverage <story>` for JSON stories. `dart run cerita_tools coverage <story>` for
   script stories: it compiles them first and names script lines in the report.
-- Both call `RouteCoverage(loader, options).run()`, which returns a `CoverageReport`. A story's tests call it too.
+- Both call `RouteCoverage(loader, options).run()`, which returns a `CoverageReport`. A story's tests call it too,
+  from `package:cerita_core/coverage.dart`. That library needs the Dart VM, so `cerita_core.dart` doesn't export it.
+- `replayRoute(loader, route)` plays a reported route from New game and returns where it ends: at an ending, where
+  the story stops, or at the first prompt after the route's last decision. A route to a clue or gallery item ends
+  that way.
 - Flags:
 
   | Flag | Default | Meaning |
@@ -201,7 +205,7 @@ prototype outside the repo that forks a copy of the engine.
   | `--locale` | the story's source language | The language `default_value` and choice values are read in |
   | `--strict` | off | Exit code `1` on what PRD D6 lists |
   | `--quick` | off | Stops once every ending, clue and story-awarded gallery item is reached (PRD 10.4, §6.6) |
-  | `--routes <dir>` | none | Writes one route test per reached item |
+  | `--routes <dir>` | none | Writes one route test per reached item, in `<dir>/coverage_routes_test.dart`. Each replays from the JSON story. `cerita_tools` needs `out` in `cerita.yaml` for it |
   | `--json` | off | The report as JSON instead of text |
 
 ### 6.2 Forking a playthrough
@@ -211,8 +215,12 @@ prototype outside the repo that forks a copy of the engine.
 - The copy shares what the engine loaded (conversations, profiles, channels, clues) and the loader. It copies the
   variables, position, scene, call stack, `once` choices used, evidence retries, stage, a pending `CHOICE` or
   `INPUT`, and the meta-state's memory (gallery, endings, facts, `persistent.*`).
-- `RealFsseEngine.headless` keeps no transcript, no rollback frames and no read lines. Coverage and the admin
-  unlocker set it. A headless fork copies no history.
+- `RealFsseEngine.headless` keeps no transcript, no rollback frames and no read lines. It marks no choice as
+  chosen in the meta-state and writes no debug log. Coverage and the admin unlocker set it. A headless fork
+  copies no history.
+- A fork has no storage, listener, observers or playthrough id, so it saves nothing and fires no story events.
+- `RealFsseEngine.tracer` tells coverage each item played or skipped, the branch route taken, the option picked
+  and the evidence outcome. That is how it knows what was reached.
 - Coverage forks at a decision with the prompt still pending and answers each copy with
   `next(prevResult: answer)`. Nothing is replayed from a save slot.
 - Measured on Seawall, a fork costs about a third of a save slot restored into a new engine (§6.8).
@@ -294,6 +302,9 @@ that pass keeps.
   memory left untried.
 - **What was never reached** also lists options, branch routes and conditional jumps no route took (PRD 10.2).
   For each, the report gives the condition and, for each variable in it, the values that variable had there.
+  When a branch route's condition held but a route above it was taken every time, it says that instead. A
+  fallback never taken always reads that way. On Seawall this finds two dead routes at `d7n_cold#13`: whenever
+  `bima_confessed` is true there, a route above `d7_low_tide` is taken too.
 
 ### 6.8 Measurements
 
@@ -307,13 +318,21 @@ explored.
 | Forks, §6.5 merging, one run | 137,390, finished | 59s | The 8 endings one run reaches |
 | Forks, §6.5 merging, up to 3 runs (§6.6) | 1,899,256, finished | 20m17s to 22m25s | All 10 endings, 24 clues and 19 gallery items, from 26 starting memories, peak 349 MB |
 | The same, with the secret-ending option given `trust_bima >= 99` | 1,899,256, finished | 21m26s | 9 endings. No starting memory was left untried, so the secret ending is unreachable |
+| Built (`RouteCoverage`), `--quick` | 178,192, stopped early | 58s to 1m02s | All 10 endings at 1.3 to 1.6 seconds, everything else at 58s to 1m01s |
+| Built, full search | 1,899,256, finished | 10m12s to 11m30s | All 10 endings, 24 clues and 19 gallery items, from 26 starting memories in 37 runs |
+| Built, the blocked copy above | 1,899,256, finished | 11m5s to 11m14s | 9 endings. The secret ending is unreachable, blocked at `d6h_sekar#24` option 0 |
 
 - **Finding routes.** The 8 one-run endings came within 1.3 seconds, the true ending (run 2) at 1.6 seconds and
   the secret ending (run 3) at 3.5 to 4.0 seconds. That meets PRD §5's target for finding routes.
 - **Everything reached.** Every ending, clue and gallery item was reached at 1m26s with new ground first, and at
   2m41s without it. That is how long `--quick` takes on Seawall. The last two (`photo_cctv_still` and the notebook page) take the longest.
 - `--quick` saves nothing when something is unreachable: the blocked copy above still runs the full 21 minutes.
-- Wrong Number: 41 points, all 4 endings, under a second.
+- **The build** (2026-12-14, `test/seawall_coverage_test.dart`, tagged `seawall`) explores the same 1,899,256
+  points as the prototype in about half the time, after the engine's found-clue check got cheaper. Every reported
+  route replays to its ending. The secret ending's route quits run 1 after `d6n_night#15` with three of the four
+  `heard_unsent_*` flags and finishes on run 2, since the story reads `meta.flag.*` as soon as it is set. There are
+  37 runs for 26 starting memories: a memory found again on a shorter chain starts one more run (§6.6).
+- Wrong Number: 40 points, all 4 endings, under a second.
 - Most points left come from Seawall's trust counters. Different options add and subtract different amounts, so at
   most points nearly every value of `trust_dinda` can still land on either side of its `>= 10` check. Merging can't
   remove that and stay sound.

@@ -6,6 +6,7 @@ extension VariableReplacer on String {
   /// Replaces `{{VAR}}` placeholders with their values. With [escapeTags], text tags in the values are
   /// escaped, so a typed name like `{b}` is shown as written.
   String replaceWithVars(Map<String, dynamic> dataMap, {bool escapeTags = false}) {
+    if (!contains("{{")) return this;
     return replaceAllMapped(variablePattern, (match) {
       final varName = match.group(1);
       final data = dataMap[varName];

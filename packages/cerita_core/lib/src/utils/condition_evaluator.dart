@@ -47,6 +47,61 @@ class ConditionEvaluator {
     };
   }
 
+  /// How [expression] uses its variables, one [VariableUse] per place a variable appears, for tools that reason
+  /// about conditions (route coverage). Null if it doesn't parse.
+  static List<VariableUse>? usesOf(String expression) {
+    final _Expr root;
+    try {
+      root = _parseExpr(expression);
+    } on ConditionException {
+      return null;
+    }
+    final uses = <VariableUse>[];
+    void visit(_Expr expr, {required bool boolean, required bool required}) {
+      switch (expr) {
+        case _VarExpr(:final name):
+          uses.add(VariableUse._(name, asBoolean: boolean, required: required));
+        case _LiteralExpr():
+          break;
+        case _UnaryExpr(:final op, :final operand):
+          visit(operand, boolean: op == "!", required: false);
+        case _LogicalExpr(:final op, :final left, :final right):
+          visit(left, boolean: true, required: required && op == "&&");
+          visit(right, boolean: true, required: required && op == "&&");
+        case _BinaryExpr(:final op, :final left, :final right) when _comparators.containsKey(op):
+          final leftValue = _literalOf(left), rightValue = _literalOf(right);
+          if (left is _VarExpr && rightValue != null) {
+            uses.add(VariableUse._(left.name, op: op, literal: rightValue.$1, required: required));
+          } else if (right is _VarExpr && leftValue != null) {
+            uses.add(VariableUse._(right.name, op: _comparators[op], literal: leftValue.$1, required: required));
+          } else {
+            visit(left, boolean: false, required: false);
+            visit(right, boolean: false, required: false);
+          }
+        case _BinaryExpr(:final left, :final right):
+          visit(left, boolean: false, required: false);
+          visit(right, boolean: false, required: false);
+        case _CallExpr(:final args):
+          for (final arg in args) {
+            visit(arg, boolean: false, required: false);
+          }
+      }
+    }
+
+    visit(root, boolean: true, required: true);
+    return uses;
+  }
+
+  /// Comparison operators, and what each becomes with its sides swapped.
+  static const _comparators = {"==": "==", "!=": "!=", ">": "<", ">=": "<=", "<": ">", "<=": ">="};
+
+  /// The value of a literal, a negative number included. Null when [expr] isn't one.
+  static (Object?,)? _literalOf(_Expr expr) => switch (expr) {
+        _LiteralExpr(:final value) => (value,),
+        _UnaryExpr(op: "-", operand: _LiteralExpr(:final num value)) => (-value,),
+        _ => null,
+      };
+
   static const _maxCachedExprs = 512;
   static final Map<String, _Expr> _astCache = {};
 
@@ -75,6 +130,30 @@ class ConditionEvaluator {
 
   dynamic _run(String expression, Map<String, dynamic> dataMap) =>
       _parseExpr(expression).eval(dataMap, expression, random);
+}
+
+/// One place an expression reads a variable, see [ConditionEvaluator.usesOf].
+class VariableUse {
+  final String variable;
+
+  /// The comparison with a literal the variable is in, written as `variable op literal`: the sides are swapped
+  /// when the literal comes first, so `10 <= x` gives `>=`. Null when the variable isn't compared with a literal.
+  final String? op;
+
+  /// The number, string or boolean [op] compares with.
+  final Object? literal;
+
+  /// Read for its truth on its own, like `FLAG`, `!FLAG` or `FLAG && x > 1`.
+  final bool asBoolean;
+
+  /// The use must hold for the whole expression to be true: it is reached from the top only through `&&`, and
+  /// not under `!`. Always false for a use that is neither a comparison nor [asBoolean].
+  final bool required;
+
+  const VariableUse._(this.variable, {this.op, this.literal, this.asBoolean = false, this.required = false});
+
+  @override
+  String toString() => op == null ? (asBoolean ? variable : "$variable (other)") : "$variable $op $literal";
 }
 
 class ConditionException implements Exception {

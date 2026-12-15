@@ -69,6 +69,39 @@ abstract mixin class EngineListener {
   void onClueFound(Clue clue) {}
 }
 
+/// What the story did at an item, for [RealFsseEngine.tracer].
+enum ItemPass {
+  /// Its condition was false, or a `CHOICE` had no option to show, so the story went on after it.
+  skipped,
+
+  /// Delivered, or for a silent `SET`, `JUMP`, `CALL` or `RETURN`, applied.
+  played,
+
+  /// A `BRANCH` took the route at the given index, or with -1 none of them: its fallback, or the next item.
+  branch,
+
+  /// The `CHOICE` option at the given index was picked.
+  option,
+
+  /// An evidence question played the response at the given index.
+  response,
+
+  /// An evidence question played its retry, or asked again, after a clue without a response.
+  retry,
+
+  /// An evidence question played its fallback, or nothing when it has none: no retries left, no clue found, or a
+  /// timeout without a timeout outcome.
+  fallback,
+
+  /// An evidence question played its timeout outcome.
+  timeout,
+}
+
+/// Told about each item the story passes, silent and skipped ones included: its conversation key and index, what
+/// happened there, and the option or route index for [ItemPass.branch], [ItemPass.option] and [ItemPass.response].
+/// For tools such as route coverage (authoring tools §6).
+typedef ItemTracer = void Function(String conversationKey, int index, ItemPass pass, int? option);
+
 /// Thrown by [FsseEngine.next] when a conversation runs out of items without a target.
 class EndOfStoryException implements Exception {
   final String conversationKey;
@@ -114,8 +147,69 @@ class RealFsseEngine extends FsseEngine {
   /// Receive story events (engine §11). Null, the default, sends nothing, as headless runs need.
   StoryObservers? observers;
 
+  /// Plays without a transcript, rollback frames, read lines or choice marks, for tools that play many routes:
+  /// route coverage and the admin unlocker (authoring tools §6.2). [history] stays empty, [rollback] finds nothing,
+  /// and [GlobalMetaState.seenItems] and [GlobalMetaState.chosenChoices] aren't written.
+  bool headless = false;
+
+  /// Told about every item the story passes, see [ItemTracer]. Null, the default, costs nothing.
+  ItemTracer? tracer;
+
   RealFsseEngine(this.loader,
       {this.listener, this.storage, this.gate, this.observers, this.evaluator = const ConditionEvaluator()});
+
+  /// A copy of the playthrough that plays on from the same point without touching this one (authoring tools
+  /// §6.2). A pending `CHOICE` or `INPUT` stays pending, so the copy is answered with `next(prevResult: ...)`.
+  ///
+  /// The copy shares what the engine loaded, the loader, the evaluator (and so the source of `random()`), the
+  /// [gate] and the [tracer]. It copies the variables, position, scene, call stack, `once` options used, evidence
+  /// retries, stage and the meta-state. It has no [storage], [listener] or [observers]: what a copy plays is
+  /// never saved, shown or reported, and it has no [playthroughId]. A [headless] copy copies no transcript,
+  /// rollback frames or read lines.
+  RealFsseEngine fork() {
+    final copy = RealFsseEngine(loader, gate: gate, evaluator: evaluator)
+      ..headless = headless
+      ..tracer = tracer
+      ..playthroughModified = playthroughModified
+      .._chapter = _chapter
+      .._chapterPending = _chapterPending
+      ..profileData = profileData
+      ..channels = channels
+      ..clues = clues
+      .._cluesById = _cluesById
+      ..storyLocales = storyLocales
+      .._locale = _locale
+      ..playerFallbackName = playerFallbackName
+      ..meta = meta.copy(withSeenItems: !headless)
+      ..currentConversation = currentConversation
+      ..dialogIndex = dialogIndex
+      .._scene = _scene
+      ..stage = stage.copy()
+      .._replay = _replay
+      .._replayChapter = _replayChapter
+      ..lastItemPreviouslySeen = lastItemPreviouslySeen
+      .._awaitingResult = _awaitingResult
+      .._preAwaitingDataMap = _preAwaitingDataMap == null ? null : Map.of(_preAwaitingDataMap!)
+      .._lastItemKey = _lastItemKey
+      .._started = _started;
+    copy.dataMap.addAll(dataMap);
+    copy._callStack.addAll(_callStack);
+    copy._chosen.addAll(_chosen);
+    copy._viewedClues.addAll(_viewedClues);
+    copy._evidenceTries.addAll(_evidenceTries);
+    copy._cluesFoundOnce.addAll(_cluesFoundOnce);
+    if (headless) {
+      copy._rolls.restore(base: _rolls.position);
+    } else {
+      copy._history.addAll(_history);
+      copy._frames.addAll(_frames);
+      copy._conversations.addAll(_conversations);
+      copy._answers.addAll(_answers);
+      copy._undoneAnswers.addAll(_undoneAnswers);
+      copy._rolls.restore(rolls: _rolls.rolls, base: _rolls.base, position: _rolls.position);
+    }
+    return copy;
+  }
 
   RealFsseEngine.withListener(this.loader, this.listener)
       : storage = null,
@@ -233,6 +327,15 @@ class RealFsseEngine extends FsseEngine {
   bool _started = false;
 
   late final List<TranscriptEntry> history = UnmodifiableListView(_history);
+
+  /// Where each pending `CALL` returns to, oldest first.
+  late final List<CallFrame> callStack = UnmodifiableListView(_callStack);
+
+  /// The `once` options picked in this playthrough, as `<conversation_key>#<index>#<option>`.
+  late final Set<String> chosenOnce = UnmodifiableSetView(_chosen);
+
+  /// Retries used by evidence questions waiting for a final answer, by `<conversation_key>#<index>`.
+  late final Map<String, int> evidenceTries = UnmodifiableMapView(_evidenceTries);
 
   Scene? get currentScene => _scene;
 
@@ -467,13 +570,17 @@ class RealFsseEngine extends FsseEngine {
     bool Function(Scene scene)? stopAtScene,
     bool deferSeenFlush = false,
   }) async {
-    developer.log("Request next with index: $dialogIndex", name: _tag);
+    if (!headless) developer.log("Request next with index: $dialogIndex", name: _tag);
 
     await _ensureStarted();
-    final found = _foundIds();
+    // Only a listener or an observer hears about clues found. A headless run with neither skips the check.
+    final tellClues = !headless || listener != null || !(observers?.isEmpty ?? true);
+    final found = tellClues ? _foundIds() : const <String>{};
     void notifyNewClues() {
-      for (final clue in clues.clues) {
-        if (!isClueFound(clue) || found.contains(clue.id)) continue;
+      if (!tellClues) return;
+      final variables = _clueVariables;
+      for (final (index, clue) in clues.clues.indexed) {
+        if (dataMap[variables[index]] != true || found.contains(clue.id)) continue;
         listener?.onClueFound(clue);
         _send(StoryEventType.clueFound, {"clue": clue.id, "first": _cluesFoundOnce.add(clue.id)});
       }
@@ -496,7 +603,12 @@ class RealFsseEngine extends FsseEngine {
       }
       final (item, prePrepared, effectsApplied) = resolved;
       final executed = await _execute(item, prePrepared: prePrepared, effectsApplied: effectsApplied);
-      _pushFrame(executed);
+      if (headless) {
+        // No rollback, so no roll needs keeping.
+        _rolls.dropBefore(_rolls.position);
+      } else {
+        _pushFrame(executed);
+      }
       await _flushMeta(includeSeen: !deferSeenFlush);
       notifyNewClues();
       return executed;
@@ -591,7 +703,27 @@ class RealFsseEngine extends FsseEngine {
   /// The clues found in this playthrough, in `clues.json` order.
   List<Clue> get foundClues => clues.clues.where(isClueFound).toList();
 
-  Set<String> _foundIds() => {for (final clue in foundClues) clue.id};
+  Set<String> _foundIds() {
+    final variables = _clueVariables;
+    return {
+      for (final (index, clue) in clues.clues.indexed)
+        if (dataMap[variables[index]] == true) clue.id,
+    };
+  }
+
+  bool _anyClueFound() => _clueVariables.any((variable) => dataMap[variable] == true);
+
+  ClueCatalog? _clueVariablesOf;
+  List<String> _clueVariablesCache = const [];
+
+  /// The variable of each of [clues], in `clues.json` order, built once per catalog.
+  List<String> get _clueVariables {
+    if (!identical(_clueVariablesOf, clues)) {
+      _clueVariablesOf = clues;
+      _clueVariablesCache = [for (final clue in clues.clues) clue.variable];
+    }
+    return _clueVariablesCache;
+  }
 
   /// Ids of the clues the player has seen on the Case Board.
   Set<String> get viewedClues => Set.unmodifiable(_viewedClues);
@@ -829,7 +961,7 @@ class RealFsseEngine extends FsseEngine {
 
   @override
   Future<ItemType> get() async {
-    developer.log("Request get with index: $dialogIndex", name: _tag);
+    if (!headless) developer.log("Request get with index: $dialogIndex", name: _tag);
     await _ensureStarted();
     try {
       final (raw, prePrepared, _) = (await _resolveCurrentItem(execute: false))!;
@@ -966,7 +1098,9 @@ class RealFsseEngine extends FsseEngine {
       }
 
       final item = conversation.conversations[dialogIndex];
+      final tracer = execute ? this.tracer : null;
       if (!evaluate(item.condition)) {
+        tracer?.call(conversation.key, dialogIndex, ItemPass.skipped, null);
         dialogIndex += 1;
         continue;
       }
@@ -974,8 +1108,9 @@ class RealFsseEngine extends FsseEngine {
       switch (item) {
         case BranchItemType():
           _applyEffects(item.effects);
-          final target =
-              item.branches.where((branch) => evaluate(branch.condition)).firstOrNull?.target ?? item.fallbackTarget;
+          final taken = item.branches.indexWhere((branch) => evaluate(branch.condition));
+          tracer?.call(conversation.key, dialogIndex, ItemPass.branch, taken);
+          final target = taken < 0 ? item.fallbackTarget : item.branches[taken].target;
           if (target == null) {
             dialogIndex += 1;
           } else {
@@ -986,6 +1121,7 @@ class RealFsseEngine extends FsseEngine {
           }
           continue;
         case FlowItemType():
+          tracer?.call(conversation.key, dialogIndex, ItemPass.played, null);
           _applyEffects(item.effects);
           dialogIndex += 1;
           switch (item) {
@@ -1009,7 +1145,8 @@ class RealFsseEngine extends FsseEngine {
           }
           continue;
         // Nothing to present: the question isn't asked and its fallback plays.
-        case EvidenceItemType(:final fallback) when !clues.clues.any(isClueFound):
+        case EvidenceItemType(:final fallback) when !_anyClueFound():
+          tracer?.call(conversation.key, dialogIndex, ItemPass.fallback, null);
           if (execute) {
             _send(
               StoryEventType.evidenceAnswered,
@@ -1037,6 +1174,7 @@ class RealFsseEngine extends FsseEngine {
           if (item.effects.isEmpty) {
             final prepared = _prepare(item) as ChoiceItemType;
             if (prepared.availableChoices.isEmpty) {
+              tracer?.call(conversation.key, dialogIndex, ItemPass.skipped, null);
               dialogIndex += 1;
               continue;
             }
@@ -1044,6 +1182,7 @@ class RealFsseEngine extends FsseEngine {
           }
           final available = _choiceHasAvailableOptions(item);
           if (available == false) {
+            tracer?.call(conversation.key, dialogIndex, ItemPass.skipped, null);
             dialogIndex += 1;
             continue;
           }
@@ -1052,6 +1191,7 @@ class RealFsseEngine extends FsseEngine {
             _applyEffects(item.effects);
             final prepared = _prepare(item) as ChoiceItemType;
             if (prepared.availableChoices.isEmpty) {
+              tracer?.call(conversation.key, dialogIndex, ItemPass.skipped, null);
               _preAwaitingDataMap = null;
               dialogIndex += 1;
               continue;
@@ -1124,6 +1264,7 @@ class RealFsseEngine extends FsseEngine {
     final prepared = prePrepared ?? _prepare(item);
     final conversation = currentConversation!;
     _lastItemKey = "${conversation.key}#$dialogIndex";
+    tracer?.call(conversation.key, dialogIndex, ItemPass.played, null);
 
     if (prepared is StageItemType) {
       for (final action in prepared.actions) {
@@ -1133,14 +1274,18 @@ class RealFsseEngine extends FsseEngine {
       _hearMusic();
     } else {
       _placeSpeaker(prepared);
-      _history.add(TranscriptEntry(
-        conversationKey: conversation.key,
-        mode: _scene!.mode,
-        channelId: _scene!.channelId,
-        item: prepared.toJson(),
-      ));
+      if (!headless) {
+        _history.add(TranscriptEntry(
+          conversationKey: conversation.key,
+          mode: _scene!.mode,
+          channelId: _scene!.channelId,
+          item: prepared.toJson(),
+        ));
+      }
     }
-    if (meta.seenItems.add(_lastItemKey!)) {
+    if (headless) {
+      lastItemPreviouslySeen = false;
+    } else if (meta.seenItems.add(_lastItemKey!)) {
       lastItemPreviouslySeen = false;
       _seenDirty = true;
     } else {
@@ -1216,7 +1361,8 @@ class RealFsseEngine extends FsseEngine {
     if (choiceIndex != null && _lastItemKey != null) {
       final key = "$_lastItemKey#$choiceIndex";
       _chosen.add(key);
-      if (meta.chosenChoices.add(key)) _metaDirty = true;
+      if (!headless && meta.chosenChoices.add(key)) _metaDirty = true;
+      tracer?.call(currentConversation!.key, dialogIndex - 1, ItemPass.option, choiceIndex);
     }
     _reportAnswer(itemResult);
 
@@ -1228,7 +1374,7 @@ class RealFsseEngine extends FsseEngine {
           final text? => LocalizedText(text),
           null => null,
         };
-    if (playerText != null && scene != null) {
+    if (playerText != null && scene != null && !headless) {
       _history.add(TranscriptEntry(
         conversationKey: currentConversation!.key,
         mode: scene.mode,
@@ -1291,13 +1437,15 @@ class RealFsseEngine extends FsseEngine {
       final clue = _cluesById[clueId] ?? (throw ArgumentError.value(clueId, "presentedClue", "No such clue"));
       if (result.variable != null) state[result.variable!] = clue.id;
       // The title in every language, so the reply follows a language switch like the rest of the history.
-      _history.add(TranscriptEntry(
-        conversationKey: conversation.key,
-        mode: _scene!.mode,
-        channelId: _scene!.channelId,
-        playerText: clue.title,
-        clueId: clue.id,
-      ));
+      if (!headless) {
+        _history.add(TranscriptEntry(
+          conversationKey: conversation.key,
+          mode: _scene!.mode,
+          channelId: _scene!.channelId,
+          playerText: clue.title,
+          clueId: clue.id,
+        ));
+      }
       final used = _evidenceTries[key] ?? 0;
       if (question.responseFor(clue.id) case final response?) {
         _evidenceTries.remove(key);
@@ -1313,6 +1461,16 @@ class RealFsseEngine extends FsseEngine {
         outcome = question.fallback;
         played = outcome == null ? "none" : "fallback";
       }
+    }
+    if (tracer case final tracer?) {
+      final response = clueId == null ? -1 : question.responses.indexWhere((response) => response.clue == clueId);
+      final pass = switch (played) {
+        "response" => ItemPass.response,
+        "timeout" => ItemPass.timeout,
+        "retry" || "ask_again" => ItemPass.retry,
+        _ => ItemPass.fallback,
+      };
+      tracer(conversation.key, index, pass, pass == ItemPass.response ? response : null);
     }
     _send(StoryEventType.evidenceAnswered, {
       "result": clueId == null ? "timeout" : "presented",
