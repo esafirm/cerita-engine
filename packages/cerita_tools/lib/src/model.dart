@@ -233,6 +233,44 @@ class InputItem extends ItemNode {
   String get type => "INPUT";
 }
 
+/// A `custom` step the app draws with its own widget (`CUSTOM`, CE-11). [texts] holds its `text` and its labels by
+/// name. Its outcomes are the `?` lines under it.
+class CustomItem extends ItemNode {
+  final String name;
+  final String? variable;
+  ProfileRef? by;
+
+  /// Every `key=value` the statement doesn't use itself, as written.
+  final Map<String, Object> params = {};
+  final List<Object> samples = [];
+  Object? defaultResult;
+  final List<CustomOutcomeNode> outcomes = [];
+  CustomOutcomeNode? fallback;
+
+  CustomItem(super.span, this.name, this.variable);
+
+  @override
+  String get type => "CUSTOM";
+}
+
+/// A `? <value>` or `? [fallback]` line under `custom`. Its text is the `reply`.
+class CustomOutcomeNode implements TextHolder {
+  @override
+  final SourceSpan span;
+  @override
+  final Map<String, Localized> texts = {};
+  @override
+  final List<EffectNode> effects = [];
+
+  /// The result this outcome is for. Null for the fallback.
+  final Object? value;
+  TargetRef? target;
+
+  CustomOutcomeNode(this.span, this.value);
+
+  bool get isFallback => value == null;
+}
+
 class WaitItem extends ItemNode {
   final int durationMs;
 
@@ -398,5 +436,5 @@ class ScriptFile {
 /// Words that start a statement, so they can't be speaker names.
 const statementKeywords = {
   "narration", "system", "timestamp", "media", "choice", "input", "wait", "branch", "ending", "call", "return",
-  "set", "toggle", "remember", "stage", "clue", "evidence",
+  "set", "toggle", "remember", "stage", "clue", "evidence", "custom",
 };

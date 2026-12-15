@@ -47,6 +47,9 @@ class _AdminSheetState extends State<AdminSheet> {
           "and ${report.music} tracks.";
       if (report.unplayedChapters.isNotEmpty) {
         result += " No test run reached ${report.unplayedChapters.join(", ")}, so it starts with no variables.";
+        if (report.stops.isNotEmpty) {
+          result += " Runs stopped at ${report.stops.join(", ")}: custom steps with no default_result.";
+        }
       }
     } catch (error) {
       result = "Couldn't unlock: $error";

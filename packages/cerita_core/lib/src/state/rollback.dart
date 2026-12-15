@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../data/items/base.dart';
 import '../data/items/choice.dart';
+import '../data/items/custom.dart';
 import '../data/items/evidence.dart';
 import '../data/items/input.dart';
 import '../data/items/media.dart';
@@ -65,7 +66,8 @@ class RollbackFrame {
           item is NarrationItemType ||
           item is MediaItemType ||
           item is ChoiceItemType ||
-          item is InputItemType);
+          item is InputItemType ||
+          item is CustomItemType);
 
   factory RollbackFrame.fromJson(Map<String, dynamic> json) => RollbackFrame(
         item: _itemFromJson(json),

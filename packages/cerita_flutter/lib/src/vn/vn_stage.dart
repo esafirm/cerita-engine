@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../clues/case_board.dart';
 import '../common/backlog_sheet.dart';
 import '../common/choice_list.dart';
+import '../common/custom_step_view.dart';
 import '../common/hold_to_peek.dart';
 import '../common/input_prompt.dart';
 import '../common/media_widgets.dart';
@@ -88,6 +89,8 @@ class _VnStageState extends State<VnStage> {
 
   /// Hides the UI while the stage is held. A release brings it back, unless the hide button had hidden it.
   void _peek(bool held) {
+    // A custom step's widget takes long presses of its own, so holding doesn't hide it.
+    if (held && controller.phase == StoryPhase.custom) return;
     if (held == _hidden || (!held && !_peeking)) return;
     _peeking = held;
     _setHidden(held);
@@ -108,7 +111,7 @@ class _VnStageState extends State<VnStage> {
     if (!(ModalRoute.of(context)?.isCurrent ?? true) || _typing) return KeyEventResult.ignored;
     final key = event.logicalKey;
     final repeat = event is KeyRepeatEvent;
-    final asking = controller.phase == StoryPhase.choice || controller.phase == StoryPhase.input;
+    final asking = const {StoryPhase.choice, StoryPhase.input, StoryPhase.custom}.contains(controller.phase);
     if (key == LogicalKeyboardKey.escape) {
       if (!repeat) _hidden ? _setHidden(false) : widget.onMenu();
     } else if (key == LogicalKeyboardKey.keyH) {
@@ -165,6 +168,7 @@ class _VnStageState extends State<VnStage> {
     final msPerChar = controller.settings.value.textMsPerChar;
     final autoResume = controller.autoMode ? Duration(milliseconds: controller.settings.value.autoDelayMs) : null;
     final picking = controller.phase == StoryPhase.choice && item is EvidenceItemType && asked;
+    final custom = controller.phase == StoryPhase.custom && item is CustomItemType ? item : null;
 
     // Top-anchored, so the bottom inset is not its concern. Above the picker it would leave a gap.
     // Clue notifications show under it, not over its buttons.
@@ -266,31 +270,24 @@ class _VnStageState extends State<VnStage> {
                     // The picker fills the screen, so it goes below the HUD rather than under it: the prompt and
                     // countdown stay readable, and the backlog stays at hand to look up what was said.
                     if (picking)
-                      ColoredBox(
-                        color: Colors.black54,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            hud,
-                            Expanded(
-                              child: MediaQuery.removePadding(
-                                context: context,
-                                removeTop: true,
-                                child: SafeArea(
-                                  minimum: const EdgeInsets.all(16),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(16),
-                                    child: EvidencePicker(
-                                      key: ValueKey(item),
-                                      controller: controller,
-                                      item: item,
-                                      paused: controller.storyHeld,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                      _BelowHud(
+                        hud: hud,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: EvidencePicker(
+                            key: ValueKey(item),
+                            controller: controller,
+                            item: item,
+                            paused: controller.storyHeld,
+                          ),
+                        ),
+                      )
+                    // A custom step's widget gets the same space, with the step's text above it.
+                    else if (custom != null)
+                      _BelowHud(
+                        hud: hud,
+                        child: Center(
+                          child: CustomStepView(controller: controller, setup: widget.setup, item: custom, dark: true),
                         ),
                       )
                     else if (controller.phase == StoryPhase.choice && item is ChoiceItemType && asked)
@@ -321,7 +318,7 @@ class _VnStageState extends State<VnStage> {
                         bottom: 24,
                         child: SafeArea(top: false, child: Center(child: TapToContinue())),
                       ),
-                    if (!picking) Positioned(top: 0, left: 0, right: 0, child: hud),
+                    if (!picking && custom == null) Positioned(top: 0, left: 0, right: 0, child: hud),
                   ],
                 ),
               ),
@@ -335,6 +332,32 @@ class _VnStageState extends State<VnStage> {
     final labeled = Semantics(label: StoryLanguage.of(context).strings.nextLine, child: view);
     return Focus(focusNode: _focus, onKeyEvent: _onKey, child: labeled);
   }
+}
+
+/// Fills the screen below the [hud] with [child] over a dark backdrop: the evidence picker and custom steps.
+class _BelowHud extends StatelessWidget {
+  final Widget hud;
+  final Widget child;
+
+  const _BelowHud({required this.hud, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+        color: Colors.black54,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            hud,
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: SafeArea(minimum: const EdgeInsets.all(16), child: child),
+              ),
+            ),
+          ],
+        ),
+      );
 }
 
 class _Dimmed extends StatelessWidget {

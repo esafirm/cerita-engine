@@ -251,7 +251,7 @@ The NVL page shows the VN transcript lines from `page_start` on (`TEXT`, `NARRAT
 
 The engine remembers the last 100 delivered items with the full playthrough state after each one: pointer, variables, transcript length, call stack, `chosen`, scene and stage. Rolling back restores one of those states and returns its item, so the UI shows that line again. The next `next()` continues from there, and a CHOICE or INPUT can be answered differently.
 
-- Rollback targets are lines (`TEXT`, `NARRATION`, `MEDIA`, `CHOICE`, `INPUT`) delivered in a `VN` scene. `STAGE` and `WAIT` items are passed over. Chat and call threads move on by themselves, so they are not rollback targets.
+- Rollback targets are lines (`TEXT`, `NARRATION`, `MEDIA`, `CHOICE`, `INPUT`, `CUSTOM`) delivered in a `VN` scene. `STAGE` and `WAIT` items are passed over. Chat and call threads move on by themselves, so they are not rollback targets.
 - `rollback()` goes back one line. `rollbackTo(historyIndex)` goes back to the line at that transcript index (the backlog uses it).
 - The global meta-state is not rolled back: seen lines, unlocks and `persistent.*` variables stay.
 - Clues found and evidence retries used are part of the frame, so the Case Board rolls back too. Which clues the player has viewed is not (§10.2).
@@ -469,7 +469,7 @@ but not sent.
 | `choice_made` | A `CHOICE` is answered | `option`: the picked option's authored position (`Choice.index`). `value`: the option's `value` as written in the JSON, only when it is a number, a boolean, or a string without `{{` (§11.5). `memory`: the option's or the item's `condition` reads `meta.*`. `again`: this choice was answered earlier in this engine's run and a rollback went back past that answer. Plus the timing fields |
 | `evidence_answered` | An evidence question is answered, times out, or is passed because no clue is found | `result`: `presented`, `timeout`, `no_clues`. `clue`: the presented clue's id. `played`: `response`, `retry`, `fallback`, `timeout`, `ask_again` (a wrong clue with retries left and no `retry` target), `none` (no outcome to play). `attempt`: 1 for the first answer, null for `no_clues`. Plus the timing fields |
 | `input_answered` | An `INPUT` is answered | `result`: `answered` or `default` (blank, so its `default_value` was stored). Nothing about the answer. Plus the timing fields |
-| `custom_step_answered` | Reserved for CE-11. Not sent until custom steps exist | `step`: the registered name. `played`: `outcome`, `fallback` or `none`. `outcome`: its position. Never the result |
+| `custom_step_answered` | A `CUSTOM` step finishes (§12.2) | `step`: the registered name. `played`: `outcome`, `fallback` or `none` (nothing matched and there is no `fallback`, and always for a step without a `variable`). `outcome`: the matched outcome's position in `outcomes`, only for `outcome`. Never the result. Plus the timing fields, with `timed_out` always null |
 | `clue_found` | Beside `EngineListener.onClueFound` | `clue`: the id. `first`: not found earlier since this engine started or loaded the playthrough. Rolled back and found again is not first |
 | `gallery_unlocked` | A `MEDIA` item or `STAGE` `cg` action with an `unlock_id` is delivered, every time | `item`: the `unlock_id`. `first`: first time on this device |
 | `checkpoint_unlocked` | The story enters a checkpoint conversation at its start during play | `checkpoint`: the conversation key. `first`: first time on this device |
@@ -528,3 +528,57 @@ in any event's JSON or in the exported playtest log.
   none and load as before, with the chapter read from the save's own `chapter`. Checkpoints don't keep an id.
 - Rollback frames keep the chapter too (`chapter` in the frame JSON), so rolling back over a chapter's start and
   playing on sends Chapter started again.
+
+---
+
+## 12. Custom steps
+
+*Backlog CE-11.* The JSON format is in data-schema §4.13, the widget side in presentation modes §10. The engine
+reads a `CUSTOM` item without the app's registration: everything it needs to store, match, save and roll back a
+step is in the story. Only the widget is the app's.
+
+### 12.1 Types (`cerita_core`)
+
+| Type | Role |
+| :--- | :--- |
+| `CustomItemType` | A `CUSTOM` item. `name` (the `custom` field), `text` and `labels` resolved in the item's language, `params` as written, `variable`, `profile`, `outcomes`, `fallback`, `samples` and `defaultResult` |
+| `CustomOutcome` | An outcome's `effects`, `target` and `reply` (a `LocalizedText`). `CustomResponse` adds its `value` |
+| `ItemResult.custom([Object? result])` | The widget's answer. `null` for a step without a `variable` |
+
+- `CustomItemType.isResult(value)` is true for a string, a boolean, an `int` or a finite `double`. Tools and the
+  linter share it.
+- `CustomItemType.outcomeFor(result)` is the first outcome whose `value` equals the result with the same kind:
+  string, number or boolean.
+- `CustomItemType.declaredResults` lists the outcome values, then the samples, in story order. It reads only
+  story data, so route coverage (CE-09 §10.6) can explore a step without running its widget.
+- `interpolateItemJson` fills `{{VAR}}` in `text` and in each `labels` entry when the step is shown, and never in
+  `params`. A `reply` is filled when the step is answered, after the result is stored, so it can quote the result.
+
+### 12.2 Engine
+
+- **Delivery.** A `CUSTOM` item is delivered like an `INPUT`: its condition and item `effects` run, it is
+  interpolated, recorded in the transcript and returned by `next()`, and the engine waits for its answer. It
+  counts as a pending prompt everywhere a `CHOICE` or `INPUT` does (`_awaitingResult`), so saves rewind it,
+  `reloadCurrent` keeps it pending, and the pre-effects variables are kept for the save.
+- **Answer.** `next(prevResult: ItemResult.custom(result))` answers the step returned last:
+  1. It checks the last item is a `CUSTOM` step and that the result fits it: a string, number or boolean for a
+     step with a `variable`, `null` for one without. Anything else throws `ArgumentError` and changes nothing,
+     so the step stays pending.
+  2. It writes the result to `variable`.
+  3. It picks the outcome (`outcomeFor`), else `fallback`, else none, and sends Custom step answered (§11.3).
+  4. It applies the outcome's `effects`, adds its `reply` (interpolated, tags removed, every language kept) to
+     the transcript as a player entry, then follows its `target`.
+- **Unregistered names.** The engine doesn't know what the app registered. A step whose name the app didn't
+  register is delivered as usual, and `StoryController` stops the story there (presentation modes §10.4).
+- **No timeout.** A custom step has no `timeout_ms`. A widget with its own clock finishes with whatever result
+  the story expects for "ran out", such as a declared sample.
+
+### 12.3 Transcript, saves and rollback
+
+- The step is a transcript entry like an `INPUT`, with its `text`. The NVL page shows that text. The backlog and
+  the chat thread skip it, as they skip `CHOICE` and `INPUT` prompts, and show only the outcome's `reply`.
+- Saves need nothing new. A save made while the step is up rewinds to it, and loading shows it again from the
+  start. Once answered, the result is a playthrough variable like any other.
+- In a `VN` scene the step is a rollback target (§7). Rolling back to it shows it again, empty, with `variable`
+  back to its value before the step, because the frame holds the variables from right after the step was shown.
+  In chat and call scenes it follows the scene's rules: no rollback.

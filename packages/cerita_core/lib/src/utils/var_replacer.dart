@@ -43,5 +43,10 @@ Map<String, dynamic> interpolateItemJson(Map<String, dynamic> json, Map<String, 
       });
     }).toList();
   }
+  // A CUSTOM step's labels take {{VAR}} like its text. Its params never do, and its replies are filled when
+  // it is answered, so they can quote the result.
+  if (json["type"] == "CUSTOM" && json["labels"] is Map) {
+    result["labels"] = (json["labels"] as Map).map((key, value) => MapEntry(key, replace("text", value)));
+  }
   return result;
 }

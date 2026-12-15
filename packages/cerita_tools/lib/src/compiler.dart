@@ -186,6 +186,23 @@ class _Compiler {
         _put(json, "keyboard", item.keyboard);
         _put(json, "min_length", item.minLength);
         _put(json, "max_length", item.maxLength);
+      case CustomItem():
+        json["custom"] = item.name;
+        _put(json, "text", _text(item.texts["text"]));
+        final labels = {
+          for (final MapEntry(key: name, value: text) in item.texts.entries)
+            if (name != "text" && name != "tts") name: _text(text),
+        };
+        if (labels.isNotEmpty) json["labels"] = labels;
+        _put(json, "variable", item.variable);
+        if (item.params.isNotEmpty) json["params"] = item.params;
+        if (item.outcomes.isNotEmpty) {
+          json["outcomes"] = [for (final outcome in item.outcomes) {"value": outcome.value, ..._customOutcome(outcome)}];
+        }
+        if (item.fallback case final fallback?) json["fallback"] = _customOutcome(fallback);
+        if (item.samples.isNotEmpty) json["samples"] = item.samples;
+        _put(json, "default_result", item.defaultResult);
+        _put(json, "profile", _profile(item.by));
       case WaitItem():
         json["duration_ms"] = item.durationMs;
         _put(json, "notification_text", _text(item.texts["notification_text"]));
@@ -244,6 +261,13 @@ class _Compiler {
   Map<String, Object?> _outcome(OptionNode option) => {
         "effects": ?_effects(option.effects),
         "target": ?option.target?.key,
+      };
+
+  /// The effects, reply and target of a custom step's outcome or fallback.
+  Map<String, Object?> _customOutcome(CustomOutcomeNode outcome) => {
+        "effects": ?_effects(outcome.effects),
+        "reply": ?_text(outcome.texts["reply"]),
+        "target": ?outcome.target?.key,
       };
 
   Map<String, Object?> _option(OptionNode option) {

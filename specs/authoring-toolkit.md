@@ -46,6 +46,7 @@ locales: [id, en]          # Every language the story ships. Default: [source_lo
 out: ../app/assets/story   # Default output folder for `compile`
 assets: ../app/assets/story # Folder with bg/, sprites/, media/ and music/, for asset checks
 asset_prefix: assets/story/ # Avatars starting with this are paths under `assets`. Default shown
+custom_steps: [lock_screen] # Names of the custom steps the app registers (CE-11). Default: none
 stats:
   wpm: { id: 180, en: 220 } # Reading speed per locale. Default: 200
   choice_seconds: 4         # Time to decide on a choice, on top of reading it. Default: 4
@@ -178,6 +179,7 @@ Every engine item ([data schema §4](data-schema.md#4-conversation-item-types-co
 | `set` | `SET`, with effects in its body (§2.4) | |
 | `stage` | `STAGE`, with actions in its body (§2.6) | `wait=` (`wait_ms`) |
 | `ending <ending_id> <CATEGORY>` | `ENDING` | |
+| `custom <name> [<VARIABLE>]` | `CUSTOM`, followed by `?` outcomes | `by=`, `default=`, `sample=` (repeatable), any other `key=value` as a param |
 
 - `<speaker>` is a `profiles.yaml` key or `player`. Without an expression, the first expression is used.
 - `by=` takes a speaker the same way and becomes the item's `profile`.
@@ -231,6 +233,46 @@ evidence PRESENTED by=hendra:wary timeout=20s retries=1 label=ask_hendra
 An evidence question needs at least one response, and each outcome is written at most once. `[if]`, `[default]`,
 `[once]`, `[memory_marker]` and `value` don't apply to its lines.
 
+#### Custom steps
+
+`custom` (CE-11, [data schema §4.13](data-schema.md#413-custom--a-step-the-app-draws)) places a step the app
+draws with its own widget. The name is the one the app registers, and `cerita.yaml` lists it in `custom_steps`
+(§1.1, §3.1).
+
+```text
+custom lock_screen PASSCODE digits=4 default="2019" sample="0000" label=napkin
+  id: Masukkan kode
+  en: Enter the code
+  hint id: Tahun kita
+  hint en: Our year
+? "2019"
+  set knows_passcode true
+  -> #unlocked
+? [fallback]
+  id: Aku nggak tahu.
+  en: I don't know.
+  -> #locked_out
+```
+
+| Statement | Compiles to | Attributes and modifiers |
+| :--- | :--- | :--- |
+| `custom <name> [<VARIABLE>]` | `CUSTOM`, followed by `?` outcomes | `by=`, `default=` (`default_result`), `sample=` (one sample each, repeatable), `label=`, `[if]`. Any other `key=value` goes into `params` |
+| `? <value>` | One entry of `outcomes` | |
+| `? [fallback]` | `fallback` | |
+
+- **Values.** A quoted value stays a string, so `"0530"` keeps its leading zero. Unquoted, a number is a number
+  and `true` and `false` are booleans. Any other unquoted word is a string. This holds for params, `default=`,
+  `sample=` and `?` values. `sample="0000" sample="1111"` gives two samples.
+- **Params** take no locale: `digits.en=4` is an error. A param key is lowercase letters and `_`, like other
+  attributes.
+- **Text.** `<locale>: text` under the statement is its `text`. `<label> <locale>: text` is a label, like any
+  other field: `hint en: Our year`. Label names are lowercase letters and can't be `text`.
+- **Outcomes.** A `?` line takes effects, `-> <target>` and `<locale>: text` lines in its body. The text is the
+  outcome's `reply`, written like the body of an option written as a bare `?`. Each value is written once and
+  `[fallback]` at most once. `[if]`, `[default]`, `[once]`, `[memory_marker]`, `[silent]` and `value` don't apply.
+- A step without a variable takes no `?` lines, `default=` or `sample=`. The core linter reports the rest of the
+  rules (authoring tools §1.1).
+
 ### 2.3 Text
 
 Text goes in the statement's body, one line per locale:
@@ -251,6 +293,8 @@ nora:smile
 | Statement | Main field | Other fields |
 | :--- | :--- | :--- |
 | speaker line, `narration`, `system`, `timestamp`, `choice`, `?`, `input` | `text` | `tts` (speaker lines) |
+| `custom` | `text` | any label name |
+| `?` under `custom` | `reply` | |
 | `media` | `caption` (`transcript` for `AUDIO`) | `title`, `caption`, `transcript`, `tts` (`AUDIO`) |
 | `wait` | `notification` (`notification_text`) | |
 | `ending` | `title` | `summary` |
@@ -374,7 +418,7 @@ It checks in two layers and reports both together:
    | Syntax | An unknown statement, stage action or attribute, a body line outside a statement, an option outside a `choice`, a missing prompt or option text |
    | Unknown speaker or expression | `hendra:smirk` when `smirk` isn't in `profiles.yaml` |
    | Unused cast | A character or expression in `profiles.yaml` that no script uses (warning) |
-   | Missing translation | A localized field without one of the `locales`, also a `stage cg` `title=` or `caption=` (warning) |
+   | Missing translation | A localized field without one of the `locales`, also a `stage cg` `title=` or `caption=`, a custom step label and an outcome `reply` (warning) |
    | Structure | No `index` conversation, two conversations with one key |
    | `silent` read as a variable | A `choice silent` without a variable while the story reads a variable named `silent` (§2.2) |
 
@@ -396,6 +440,9 @@ It checks in two layers and reports both together:
   entry, and an evidence question no clue can answer at its `evidence` line. A `clue` line or `evidence` question
   in a story without `clues.yaml` is a script error, since the core linter treats `clue_` variables as ordinary
   there.
+- Custom step names are checked against `custom_steps` in `cerita.yaml`. With none listed, every `custom` step is an
+  error. The CLI can't see the app's code, so this list is how the story says what the app registers. The developer
+  Check in the app checks the registered names instead (authoring tools §4).
 
 ### 3.2 `stats`
 
@@ -425,6 +472,7 @@ Each item's time is its reading time plus the story's own pacing:
 | Media | `media_seconds` plus caption or transcript reading time, plus `typing_delay_ms` |
 | Choice | Prompt and every option read, plus `choice_seconds` |
 | Input | Prompt read, plus `input_seconds` |
+| Custom step | Its `text` and labels read, plus `choice_seconds`, like a choice |
 | Wait | `duration_ms` |
 | Stage | `wait_ms`, or its longest action |
 | Call | Every item of the called section, from its target to a `RETURN` or the end of that conversation |

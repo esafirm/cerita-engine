@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../clues/case_board.dart';
 import '../common/avatar.dart';
 import '../common/choice_list.dart';
+import '../common/custom_step_view.dart';
 import '../common/input_prompt.dart';
 import '../common/tagged_text.dart';
 import '../l10n/story_language.dart';
@@ -152,7 +153,7 @@ class ChatView extends StatelessWidget {
               ),
             ),
           ),
-          _InteractionTray(controller: controller),
+          _InteractionTray(controller: controller, setup: setup),
         ],
       ),
     );
@@ -182,8 +183,9 @@ class ChatView extends StatelessWidget {
 
 class _InteractionTray extends StatelessWidget {
   final StoryController controller;
+  final StorySetup setup;
 
-  const _InteractionTray({required this.controller});
+  const _InteractionTray({required this.controller, required this.setup});
 
   @override
   Widget build(BuildContext context) {
@@ -220,6 +222,11 @@ class _InteractionTray extends StatelessWidget {
         item: item,
         onSubmit: controller.submitInput,
       ),
+      // A custom step takes the tray's place at its own height, up to most of the screen.
+      StoryPhase.custom when item is CustomItemType => ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
+          child: CustomStepView(controller: controller, setup: setup, item: item),
+        ),
       // The thread has played out: the next scene waits for the player.
       _ when controller.sceneEndHeld => SizedBox(
         width: double.infinity,

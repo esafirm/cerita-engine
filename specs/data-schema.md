@@ -488,11 +488,76 @@ Characters come on stage through `show` and through a `TEXT` speaker who isn't t
 
 The stage (background, characters, CG and its camera, music, ambience, weather, zoom, text box and NVL page) is part of the playthrough and is saved. Starting a conversation whose `scene` has another background or mode resets it to that scene. A CG is taken away by any new `scene`.
 
+### 4.13 `CUSTOM` — A Step the App Draws
+*Backlog CE-11.* A step the engine has no item for: a phone lock screen, a map to pick a place on, a small
+minigame. The app registers a widget for it under a name (presentation modes §10), and the story uses the
+step like any other item. It asks the player something, stores the result in `variable`, and leads on to where
+that result says.
+
+```json
+{
+  "type": "CUSTOM",
+  "custom": "lock_screen",
+  "id": "napkin_code",
+  "text": { "id": "Masukkan kode", "en": "Enter the code" },
+  "labels": { "hint": { "id": "Tahun kita", "en": "Our year" } },
+  "variable": "PASSCODE",
+  "params": { "digits": 4 },
+  "outcomes": [
+    { "value": "2019", "effects": [{ "variable": "knows_passcode", "op": "set", "value": true }], "target": "#unlocked" }
+  ],
+  "fallback": { "target": "#locked_out" },
+  "samples": ["0000"],
+  "default_result": "2019"
+}
+```
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `custom` | `String` | The registered name. Required. |
+| `text` | `String?`, localizable | Shown with the step while it's up, and on the NVL page like an input's prompt (§7.1). Takes `{{VAR}}` and text tags. |
+| `labels` | `Map<String, text>?` | Named texts the widget shows, like a hint or a button. Each one is localizable and takes `{{VAR}}` and text tags, like `text`. |
+| `params` | `Map<String, any>?` | Settings for the widget, passed as written: never localized, interpolated or shown. |
+| `variable` | `String?` | Receives the result. A playthrough variable, never `persistent.*` or `meta.*`. |
+| `outcomes` | `List?` | Each has a `value` and optional `effects`, `target` and `reply`. |
+| `fallback` | outcome? | What plays for a result that matches no outcome: optional `effects`, `target` and `reply`. |
+| `samples` | `List?` | Examples of results the widget can give that match no outcome, for the tools. Not a full list. |
+| `default_result` | value? | The result the admin unlocker gives (authoring tools §5). An outcome `value` or a sample. |
+| `profile` | `String?` | Who asks, as for a `CHOICE`. |
+
+Results, outcome values, samples and `default_result` are strings, numbers or booleans. Matching is by value
+and type, so `"0530"` and `530` are different results, and `true` is not `1`. A number matches the same number
+whether JSON writes it `1` or `1.0`.
+
+How a result plays:
+
+1. The result is stored in `variable`.
+2. The first outcome whose `value` matches it plays: its `effects`, then its `target`.
+3. With no match, `fallback` plays. With no `fallback`, the story carries on after the step.
+4. A missing `target` carries on after the step, as for an evidence outcome.
+
+`reply` is text in every language (localizable, `{{VAR}}`, tags removed when shown, as for an option's text). It
+becomes the player's line in the backlog, the NVL page and the chat thread, like a picked option. Without a
+`reply` the player sends nothing. The engine never shows the result by itself. A `reply` is filled after the result
+is stored, so `"Code {{PASSCODE}}"` can quote it.
+
+A step with a `variable` declares at least one outcome or sample, so the tools have a result to try. A step
+without a `variable` has no `outcomes`, `fallback`, `samples` or `default_result`. It finishes with no result
+and the story carries on, which suits a step that only has to be done, like dragging a slider to unlock.
+
+`condition`, `effects` and `id` work as on every item. The item `effects` apply when the step is shown, before
+the player answers. A load or a rollback at the step shows it again from the start: the widget's own state
+halfway through isn't saved.
+
+Use `CUSTOM` for what `CHOICE` and `INPUT` can't show. A plain code prompt is an `INPUT` with
+`"keyboard": "digits"`. A lock screen with a wallpaper, a clock and a keypad that shakes on a wrong code is a
+`CUSTOM` step.
+
 ---
 
 ## 5. Targets & Labels
 
-Every `target` field (`CHOICE`, `BRANCH`, `JUMP`, `CALL`) accepts:
+Every `target` field (`CHOICE` and its evidence outcomes, `CUSTOM` outcomes, `BRANCH`, `JUMP`, `CALL`) accepts:
 
 | Form | Meaning |
 | :--- | :--- |
@@ -567,13 +632,15 @@ A plain string is the same text in every language, so single-language stories ne
 | `INPUT` | `text` (the prompt), `default_value` |
 | `WAIT` | `notification_text` |
 | `ENDING` | `title`, `summary` |
+| `CUSTOM` | `text`, each entry of `labels`, and the `reply` of each outcome and of the `fallback` |
 | `profiles.json` | `name`, `bio` |
 | `channels.json` | `name`, `status` |
 | `clues.json` | each clue's `title`, `description`, `chapter` |
 
 Logic fields never take a locale object: `id`, `condition`, `effects`, `variable`, `target`, `value`,
 `profile`, `uri`, `voice`, `sfx`, `music`, `background`, `unlock_id`, `ending_id`, `handle`, `scene.time`, an
-`INPUT`'s `keyboard`, `min_length` and `max_length`, and a clue's `id` and `image`.
+`INPUT`'s `keyboard`, `min_length` and `max_length`, a clue's `id` and `image`, and a `CUSTOM` step's `custom`,
+`params` (with everything in it), outcome `value`s, `samples` and `default_result`.
 
 ### 7.2 Fallback
 

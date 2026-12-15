@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../clues/case_board.dart';
 import '../common/avatar.dart';
 import '../common/choice_list.dart';
+import '../common/custom_step_view.dart';
 import '../common/input_prompt.dart';
 import '../common/motion.dart';
 import '../common/tagged_text.dart';
@@ -303,6 +304,10 @@ class _CallViewState extends State<CallView> {
                             padding: const EdgeInsets.all(16),
                             child: InputPrompt(key: ValueKey(item), item: item, onSubmit: controller.submitInput),
                           ),
+                        ),
+                        StoryPhase.custom when item is CustomItemType => ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+                          child: CustomStepView(controller: controller, setup: widget.setup, item: item, dark: true),
                         ),
                         _ => Column(
                           mainAxisSize: MainAxisSize.min,

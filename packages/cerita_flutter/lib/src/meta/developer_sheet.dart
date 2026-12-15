@@ -272,7 +272,14 @@ class _CheckState extends State<_Check> {
     // Missing files are found too when the loader knows which ones exist.
     final loader = widget.setup.loader;
     final assetExists = await loader.assetChecker().catchError((_) => null);
-    return StoryLinter(loader, config: widget.setup.config, assetExists: assetExists).lint();
+    // The app's registered custom steps, not cerita.yaml or --custom, which the app doesn't read.
+    return StoryLinter(
+      loader,
+      config: widget.setup.config,
+      assetExists: assetExists,
+      customSteps: widget.setup.customSteps.keys.toSet(),
+      customStepsHint: "Register it in StorySetup.customSteps",
+    ).lint();
   }
 
   @override

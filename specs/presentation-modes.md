@@ -368,10 +368,10 @@ This section is what `cerita_flutter` adds: the setup, the measurements only the
 
 ### 9.2 What the UI adds
 
-- **Answer timing.** `StoryController` keeps a clock for the step on screen. It starts when a `CHOICE`, `INPUT` or
-  evidence question appears (delivered, or restored by a rollback), stops while `storyHeld` (the menu, backlog,
-  Case Board, gallery) or while the app is in the background, and is read when `choose`, `present`, `submitInput`
-  or `evidenceTimedOut` sends the answer. It goes into the `ItemResult` as `seconds`, with `timed_out` for a step
+- **Answer timing.** `StoryController` keeps a clock for the step on screen. It starts when a `CHOICE`, `INPUT`,
+  evidence question or `CUSTOM` step appears (delivered, or restored by a rollback), stops while `storyHeld` (the menu, backlog,
+  Case Board, gallery) or while the app is in the background, and is read when `choose`, `present`, `submitInput`,
+  `evidenceTimedOut` or `finishCustom` sends the answer. It goes into the `ItemResult` as `seconds`, with `timed_out` for a step
   with `timeout_ms`: true when its countdown ran out (`ChoiceList.onTimeout`, which skins wire to
   `choose(choice, timedOut: true)`, and `evidenceTimedOut`), else false.
 - **Inputs.** `submitInput` marks a blank answer that stored the `default_value` as `default`.
@@ -381,7 +381,7 @@ This section is what `cerita_flutter` adds: the setup, the measurements only the
 
   | `event` | Sent when | Fields |
   | :--- | :--- | :--- |
-  | `skip`, `auto` | The mode turns on or off | `on`. `by`: `player` (the HUD toggle) or `story`. `reason`, when the story stopped it: `choice` (a choice, input or evidence question), `unread` (Skip reached an unread line), `ending`, `wait` (a `WAIT`), or `restore`, `jump` or `gate` when a load, rollback, jump or gate cleared it |
+  | `skip`, `auto` | The mode turns on or off | `on`. `by`: `player` (the HUD toggle) or `story`. `reason`, when the story stopped it: `choice` (a choice, input, evidence question or custom step), `unread` (Skip reached an unread line), `ending`, `wait` (a `WAIT`), or `restore`, `jump` or `gate` when a load, rollback, jump or gate cleared it |
   | `saved` | A quick save or manual save is written. Never the autosave | `slot`: `quick` or `manual`. `slot_id` for a manual slot |
   | `session_paused` | The app goes to the background, or the story screen closes | `reason`: `background` or `closed`. `at` is where the player is |
   | `session_resumed` | The app comes back from the background | `away_seconds` |
@@ -411,3 +411,73 @@ as JSON lines in the story's own storage.
   when `StorySetup.playtestLog` is on: the event count, **Copy** (to the clipboard), **Share** (when the app gave
   `sharePlaytestLog`) and **Clear** (asks first). The admin sheet opens from the title screen, so the log belongs
   to the setup, not to a playthrough.
+
+---
+
+## 10. Custom steps
+
+*Backlog CE-11.* The item format is in [data schema §4.13](data-schema.md#413-custom--a-step-the-app-draws), the
+engine side in [engine and state §12](engine-and-state.md#12-custom-steps). This section is how an app registers a
+widget and where the default UI shows it.
+
+### 10.1 Registration
+
+```dart
+final setup = StorySetup.assets(
+  customSteps: {
+    "lock_screen": (context, step) => LockScreen(step: step),
+  },
+);
+```
+
+- `StorySetup.customSteps` maps each name to a `CustomStepBuilder`,
+  `Widget Function(BuildContext context, CustomStep step)`. The app registers every name before the story starts.
+- The builder gets a `CustomStep`:
+
+  | Field | Value |
+  | :--- | :--- |
+  | `item` | The `CustomItemType` in the player's language: `name`, `text`, `labels`, `params`, `variable`, `outcomes`, `samples` |
+  | `mode` | The scene mode: `vn`, `chat` or `call` |
+  | `paused` | True while the story is held (a sheet covers it, or the call is on hold). A widget with a clock stops it |
+  | `setup` | The `StorySetup`, for the story's assets: `setup.config` builds asset paths, `setup.assets` finds per-locale files |
+  | `finish([result])` | Finishes the step with its result. `null` for a step without a `variable` |
+
+- The skin and theme come from the `context` (`StorySkin.of`, `Theme.of`), and reduced motion and text size from
+  `MediaQuery`, as for the rest of the UI. `text` and `labels` can hold text tags: `TaggedText` renders them, and
+  `TextMarkup.plain` removes them.
+- The widget is built with a key per delivered item, so a rollback or load gives it a fresh, empty state.
+
+### 10.2 Finishing
+
+- `StoryController.finishCustom(item, result)` sends the answer, with the answer clock's `seconds` (§9.2).
+  `CustomStep.finish` calls it for its own item.
+- Only the first finish counts. A finish from a widget left over after a load, rollback or scene change is
+  ignored: the controller checks that its item is still the current one and that it is still waiting.
+- A result of the wrong kind (not a string, number or boolean for a step with a `variable`, not `null` for one
+  without) isn't sent. The controller reports it through `FlutterError.reportError`, which shows it in a debug
+  build, and the step stays up so the widget can finish again.
+
+### 10.3 Where it shows
+
+- **VN**: once the step is delivered, its widget fills the space below the HUD over the stage, like the evidence
+  picker (§6.3), with the step's `text` above it when it has one. The backlog, Case Board, saves and menu stay
+  reachable. Holding the stage doesn't hide the UI while a step is up, so the widget can't be hidden by a long
+  press. In an NVL scene the text is on the page too, under the widget.
+- **Chat**: in place of the reply tray, with the step's `text` above it, as for a choice. Its height is the
+  widget's own, up to most of the screen.
+- **Call**: in place of the call buttons, as choices and inputs are, so Hold and End are gone while it's up.
+  `paused` is also true while the call is on hold.
+- **Skip and Auto** stop at it, with `reason: choice` in the player event (§9.2).
+- **Answer clock**: it runs while the step is up, as for a choice (§9.2). `timed_out` is always null.
+
+### 10.4 An unregistered step
+
+Meeting a step whose name `StorySetup.customSteps` doesn't have stops the story there. In place of the widget the
+UI shows "Custom step 'name' isn't registered", and the controller reports the same text through
+`FlutterError.reportError`. Nothing finishes the step, so the player can only open the menu, load a save or roll
+back. The developer Check (authoring tools §4) finds these names before the story is played.
+
+### 10.5 Accessibility
+
+Every control the widget adds needs a name for screen readers (§8). The demo app's lock screen labels each
+key ("1", "Delete"), and `example/test` runs the labeled tap target guideline over it like the other screens.

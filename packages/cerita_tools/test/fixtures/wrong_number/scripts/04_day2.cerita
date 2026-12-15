@@ -66,8 +66,10 @@ media CG cg_luna_cafe.png unlock=cg_luna_cafe [if TOLD != 'silent']
   en: For the first time in months, Luna smiles.
 luna:smile [if TOLD != 'silent']
   en: We had a code for our diary. If you really talked to her, you'll know it.
-input PASSCODE default=???? by=luna [if TOLD != 'silent']
+custom lock_screen PASSCODE digits=4 default="2019" sample="0000" by=luna [if TOLD != 'silent']
   en: Luna slides a napkin over: "Our year." (Did Miki mention one?)
+  title en: Luna's diary
+? "2019"
 
 luna:smile [if PASSCODE == '2019']
   en: ...2019. Then you really did talk to her.

@@ -1,3 +1,5 @@
+import 'package:cerita_core/cerita_core.dart' show CustomItemType;
+
 import 'config.dart';
 import 'diagnostics.dart';
 import 'model.dart';
@@ -52,6 +54,9 @@ class ScriptParser {
   Object? _body;
   ChoiceItem? _choice;
 
+  /// The `custom` step that `?` lines belong to.
+  CustomItem? _custom;
+
   /// The `SET` that column-0 effect lines are added to, while they follow each other.
   SetItem? _inlineSet;
 
@@ -65,6 +70,7 @@ class ScriptParser {
     _body = null;
     _choice = null;
     _inlineSet = null;
+    _custom = null;
     _stagesWithActions.clear();
     final script = ScriptFile(path);
     final lines = source.replaceFirst("﻿", "").split("\n");
@@ -95,6 +101,7 @@ class ScriptParser {
       return;
     }
     _choice = null;
+    _custom = null;
     _body = _discard;
     if (_effectLinePattern.hasMatch(line) && !_setBlockPattern.hasMatch(line)) return _inlineEffect(line, span);
     _inlineSet = null;
@@ -106,8 +113,8 @@ class ScriptParser {
       _error(span, "A statement starts with a keyword or a speaker");
       return;
     }
-    final st = _Statement(this, span, tokens.skip(1));
     final word = head.text;
+    final st = _Statement(this, span, tokens.skip(1), repeatable: word == "custom" ? const {"sample"} : const {});
 
     if (word == "@conversation") return _conversationHeader(st, script);
     if (word == "@scene") return _sceneHeader(st);
@@ -129,6 +136,7 @@ class ScriptParser {
       "branch" => BranchItem(span),
       "ending" => _ending(st),
       "evidence" => _evidenceItem(st),
+      "custom" => _customItem(st),
       _ => _speakerLine(st, word),
     };
     if (item == null) return;
@@ -138,6 +146,7 @@ class ScriptParser {
     conversation.items.add(item);
     _body = item;
     if (item is ChoiceItem) _choice = item;
+    if (item is CustomItem) _custom = item;
   }
 
   /// An effect line at column 0 becomes a `SET`. Effect lines that follow each other share one.
@@ -298,6 +307,38 @@ class ScriptParser {
     return item;
   }
 
+  /// `custom <name> [<VARIABLE>]` (spec §2.2, CE-11). `by=`, `default=` and `sample=` are its own, any other
+  /// `key=value` is a param. A quoted value stays a string.
+  ItemNode? _customItem(_Statement st) {
+    final name = st.next();
+    if (name == null || !_keyPattern.hasMatch(name)) {
+      _error(st.span, name == null ? "custom needs a name, e.g. custom lock_screen" : "Invalid custom step name '$name'");
+      return null;
+    }
+    final variable = st.next();
+    if (variable != null && !_checkVariable(variable, st.span)) return null;
+    final item = CustomItem(st.span, name, variable)..by = st.profile("by");
+    final defaults = st.takeAll("default");
+    final samples = st.takeAll("sample");
+    if (variable == null && (defaults.isNotEmpty || samples.isNotEmpty)) {
+      _error(st.span, "A custom step without a variable takes no default= or sample=");
+    }
+    if (defaults.length > 1) _error(st.span, "Duplicate attribute 'default'");
+    if (defaults.isNotEmpty) item.defaultResult = defaults.first.literal;
+    item.samples.addAll(samples.map((sample) => sample.literal));
+    // `label=` and `[if]` are read after this, like on every statement.
+    for (final attr in st.takeRest(except: const {"label"})) {
+      if (attr.locale != null) {
+        _error(st.span, "A param takes no locale: ${attr.key}.${attr.locale}=");
+      } else if (item.params.containsKey(attr.key)) {
+        _error(st.span, "Duplicate attribute '${attr.key}'");
+      } else {
+        item.params[attr.key] = attr.literal;
+      }
+    }
+    return item;
+  }
+
   ItemNode? _input(_Statement st) {
     final variable = st.next();
     if (variable == null || !variablePattern.hasMatch(variable)) {
@@ -387,6 +428,7 @@ class ScriptParser {
   }
 
   void _option(String rest, SourceSpan span) {
+    if (_custom case final custom?) return _customOption(custom, rest.trim(), span);
     final choice = _choice;
     if (choice == null) {
       _error(span, "An option must follow a choice or another option");
@@ -449,6 +491,32 @@ class ScriptParser {
     }
     evidence.options.add(option);
     _body = option;
+  }
+
+  /// A `?` line under `custom`: a result value, or `[fallback]`.
+  void _customOption(CustomItem custom, String text, SourceSpan span) {
+    _body = _discard;
+    if (custom.variable == null) {
+      return _error(span, "A custom step without a variable has no outcomes: it finishes with no result");
+    }
+    if (text == "[fallback]") {
+      if (custom.fallback != null) return _error(span, "A custom step has only one [fallback]");
+      final fallback = CustomOutcomeNode(span, null);
+      custom.fallback = fallback;
+      _body = fallback;
+      return;
+    }
+    if (text.isEmpty) return _error(span, "A custom outcome needs a value, e.g. ? \"2019\", or [fallback]");
+    if (text.endsWith("]") && _openingBracket(text) >= 0) {
+      return _error(span, "A custom outcome is a value or [fallback], with no modifiers");
+    }
+    final value = parseLiteral(text);
+    if (custom.outcomes.any((outcome) => CustomItemType.sameResult(outcome.value, value))) {
+      return _error(span, "A custom step has only one outcome for $text");
+    }
+    final outcome = CustomOutcomeNode(span, value);
+    custom.outcomes.add(outcome);
+    _body = outcome;
   }
 
   int _openingBracket(String text) {
@@ -525,10 +593,18 @@ class ScriptParser {
       return;
     }
     if (content.startsWith("->")) {
+      if (holder is CustomOutcomeNode) {
+        if (holder.target != null) return _error(span, "An outcome has only one target");
+        holder.target = _target(content.substring(2).trim(), span, "->");
+        return;
+      }
       if (holder is! OptionNode) return _error(span, "A target only goes under a choice option or in a branch");
       if (holder.target != null) return _error(span, "An option has only one target");
       holder.target = _target(content.substring(2).trim(), span, "->");
       return;
+    }
+    if (holder is CustomOutcomeNode && (content.startsWith("value ") || content == "value")) {
+      return _error(span, "value doesn't go under a custom outcome: the result is stored");
     }
     if (content.startsWith("value ") || content == "value") {
       if (holder is! OptionNode) return _error(span, "value only goes under a choice option");
@@ -554,12 +630,14 @@ class ScriptParser {
     final field = match.group(1) ?? main;
     final locale = match.group(2)!;
     final value = unescapeText((match.group(3) ?? "").trim());
-    if (!allowed.contains(field)) return _error(span, "'$field' text doesn't go here");
+    // A custom step takes any label name next to its text (spec §2.2, CE-11).
+    final label = holder is CustomItem && field != "tts";
+    if (!allowed.contains(field) && !label) return _error(span, "'$field' text doesn't go here");
     if (!config.locales.contains(locale)) {
       return _error(span, "Unknown locale '$locale'. The story's locales are ${config.locales.join(", ")}");
     }
     if (value.isEmpty) return _error(span, "Empty text");
-    final localized = holder.texts.putIfAbsent(_jsonFields[field] ?? field, () => Localized(span));
+    final localized = holder.texts.putIfAbsent((label ? null : _jsonFields[field]) ?? field, () => Localized(span));
     if (localized.values.containsKey(locale)) return _error(span, "Duplicate '$locale' text");
     localized.set(locale, value, span);
   }
@@ -570,6 +648,7 @@ class ScriptParser {
     MediaItem() => ("caption", const {"title", "caption", "transcript"}),
     WaitItem() => ("notification", const {"notification"}),
     EndingItem() => ("title", const {"title", "summary"}),
+    CustomOutcomeNode() => ("reply", const {"reply"}),
     BranchItem() || JumpItem() || ReturnItem() || SetItem() || StageItem() => ("text", const <String>{}),
     _ => ("text", const {"text"}),
   };
@@ -839,9 +918,11 @@ class ScriptParser {
       }
       final buffer = StringBuffer();
       int? equals;
+      var quoted = false;
       while (i < line.length && line[i] != " " && line[i] != "\t" && line[i] != "[") {
         if (line[i] == "=" && equals == null) equals = buffer.length;
         if (line[i] == '"') {
+          quoted = true;
           i++;
           while (i < line.length && line[i] != '"') {
             if (line[i] == "\\" && i + 1 < line.length) {
@@ -871,7 +952,7 @@ class ScriptParser {
       final word = buffer.toString();
       final key = equals == null ? null : _attrKeyPattern.firstMatch(word.substring(0, equals));
       if (equals != null && equals > 0 && key != null) {
-        tokens.add(_Attr(key.group(1)!, key.group(2), word.substring(equals + 1)));
+        tokens.add(_Attr(key.group(1)!, key.group(2), word.substring(equals + 1), quoted: quoted));
       } else {
         tokens.add(_Word(word));
       }
@@ -941,7 +1022,13 @@ class _Attr extends _Token {
   final String? locale;
   final String value;
 
-  _Attr(this.key, this.locale, this.value);
+  /// The value was written in quotes, at least in part, so it stays a string: `default="0530"`.
+  final bool quoted;
+
+  _Attr(this.key, this.locale, this.value, {this.quoted = false});
+
+  /// [value] as a literal: a number or boolean unless [quoted], else a string.
+  Object get literal => quoted ? value : parseLiteral(value);
 }
 
 class _Modifier extends _Token {
@@ -959,13 +1046,15 @@ class _Statement {
   final List<_Attr> _attrs = [];
   final List<String> _modifiers = [];
 
-  _Statement(this.parser, this.span, Iterable<_Token> tokens) {
+  /// [repeatable] attributes can be written more than once, like `sample=` on `custom`.
+  _Statement(this.parser, this.span, Iterable<_Token> tokens, {Set<String> repeatable = const {}}) {
     for (final token in tokens) {
       switch (token) {
         case _Word():
           _words.add(token.text);
         case _Attr():
-          if (_attrs.any((attr) => attr.key == token.key && attr.locale == token.locale)) {
+          if (!repeatable.contains(token.key) &&
+              _attrs.any((attr) => attr.key == token.key && attr.locale == token.locale)) {
             parser._error(span, "Duplicate attribute '${token.key}${token.locale == null ? "" : ".${token.locale}"}'");
           }
           _attrs.add(token);
@@ -987,6 +1076,23 @@ class _Statement {
     if (conditions.length > 1) parser._error(span, "A statement has only one [if]");
     _modifiers.removeWhere((m) => m.startsWith("if "));
     return conditions.first.substring(3).trim();
+  }
+
+  /// Every `key=` written, in order.
+  List<_Attr> takeAll(String key) {
+    final taken = _attrs.where((attr) => attr.key == key && attr.locale == null).toList();
+    _attrs.removeWhere(taken.contains);
+    for (final attr in taken.where((attr) => attr.value.isEmpty && !attr.quoted)) {
+      parser._error(span, "Empty ${attr.key}=");
+    }
+    return taken;
+  }
+
+  /// The attributes no handler took, in order, but those in [except].
+  List<_Attr> takeRest({Set<String> except = const {}}) {
+    final rest = _attrs.where((attr) => !except.contains(attr.key)).toList();
+    _attrs.removeWhere(rest.contains);
+    return rest;
   }
 
   String? take(String key) {

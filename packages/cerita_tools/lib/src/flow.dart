@@ -110,6 +110,13 @@ class FlowGraph {
         if (item.outcome("retry")?.target case final retry?) to(retry);
         to(item.outcome("fallback")?.target);
         if (item.outcome("timeout") case final timeout?) to(timeout.target);
+      case CustomItem():
+        // An outcome without a target carries on after the step, and so does a result that matches none when
+        // there is no fallback.
+        for (final outcome in item.outcomes) {
+          to(outcome.target);
+        }
+        to(item.fallback?.target);
       case ChoiceItem():
         // The engine skips a choice whose options are all hidden.
         if (item.options.every((option) => option.condition != null || option.once)) out.add(FlowEdge(next, false));

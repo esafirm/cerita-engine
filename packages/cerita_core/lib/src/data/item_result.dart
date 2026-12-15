@@ -5,7 +5,7 @@ import 'effect.dart';
 import 'items/choice.dart';
 import 'items/evidence.dart';
 
-/// The player's answer to an INPUT or CHOICE item, passed to `FsseEngine.next`.
+/// The player's answer to an INPUT, CHOICE or CUSTOM item, passed to `FsseEngine.next`.
 class ItemResult {
   final String? variable;
   final dynamic value;
@@ -38,6 +38,9 @@ class ItemResult {
   /// An INPUT left blank, so its `default_value` is the answer. Only the observer reads it.
   final bool defaulted;
 
+  /// The answer to a CUSTOM step, its result in [value]. The engine picks the outcome.
+  final bool custom;
+
   const ItemResult({
     this.variable,
     this.value,
@@ -51,6 +54,7 @@ class ItemResult {
     this.seconds,
     this.timedOut,
     this.defaulted = false,
+    this.custom = false,
   });
 
   const ItemResult.input(this.variable, String this.value, {this.defaulted = false})
@@ -62,7 +66,8 @@ class ItemResult {
         presentedClue = null,
         evidenceTimedOut = false,
         seconds = null,
-        timedOut = null;
+        timedOut = null,
+        custom = false;
 
   /// A [Choice.silent] option has no [text], so nothing is sent as the player's reply.
   ItemResult.choice(this.variable, Choice choice)
@@ -76,7 +81,8 @@ class ItemResult {
         evidenceTimedOut = false,
         seconds = null,
         timedOut = null,
-        defaulted = false;
+        defaulted = false,
+        custom = false;
 
   /// Presents [clue] to the evidence [question]. Its `variable` receives the clue `id`, and the transcript
   /// keeps the clue's title in every language.
@@ -92,7 +98,8 @@ class ItemResult {
         evidenceTimedOut = false,
         seconds = null,
         timedOut = null,
-        defaulted = false;
+        defaulted = false,
+        custom = false;
 
   /// The countdown of an evidence question ran out.
   const ItemResult.evidenceTimeout()
@@ -107,7 +114,24 @@ class ItemResult {
         evidenceTimedOut = true,
         seconds = null,
         timedOut = null,
-        defaulted = false;
+        defaulted = false,
+        custom = false;
+
+  /// A CUSTOM step finished with [result]: a string, number or boolean, or null for a step without a `variable`.
+  const ItemResult.custom([Object? result])
+      : variable = null,
+        value = result,
+        effects = const [],
+        target = null,
+        text = null,
+        choiceIndex = null,
+        localizedText = null,
+        presentedClue = null,
+        evidenceTimedOut = false,
+        seconds = null,
+        timedOut = null,
+        defaulted = false,
+        custom = true;
 
   /// A copy with the UI's measurements for the story observer.
   ItemResult withTiming({double? seconds, bool? timedOut}) => ItemResult(
@@ -123,5 +147,6 @@ class ItemResult {
         seconds: seconds,
         timedOut: timedOut,
         defaulted: defaulted,
+        custom: custom,
       );
 }

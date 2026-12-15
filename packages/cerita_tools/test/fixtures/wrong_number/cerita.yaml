@@ -3,3 +3,4 @@
 source_locale: en
 locales: [en]
 assets: ../../../../../example/assets/story
+custom_steps: [lock_screen]

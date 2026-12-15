@@ -13,6 +13,7 @@ export 'src/clues/case_board.dart';
 export 'src/common/avatar.dart';
 export 'src/common/backlog_sheet.dart';
 export 'src/common/choice_list.dart';
+export 'src/common/custom_step_view.dart';
 export 'src/common/ending_view.dart';
 export 'src/common/hold_to_peek.dart';
 export 'src/common/input_prompt.dart';

@@ -6,7 +6,9 @@ const _usage = '''
 Usage: cerita <command> <story folder>
 
 Commands:
-  lint [--strict]  Checks the story. Exits with 1 on errors, or on warnings too with --strict.
+  lint [--strict] [--custom=<names>]
+                   Checks the story. Exits with 1 on errors, or on warnings too with --strict.
+                   --custom=lock_screen,map names the custom steps the app registers. Repeatable.
   graph            Prints the story as a Mermaid flowchart.
 ''';
 
@@ -15,6 +17,10 @@ Future<int> runCli(List<String> args, {required StringSink out, StringSink? err}
   final errors = err ?? out;
   final flags = args.where((arg) => arg.startsWith("--")).toSet();
   final positional = args.where((arg) => !arg.startsWith("--")).toList();
+  final customSteps = {
+    for (final arg in args)
+      if (arg.startsWith("--custom=")) ...arg.substring("--custom=".length).split(",").map((name) => name.trim()),
+  }..remove("");
   if (positional.length != 2 || !{"lint", "graph"}.contains(positional.first)) {
     errors.write(_usage);
     return 64;
@@ -29,7 +35,13 @@ Future<int> runCli(List<String> args, {required StringSink out, StringSink? err}
       out.write(StoryGraph(conversations).toMermaid());
       return 0;
     default:
-      final issues = await StoryLinter(loader, config: loader.config, assetExists: await loader.assetChecker()).lint();
+      final issues = await StoryLinter(
+        loader,
+        config: loader.config,
+        assetExists: await loader.assetChecker(),
+        customSteps: customSteps,
+        customStepsHint: "Name it with --custom",
+      ).lint();
       issues.forEach(out.writeln);
       final errorCount = issues.where((issue) => issue.isError).length;
       final warningCount = issues.length - errorCount;

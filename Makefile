@@ -40,7 +40,7 @@ test-flutter: get ## Test the Flutter packages and the example
 	@set -e; for dir in $(FLUTTER_PACKAGES); do echo "==> $$dir"; (cd $$dir && flutter test); done
 
 lint-story: get ## Check the demo story for broken targets, typos and missing files
-	dart run cerita_core:cerita lint --strict example/assets/story
+	dart run cerita_core:cerita lint --strict --custom=lock_screen example/assets/story
 
 story-graph: get ## Print the demo story as a Mermaid flowchart
 	@dart run cerita_core:cerita graph example/assets/story

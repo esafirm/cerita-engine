@@ -27,6 +27,9 @@ Future<(EndingItemType, RealFsseEngine)> _play({
         result = ItemResult.choice(item.variable, choice);
       case InputItemType():
         result = ItemResult.input(item.variable, inputs[item.variable] ?? item.defaultValue!);
+      case CustomItemType(:final variable?):
+        // A custom step's widget can't run headless: give the result a test asks for, else its first sample.
+        result = ItemResult.custom(inputs[variable] ?? item.samples.first);
       default:
         break;
     }

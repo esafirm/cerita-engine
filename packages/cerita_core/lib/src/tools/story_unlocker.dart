@@ -1,5 +1,6 @@
 import '../data/items/base.dart';
 import '../data/items/choice.dart';
+import '../data/items/custom.dart';
 import '../data/items/ending.dart';
 import '../data/items/evidence.dart';
 import '../data/items/input.dart';
@@ -18,17 +19,22 @@ class UnlockReport {
   /// Chapters no headless run reached. They start with no variables set.
   final List<String> unplayedChapters;
 
+  /// The custom steps that stopped a run: they need a result and name no `default_result`. Each can be why a
+  /// chapter in [unplayedChapters] wasn't reached.
+  final List<String> stops;
+
   const UnlockReport({
     this.chapters = 0,
     this.media = 0,
     this.endings = 0,
     this.music = 0,
     this.unplayedChapters = const [],
+    this.stops = const [],
   });
 }
 
-/// How a headless run answers choices and evidence questions. Several runs with different policies reach more of
-/// a branching story than one.
+/// How a headless run answers choices, evidence questions and custom steps. Several runs with different policies
+/// reach more of a branching story than one.
 enum UnlockPolicy {
   /// A timed choice takes its timeout option, any other choice its first option, evidence its first response.
   defaults,
@@ -58,6 +64,9 @@ class StoryUnlocker {
   final int maxSteps;
 
   StoryUnlocker(this.loader, {this.maxSteps = 5000});
+
+  /// The custom steps [playToCheckpoints] stopped at, by name, in the order met.
+  final Set<String> stops = {};
 
   /// Adds every gallery item, ending, music track and chapter of the story to [meta]. What [meta] already has,
   /// a chapter snapshot included, stays as it is.
@@ -97,10 +106,12 @@ class StoryUnlocker {
       endings: endings,
       music: music,
       unplayedChapters: unplayed,
+      stops: stops.toList(),
     );
   }
 
   /// Plays the story once per policy and returns the first snapshot taken at each checkpoint, by conversation key.
+  /// A custom step gets its `default_result`, and one without it stops the run (see [stops]).
   Future<Map<String, Checkpoint>> playToCheckpoints() async {
     final found = <String, Checkpoint>{};
     for (final policy in UnlockPolicy.values) {
@@ -115,6 +126,11 @@ class StoryUnlocker {
           break;
         }
         if (item is EndingItemType) break;
+        // A step whose widget the run can't play, and that names no result to give it, ends the run.
+        if (item is CustomItemType && item.variable != null && !CustomItemType.isResult(item.defaultResult)) {
+          stops.add(item.name);
+          break;
+        }
         result = _answer(engine, item, policy);
       }
       for (final MapEntry(:key, :value) in engine.meta.unlockedCheckpoints.entries) {
@@ -141,6 +157,8 @@ class StoryUnlocker {
         return choice == null ? null : ItemResult.choice(item.variable, choice);
       case InputItemType(:final variable, :final defaultValue):
         return ItemResult.input(variable, defaultValue ?? "");
+      case CustomItemType(:final variable, :final defaultResult):
+        return ItemResult.custom(variable == null ? null : defaultResult);
       default:
         return null;
     }

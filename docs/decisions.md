@@ -1530,3 +1530,75 @@ source language.
 Not yet checked: fades and volumes by ear, the ringtone loop, the keypad click, the vibration while a call
 rings, the desktop mouse wheel rollback and story reload on hot reload on a device. Whether the chat pace feels
 right is for playtesters. See the backlog.
+
+## Custom item types design (CE-11)
+
+*2026-12-14. Data schema §4.13, engine §12, presentation modes §10, authoring toolkit §2.2, authoring tools §1 to §5.*
+
+- **`CustomItemType` is its own class, not a `ChoiceItemType` subclass.** Evidence questions went the subclass way,
+  and every `case ChoiceItemType()` (the choice list, `_prepare`, Choice made, the unlocker, the double reply check)
+  then needed an evidence case before it. A custom step has no options, so the few places that treat a pending
+  prompt alike list it next to `CHOICE` and `INPUT` instead. That keeps the edits to `fsse_engine.dart` to a few
+  lines while CE-09 works in the same file.
+- **The engine picks the outcome, not the widget.** The widget hands back the raw result and the engine matches it,
+  as it does for a presented clue. Outcomes stay story data, so the linter, the graph, the unlocker and coverage
+  read the same thing the engine plays. `CustomItemType.declaredResults` is the list coverage needs (CE-09 §10.6).
+- **A result of the wrong kind is refused in every build.** PRD D4 says a debug build reports it. Core throws
+  `ArgumentError` and changes nothing, and the controller reports the error through `FlutterError.reportError`
+  (loud in debug, logged in release) and keeps the step up. Playing the fallback in release would store nothing
+  and hide a widget bug behind a wrong route. **Revisit if** a shipped widget gets stuck this way.
+- **The fallback warning needs an outcome with a target.** PRD 10.4 warns on any step with outcomes and no
+  fallback. When no outcome has a `target`, every result carries on after the step anyway, and the warning would
+  push authors to write an empty `fallback` to silence it. Wrong Number's lock screen is such a step: its lines
+  after the prompt read `PASSCODE` as they do today.
+- **The UI shows the step's `text`, not the widget.** It goes above the widget in every mode, like a choice's
+  prompt in the chat tray. Every step then shows its prompt the same way, and a widget only draws its mechanic. The
+  widget still gets the text, for a screen reader label or a layout that needs it. In VN the text isn't typed out
+  in the dialogue box first: the widget covers the box, so typing would be wasted.
+- **No `timeout_ms` on a custom step.** A widget with a clock finishes with the result the story declares for
+  running out, like a sample. The engine then has no second timeout path, and coverage tries that result like any
+  other.
+- **Labels take text tags and `{{VAR}}`, like `text`.** D5 says they are treated like every other shown field.
+  `TaggedText` is already exported, so a widget renders them in one line.
+- **`params` hold any JSON in a JSON story, and single values in `.cerita`.** A map or list in params is a widget's
+  business. The script statement keeps one `key=value` per param, which covers every example so far.
+- **An unregistered step shows an error in place of the widget.** D7 says the story stops there. A new error phase
+  would touch every view's `switch`, while a message in the widget's place stops the story the same way and keeps
+  the menu and loads reachable. The controller also reports it, so it shows in a debug console.
+- **The unlocker names stops, not the chapter each stop cost.** D4 asks the report to name the step for each
+  unplayed chapter. Which run would have reached which chapter isn't known once a run stops, so the report lists
+  the unplayed chapters and the custom steps runs stopped at (`UnlockReport.stops`). With one stop, which is the
+  usual case, that reads the same.
+- **`--custom` takes a comma list and can be repeated.** It matches how `make lint-story` passes one name.
+
+Two points in the approved PRD read differently from the code:
+
+- **Missing locales are a script check only.** PRD 10.4 says `lint --release` reports a label or reply missing a
+  locale. That is `cerita_tools lint`, which has a "Missing translation" check. `cerita lint` on a JSON story has
+  no locale check today, for any field, and CE-11 doesn't add one.
+- **Converting Wrong Number touches CE-09.** The primary metric rebuilds Wrong Number's Day 2 prompt as a custom
+  step in the demo. If CE-09 lands first, its coverage meets a `CUSTOM` item it doesn't know, and if CE-11 lands
+  first, CE-09 does. Whichever merges second wires `declaredResults` into the search (CE-09 §10.6). It's a small
+  change, since the results are already a list.
+
+## Custom item types build (CE-11)
+
+*2026-12-15. Calls made while building the design above.*
+
+- **A `reply` is filled when the step is answered, not when it is shown.** The design filled replies with `text`
+  and labels at delivery. A reply that quotes the result, like `"Code {{PASSCODE}}"`, then failed, because the
+  variable isn't set until the answer. The engine now fills the reply right after it stores the result. Data
+  schema §4.13 and engine §12.1 say so.
+- **Wrong Number's lock screen gives `"2019"` to the unlocker.** Its `default_result` is the right code, so the
+  admin unlocker's runs reach Day 2's end the way a player who knows the code does. The INPUT it replaces gave
+  `????`, a wrong code. The headless route tests give the first sample, `"0000"`, when a test names no code, so
+  their routes are the same as before.
+- **A widget left over from an earlier showing can't finish the step.** `StoryController.customSerial` counts the
+  showings of custom steps. `CustomStep.finish` sends only while its showing is the current one, and the widget is
+  keyed by it, so a rollback to the same step gets a fresh widget. `finishCustom` itself checks that the item is
+  the one on screen.
+- **The admin sheet names the stops only when a chapter wasn't reached.** `UnlockReport.stops` lists every stop,
+  but a stop that cost no chapter is nothing an admin needs to act on.
+- **New code follows the files' current layout, without `dart format`.** The repo's files aren't in the
+  formatter's current style, so running it on a file rewrites all of it. That would bury the change and collide
+  with CE-09's edits to `fsse_engine.dart`.

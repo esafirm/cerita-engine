@@ -223,11 +223,26 @@
       "profile": "123ccc:2"
     },
     {
-      "type": "INPUT",
+      "type": "CUSTOM",
       "condition": "TOLD != 'silent'",
+      "custom": "lock_screen",
       "text": "Luna slides a napkin over: \"Our year.\" (Did Miki mention one?)",
+      "labels": {
+        "title": "Luna's diary"
+      },
       "variable": "PASSCODE",
-      "default_value": "????",
+      "params": {
+        "digits": 4
+      },
+      "outcomes": [
+        {
+          "value": "2019"
+        }
+      ],
+      "samples": [
+        "0000"
+      ],
+      "default_result": "2019",
       "profile": "123ccc:0"
     },
     {
