@@ -11,7 +11,9 @@ const _usage = '''
 Usage: cerita <command> [options] <story folder>
 
 Commands:
-  lint [--strict]  Checks the story. Exits with 1 on errors, or on warnings too with --strict.
+  lint [--strict] [--custom=<names>]
+                   Checks the story. Exits with 1 on errors, or on warnings too with --strict.
+                   --custom=lock_screen,map names the custom steps the app registers. Repeatable.
   graph            Prints the story as a Mermaid flowchart.
   coverage         Plays every route and reports what no route reaches. Options:
                      --runs <n>          Most runs in a chain. Default 3.
@@ -25,7 +27,7 @@ Commands:
 ''';
 
 const _commands = {
-  "lint": {"--strict"},
+  "lint": {"--strict", "--custom"},
   "graph": <String>{},
   "coverage": {"--runs", "--max-states", "--random-limit", "--locale", "--quick", "--strict", "--json", "--routes"},
 };
@@ -39,6 +41,7 @@ Future<int> runCli(List<String> args, {required StringSink out, StringSink? err}
   final flags = <String>{};
   final options = <String, String>{};
   final positional = <String>[];
+  final customSteps = <String>{};
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
     if (!arg.startsWith("--")) {
@@ -47,7 +50,10 @@ Future<int> runCli(List<String> args, {required StringSink out, StringSink? err}
     }
     final equals = arg.indexOf("=");
     final name = equals < 0 ? arg : arg.substring(0, equals);
-    if (_valued.contains(name)) {
+    if (name == "--custom" && equals >= 0) {
+      customSteps.addAll(arg.substring(equals + 1).split(",").map((name) => name.trim()));
+      flags.add(name);
+    } else if (_valued.contains(name)) {
       if (equals >= 0) {
         options[name] = arg.substring(equals + 1);
       } else if (i + 1 < args.length) {
@@ -66,6 +72,7 @@ Future<int> runCli(List<String> args, {required StringSink out, StringSink? err}
     errors.write(_usage);
     return 64;
   }
+  customSteps.remove("");
   final unknown = [...flags, ...options.keys].where((flag) => !allowed.contains(flag)).toList();
   if (unknown.isNotEmpty && positional.first == "coverage") {
     errors.writeln("Unknown option ${unknown.first} for coverage.");
@@ -97,7 +104,13 @@ Future<int> runCli(List<String> args, {required StringSink out, StringSink? err}
       }
       return coverageExitCode(report, strict: flags.contains("--strict"), err: errors);
     default:
-      final issues = await StoryLinter(loader, config: loader.config, assetExists: await loader.assetChecker()).lint();
+      final issues = await StoryLinter(
+        loader,
+        config: loader.config,
+        assetExists: await loader.assetChecker(),
+        customSteps: customSteps,
+        customStepsHint: "Name it with --custom",
+      ).lint();
       issues.forEach(out.writeln);
       final errorCount = issues.where((issue) => issue.isError).length;
       final warningCount = issues.length - errorCount;

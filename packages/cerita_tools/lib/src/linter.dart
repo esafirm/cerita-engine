@@ -126,6 +126,8 @@ class _ScriptLinter {
             use(item.by);
           case InputItem():
             use(item.by);
+          case CustomItem():
+            use(item.by);
           case StageItem():
             for (final action in item.actions) {
               final profile = action.fields["profile"];
@@ -166,6 +168,11 @@ class _ScriptLinter {
     for (final conversation in project.conversations) {
       for (final item in conversation.items) {
         effects(item.effects);
+        if (item is CustomItem) {
+          for (final outcome in [...item.outcomes, ?item.fallback]) {
+            effects(outcome.effects);
+          }
+        }
         if (item is! ChoiceItem) continue;
         for (final option in item.options) {
           effects(option.effects);
@@ -223,6 +230,7 @@ class _ScriptLinter {
         checkFields(item);
         if (item is InputItem) check(item.defaultValue);
         if (item is ChoiceItem) item.options.forEach(checkFields);
+        if (item is CustomItem) [...item.outcomes, ?item.fallback].forEach(checkFields);
         if (item is StageItem) {
           for (final action in item.actions) {
             action.fields.values.whereType<Localized>().forEach(check);

@@ -161,6 +161,9 @@ StoryStats storyStats(StoryProject project, {String? locale, num? wpm}) {
         extra = pacing.choiceSeconds.toDouble();
       case InputItem():
         extra = pacing.inputSeconds.toDouble();
+      case CustomItem():
+        // Its text and labels are counted above. The player takes about as long as on a choice.
+        extra = pacing.choiceSeconds.toDouble();
       case WaitItem():
         extra = item.durationMs / 1000;
       case StageItem():
@@ -299,6 +302,10 @@ Iterable<String> _targets(ConversationNode conversation) sync* {
       case ChoiceItem():
         for (final option in item.options) {
           if (option.target != null) yield option.target!.conversation(from);
+        }
+      case CustomItem():
+        for (final outcome in [...item.outcomes, ?item.fallback]) {
+          if (outcome.target case final target?) yield target.conversation(from);
         }
       case BranchItem():
         for (final route in item.routes) {

@@ -10,6 +10,7 @@ export 'src/data/item_result.dart';
 export 'src/data/items/base.dart';
 export 'src/data/items/branch.dart';
 export 'src/data/items/choice.dart';
+export 'src/data/items/custom.dart';
 export 'src/data/items/ending.dart';
 export 'src/data/items/evidence.dart';
 export 'src/data/items/flow.dart';

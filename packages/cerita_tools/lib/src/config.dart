@@ -31,6 +31,9 @@ class StatsConfig {
   num wpmFor(String locale) => wpm[locale] ?? defaultWpm;
 }
 
+/// A custom step name: letters, digits and `_`, as the parser takes it.
+final customStepPattern = RegExp(r"^[A-Za-z0-9_]+$");
+
 /// `cerita.yaml`: the story settings (spec §1.1).
 class StoryConfig {
   static const fileName = "cerita.yaml";
@@ -44,6 +47,9 @@ class StoryConfig {
   final String assetPrefix;
   final StatsConfig stats;
 
+  /// `custom_steps`: the custom step names the app registers (CE-11). The linter reports any other name.
+  final Set<String> customSteps;
+
   const StoryConfig({
     this.sourceLocale = defaultSourceLocale,
     this.locales = const [defaultSourceLocale],
@@ -51,6 +57,7 @@ class StoryConfig {
     this.assets,
     this.assetPrefix = defaultAssetPrefix,
     this.stats = const StatsConfig(),
+    this.customSteps = const {},
   });
 
   bool get isMultiLocale => locales.length > 1;
@@ -93,7 +100,7 @@ class StoryConfig {
       return const StoryConfig();
     }
 
-    const known = {"source_locale", "locales", "out", "assets", "asset_prefix", "stats"};
+    const known = {"source_locale", "locales", "out", "assets", "asset_prefix", "stats", "custom_steps"};
     for (final key in root.nodes.keys.cast<YamlNode>()) {
       if (!known.contains(key.value)) diagnostics.error(yamlSpan(file, key), "Unknown setting '${key.value}'");
     }
@@ -131,6 +138,18 @@ class StoryConfig {
       diagnostics.error(yamlSpan(file, localesNode), "'locales' must be a list, e.g. [id, en]");
     }
 
+    final customSteps = <String>{};
+    final customNode = root.nodes["custom_steps"];
+    if (customNode is YamlList) {
+      for (final node in customNode.nodes) {
+        final name = node.value?.toString() ?? "";
+        if (!customStepPattern.hasMatch(name)) diagnostics.error(yamlSpan(file, node), "Invalid custom step name '$name'");
+        customSteps.add(name);
+      }
+    } else if (customNode != null && customNode.value != null) {
+      diagnostics.error(yamlSpan(file, customNode), "'custom_steps' must be a list, e.g. [lock_screen]");
+    }
+
     return StoryConfig(
       sourceLocale: source0,
       locales: List.unmodifiable(locales),
@@ -138,6 +157,7 @@ class StoryConfig {
       assets: string("assets"),
       assetPrefix: string("asset_prefix") ?? defaultAssetPrefix,
       stats: _parseStats(file, root.nodes["stats"], diagnostics),
+      customSteps: Set.unmodifiable(customSteps),
     );
   }
 

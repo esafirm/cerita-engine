@@ -5,6 +5,7 @@ import 'package:cerita_core/src/utils/var_replacer.dart';
 
 import 'branch.dart';
 import 'choice.dart';
+import 'custom.dart';
 import 'ending.dart';
 import 'evidence.dart';
 import 'flow.dart';
@@ -36,6 +37,7 @@ abstract class ItemType {
           final source => throw FormatException("Unknown CHOICE source '$source'", json),
         },
       InputItemType.type => InputItemType.fromJson(json, localizer: localizer),
+      CustomItemType.type => CustomItemType.fromJson(json, localizer: localizer),
       BranchItemType.type => BranchItemType.fromJson(json),
       WaitItemType.type => WaitItemType.fromJson(json, localizer: localizer),
       EndingItemType.type => EndingItemType.fromJson(json, localizer: localizer),

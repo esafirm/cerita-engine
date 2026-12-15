@@ -327,6 +327,89 @@ void main() {
       expect(report.search.unlistedInputs, ["index#1"]);
     });
 
+    test('a custom step is given each outcome value and each sample, and its routes replay', () async {
+      final files = {
+        "index": _conversation([
+          {
+            "type": "CUSTOM",
+            "custom": "lock_screen",
+            "variable": "CODE",
+            "outcomes": [
+              {"value": "2019", "target": "open"},
+              {"value": 7, "target": "seven"},
+            ],
+            "samples": ["0000"],
+            "fallback": {"target": "locked"},
+          },
+        ]),
+        "open": _conversation([
+          {"type": "CUSTOM", "custom": "wave"},
+          _ending("open"),
+        ]),
+        "seven": _conversation([_ending("seven")]),
+        "locked": _conversation([_ending("locked")]),
+      };
+      final report = await _cover(files);
+      expect([for (final ending in report.endings) "${ending.id} ${ending.verdict.name}"],
+          ["locked reached", "open reached", "seven reached"]);
+      expect(report.unreached, isEmpty);
+      expect(report.search.unlistedCustomSteps, isEmpty);
+      expect(report.search.unsampledFallbacks, isEmpty);
+      expect(_entry(report.endings, "open").route!.runs.single.steps.join(", "),
+          'index#0 result "2019", open#0 finish');
+      final seven = CoverageRoute.fromJson(
+          jsonDecode(jsonEncode(_entry(report.endings, "seven").route!.toJson())) as Map<String, dynamic>);
+      expect(seven.runs.single.steps.single.result, 7);
+      for (final ending in report.endings) {
+        expect((await replayRoute(_Loader(files), ending.route!)).endingId, ending.id);
+      }
+    });
+
+    test('a custom fallback with no sample, and a result read beyond what is declared, leave what follows undetermined',
+        () async {
+      final unsampled = await _cover({
+        "index": _conversation([
+          {
+            "type": "CUSTOM",
+            "custom": "lock_screen",
+            "variable": "CODE",
+            "outcomes": [{"value": "2019", "target": "open"}],
+            "fallback": {"target": "locked"},
+          },
+        ]),
+        "open": _conversation([_ending("open")]),
+        "locked": _conversation([_ending("locked")]),
+      });
+      final locked = _entry(unsampled.endings, "locked");
+      expect(locked.verdict, CoverageVerdict.undetermined);
+      expect(locked.reasons.single, contains("fallback of the custom step at index#0, which has no sample"));
+      expect(_entry(unsampled.unreached, "index#0 fallback").verdict, CoverageVerdict.undetermined);
+      expect(unsampled.search.unsampledFallbacks, ["index#0"]);
+
+      final compared = await _cover({
+        "index": _conversation([
+          {
+            "type": "CUSTOM",
+            "custom": "dial",
+            "variable": "TURNS",
+            "outcomes": [{"value": 1}],
+            "samples": [2],
+          },
+          _choice([
+            {"text": "Big", "condition": "TURNS > 5", "target": "big"},
+            {"text": "Small", "target": "small"},
+          ]),
+        ]),
+        "big": _conversation([_ending("big")]),
+        "small": _conversation([_ending("small")]),
+      });
+      expect(_entry(compared.endings, "small").reached, isTrue);
+      final big = _entry(compared.endings, "big");
+      expect(big.verdict, CoverageVerdict.undetermined);
+      expect(big.reasons.single, contains("custom step at index#0, whose results the search can't list"));
+      expect(compared.search.unlistedCustomSteps, ["index#0"]);
+    });
+
     test('evidence questions are answered with each clue that answers, one that does not, and a timeout', () async {
       final report = await _cover({
         "index": _conversation([

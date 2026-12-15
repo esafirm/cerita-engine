@@ -5,6 +5,7 @@ import '../data/item_result.dart';
 import '../data/items/base.dart';
 import '../data/items/branch.dart';
 import '../data/items/choice.dart';
+import '../data/items/custom.dart';
 import '../data/items/ending.dart';
 import '../data/items/evidence.dart';
 import '../data/items/flow.dart';
@@ -88,7 +89,19 @@ class StoryLinter {
   /// Whether a file (a path built by [config]) exists. Null skips the file checks.
   final bool Function(String path)? assetExists;
 
-  const StoryLinter(this.loader, {this.config = const LoaderConfig(), this.assetExists});
+  /// The custom step names the app registers (data schema §4.13). A `CUSTOM` step with another name is an error.
+  final Set<String> customSteps;
+
+  /// Added to the error for a name missing from [customSteps], to say where the names come from.
+  final String? customStepsHint;
+
+  const StoryLinter(
+    this.loader, {
+    this.config = const LoaderConfig(),
+    this.assetExists,
+    this.customSteps = const {},
+    this.customStepsHint,
+  });
 
   /// Text fields that take `{{VAR}}` and text tags.
   static const _textKeys = {"text", "caption", "transcript", "title", "summary", "notification_text", "default_value"};
@@ -378,6 +391,26 @@ class StoryLinter {
               if (outcome != null) effects(key, index, outcome.effects, [name]);
             }
             questions.add((key, index, answered));
+          case CustomItemType():
+            _checkCustom(key, index, item, customSteps, customStepsHint, error, warn);
+            if (item.variable case final variable?) {
+              writeTarget(key, index, variable);
+              sets.putIfAbsent(variable, () => (key, index, const []));
+              questionVariables.add(variable);
+            }
+            for (final MapEntry(key: name, :value) in (item.json["labels"] as Map? ?? const {}).entries) {
+              text(key, index, {"text": value}, ["labels", name as Object]);
+            }
+            final outcomes = item.json["outcomes"] as List? ?? const [];
+            for (final (outcomeIndex, outcome) in item.outcomes.indexed) {
+              final at = ["outcomes", outcomeIndex];
+              effects(key, index, outcome.effects, at);
+              text(key, index, {"text": (outcomes[outcomeIndex] as Map)["reply"]}, [...at, "reply"]);
+            }
+            if (item.fallback case final fallback?) {
+              effects(key, index, fallback.effects, ["fallback"]);
+              text(key, index, {"text": (item.json["fallback"] as Map)["reply"]}, ["fallback", "reply"]);
+            }
           case ChoiceItemType(:final choices, :final variable, :final defaultChoice):
             if (variable != null) {
               writeTarget(key, index, variable);
@@ -442,12 +475,11 @@ class StoryLinter {
         conversation,
         scene,
         byKey,
-        (index, option) => warn(
+        (index, what, fix, path) => warn(
           key,
           index,
-          "Option ${option + 1} is sent as the player's message and a player line follows it, so the message "
-          "shows twice. Mark the option silent",
-          ["choices", option],
+          "$what is sent as the player's message and a player line follows it, so the message shows twice. $fix",
+          path,
         ),
       );
     }
@@ -630,6 +662,8 @@ class StoryLinter {
       responses.every((response) => response.target != null) &&
           fallback?.target != null &&
           (timeout == null || timeout.target != null),
+    CustomItemType(:final outcomes, :final fallback, :final variable) =>
+      variable != null && outcomes.every((outcome) => outcome.target != null) && fallback?.target != null,
     ChoiceItemType(:final choices) =>
       choices.isNotEmpty &&
           choices.every((choice) => choice.target != null) &&
@@ -676,9 +710,13 @@ class StoryLinter {
     Conversation conversation,
     _SceneKey scene,
     Map<String, Conversation> byKey,
-    void Function(int index, int option) report,
+    void Function(int index, String what, String fix, List<Object> path) report,
   ) {
     for (final (index, item) in conversation.conversations.indexed) {
+      if (item is CustomItemType) {
+        _customDoubleReplies(conversation, index, item, scene, byKey, report);
+        continue;
+      }
       if (item is! ChoiceItemType || item is EvidenceItemType) continue;
       for (final option in item.choices) {
         if (option.silent) continue;
@@ -695,9 +733,110 @@ class StoryLinter {
         }
         _applyKnown(option.effects, known);
         if (_playerLineFollows(conversation, index + 1, option.target, scene, byKey, known)) {
-          report(index, option.index);
+          report(index, "Option ${option.index + 1}", "Mark the option silent", ["choices", option.index]);
         }
       }
+    }
+  }
+
+  /// [_doubleReplies] for a custom step: each outcome or fallback with a `reply` is sent like a picked option. An
+  /// outcome stores its value in the step's variable, a fallback leaves it unknown.
+  static void _customDoubleReplies(
+    Conversation conversation,
+    int index,
+    CustomItemType step,
+    _SceneKey scene,
+    Map<String, Conversation> byKey,
+    void Function(int index, String what, String fix, List<Object> path) report,
+  ) {
+    void check(CustomOutcome outcome, Object? value, String what, List<Object> path) {
+      if (outcome.reply == null) return;
+      final known = <String, dynamic>{};
+      _applyKnown(step.effects, known);
+      if (step.variable case final variable?) {
+        if (value == null) {
+          known.remove(variable);
+        } else {
+          known[variable] = value;
+        }
+      }
+      _applyKnown(outcome.effects, known);
+      if (_playerLineFollows(conversation, index + 1, outcome.target, scene, byKey, known)) {
+        report(index, what, "Remove its reply", path);
+      }
+    }
+
+    for (final (at, outcome) in step.outcomes.indexed) {
+      check(outcome, outcome.value, "Outcome ${at + 1}", ["outcomes", at]);
+    }
+    if (step.fallback case final fallback?) check(fallback, null, "The fallback", const ["fallback"]);
+  }
+
+  /// The rules of a `CUSTOM` step (data schema §4.13): a registered name, results of the right kind, and fields
+  /// that fit whether it has a variable.
+  static void _checkCustom(
+    String key,
+    int index,
+    CustomItemType step,
+    Set<String> registered,
+    String? hint,
+    void Function(String? key, int? index, String message, [List<Object> path]) error,
+    void Function(String? key, int? index, String message, [List<Object> path]) warn,
+  ) {
+    final name = step.name;
+    if (!registered.contains(name)) {
+      error(key, index, "Custom step '$name' isn't registered${hint == null ? "" : ". $hint"}", const ["custom"]);
+    }
+    String shown(Object? value) => value is String ? '"$value"' : "$value";
+
+    final variable = step.variable;
+    if (variable == null) {
+      for (final field in ["outcomes", "fallback", "samples", "default_result"]) {
+        if (step.json.containsKey(field)) {
+          error(key, index, "A custom step without a variable takes no $field", [field]);
+        }
+      }
+      return;
+    }
+    if (StoryState.isPersistent(variable) || StoryState.isMeta(variable)) {
+      error(key, index, "A custom step stores its result in a playthrough variable, not '$variable'", const [
+        "variable",
+      ]);
+    }
+    if (step.outcomes.isEmpty && step.samples.isEmpty) {
+      error(key, index, "Custom step '$name' needs an outcome or a sample, so the tools have a result to try");
+    }
+    final values = <Object?>[];
+    for (final (at, outcome) in step.outcomes.indexed) {
+      final value = outcome.value;
+      if (!CustomItemType.isResult(value)) {
+        error(key, index, "Outcome value ${shown(value)} isn't a string, number or boolean", ["outcomes", at]);
+      } else if (values.any((other) => CustomItemType.sameResult(other, value))) {
+        error(key, index, "Two outcomes for ${shown(value)}", ["outcomes", at]);
+      }
+      values.add(value);
+    }
+    for (final (at, sample) in step.samples.indexed) {
+      if (!CustomItemType.isResult(sample)) {
+        error(key, index, "Sample ${shown(sample)} isn't a string, number or boolean", ["samples", at]);
+      } else if (step.outcomeFor(sample) != null) {
+        error(key, index, "Sample ${shown(sample)} is an outcome value. Samples match no outcome", ["samples", at]);
+      }
+    }
+    if (step.json.containsKey("default_result")) {
+      final result = step.defaultResult;
+      if (!CustomItemType.isResult(result)) {
+        error(key, index, "default_result ${shown(result)} isn't a string, number or boolean", const [
+          "default_result",
+        ]);
+      } else if (!step.declaredResults.any((declared) => CustomItemType.sameResult(declared, result))) {
+        error(key, index, "default_result ${shown(result)} is neither an outcome value nor a sample", const [
+          "default_result",
+        ]);
+      }
+    }
+    if (step.fallback == null && step.outcomes.any((outcome) => outcome.target != null)) {
+      warn(key, index, "Custom step '$name' has no fallback: a result that matches no outcome carries on after it");
     }
   }
 

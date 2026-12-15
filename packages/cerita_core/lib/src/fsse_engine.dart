@@ -10,6 +10,7 @@ import 'data/item_result.dart';
 import 'data/items/base.dart';
 import 'data/items/branch.dart';
 import 'data/items/choice.dart';
+import 'data/items/custom.dart';
 import 'data/items/ending.dart';
 import 'data/items/evidence.dart';
 import 'data/items/flow.dart';
@@ -33,6 +34,8 @@ import 'state/story_state.dart';
 import 'state/story_storage.dart';
 import 'state/transcript.dart';
 import 'utils/condition_evaluator.dart';
+import 'utils/text_markup.dart';
+import 'utils/var_replacer.dart';
 
 export 'loader.dart';
 
@@ -83,14 +86,14 @@ enum ItemPass {
   /// The `CHOICE` option at the given index was picked.
   option,
 
-  /// An evidence question played the response at the given index.
+  /// An evidence question played the response at the given index, or a `CUSTOM` step the outcome at it.
   response,
 
   /// An evidence question played its retry, or asked again, after a clue without a response.
   retry,
 
   /// An evidence question played its fallback, or nothing when it has none: no retries left, no clue found, or a
-  /// timeout without a timeout outcome.
+  /// timeout without a timeout outcome. A `CUSTOM` step got a result that matches no outcome.
   fallback,
 
   /// An evidence question played its timeout outcome.
@@ -681,7 +684,7 @@ class RealFsseEngine extends FsseEngine {
         item: item.toJson(),
       );
     }
-    _awaitingResult = item is ChoiceItemType || item is InputItemType;
+    _awaitingResult = _isPrompt(item);
     if (!_awaitingResult) _preAwaitingDataMap = null;
     return item;
   }
@@ -1257,8 +1260,7 @@ class RealFsseEngine extends FsseEngine {
 
   Future<ItemType> _execute(ItemType item, {ItemType? prePrepared, bool effectsApplied = false}) async {
     if (!effectsApplied) {
-      _preAwaitingDataMap =
-          (item is ChoiceItemType || item is InputItemType) && item.effects.isNotEmpty ? Map.of(dataMap) : null;
+      _preAwaitingDataMap = _isPrompt(item) && item.effects.isNotEmpty ? Map.of(dataMap) : null;
       _applyEffects(item.effects);
     }
     final prepared = prePrepared ?? _prepare(item);
@@ -1295,7 +1297,7 @@ class RealFsseEngine extends FsseEngine {
       _chapterPending = false;
       _send(StoryEventType.chapterStarted, {"seen_before": lastItemPreviouslySeen});
     }
-    _awaitingResult = prepared is ChoiceItemType || prepared is InputItemType;
+    _awaitingResult = _isPrompt(prepared);
     dialogIndex += 1;
 
     await _registerUnlocks(prepared);
@@ -1346,6 +1348,7 @@ class RealFsseEngine extends FsseEngine {
 
   Future<void> _handleResult(ItemResult? itemResult) async {
     if (itemResult == null) return;
+    if (itemResult.custom) return _answerCustom(itemResult);
     _awaitingResult = false;
     _preAwaitingDataMap = null;
     if (itemResult.presentedClue != null || itemResult.evidenceTimedOut) return _answerEvidence(itemResult);
@@ -1483,6 +1486,58 @@ class RealFsseEngine extends FsseEngine {
 
     if (!await _playOutcome(outcome) && askAgain) dialogIndex = index;
   }
+
+  /// Answers the CUSTOM step returned last with [result]'s value (engine §12.2). A result of the wrong kind
+  /// throws [ArgumentError] and leaves the step pending.
+  Future<void> _answerCustom(ItemResult result) async {
+    final conversation = currentConversation!;
+    final key = "${conversation.key}#${dialogIndex - 1}";
+    final step = conversation.conversations.elementAtOrNull(dialogIndex - 1);
+    if (_lastItemKey != key || step is! CustomItemType || !_awaitingResult) {
+      throw StateError("Custom step answer, but the last item isn't a pending custom step ($_lastItemKey)");
+    }
+    final value = result.value;
+    if (!step.accepts(value)) {
+      throw ArgumentError.value(
+        value,
+        "result",
+        step.variable == null ? "Custom step '${step.name}' takes no result" : "Not a string, number or boolean",
+      );
+    }
+    _awaitingResult = false;
+    _preAwaitingDataMap = null;
+    if (step.variable case final variable?) state[variable] = value;
+
+    final response = step.outcomeFor(value);
+    final outcome = response ?? step.fallback;
+    _send(StoryEventType.customStepAnswered, {
+      "step": step.name,
+      "played": response != null ? "outcome" : (outcome == null ? "none" : "fallback"),
+      if (response != null) "outcome": step.outcomes.indexOf(response),
+      "seconds": result.seconds,
+      "timed_out": null,
+    });
+    tracer?.call(conversation.key, dialogIndex - 1, response != null ? ItemPass.response : ItemPass.fallback,
+        response != null ? step.outcomes.indexOf(response) : null);
+    if (outcome == null) return;
+
+    _applyEffects(outcome.effects);
+    if (outcome.reply != null && !headless) {
+      // Filled now, so it can quote the result. Tags removed, every language kept.
+      final reply = outcome.reply!.map((text) => TextMarkup.plain(text.replaceWithVars(state, escapeTags: true)));
+      _history.add(
+        TranscriptEntry(
+          conversationKey: conversation.key,
+          mode: _scene!.mode,
+          channelId: _scene!.channelId,
+          playerText: reply,
+        ),
+      );
+    }
+    if (outcome.target case final target?) await _jump(target);
+  }
+
+  static bool _isPrompt(ItemType item) => item is ChoiceItemType || item is InputItemType || item is CustomItemType;
 
   /// Applies the [outcome]'s effects and follows its target. True if it jumped.
   Future<bool> _playOutcome(EvidenceOutcome? outcome) async {

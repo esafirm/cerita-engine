@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import 'asset_engine_loader.dart';
 import 'audio_helper.dart';
+import 'common/custom_step_view.dart';
 import 'l10n/localized_assets.dart';
 import 'player_prefs.dart';
 import 'shared_prefs_story_storage.dart';
@@ -39,6 +40,10 @@ class StorySetup {
   /// The app's share action for an exported playtest log. Null offers only Copy.
   final Future<void> Function(String text)? sharePlaytestLog;
 
+  /// The widget for each custom step name the story uses (presentation modes §10). A step whose name is missing
+  /// stops the story with a notice.
+  final Map<String, CustomStepBuilder> customSteps;
+
   final List<StoryObserver> _observers;
 
   /// Receive the story events of every story screen of this setup, with one session id (presentation modes §9).
@@ -59,6 +64,7 @@ class StorySetup {
     List<StoryObserver> observers = const [],
     bool playtestLog = false,
     this.sharePlaytestLog,
+    this.customSteps = const {},
   })  : settings = settings ?? PlayerPrefs(storage),
         assets = assets ?? LocalizedAssets(),
         playtestLog = playtestLog ? PlaytestLog(storage) : null,
@@ -76,6 +82,7 @@ class StorySetup {
     List<StoryObserver> observers = const [],
     bool playtestLog = false,
     Future<void> Function(String text)? sharePlaytestLog,
+    Map<String, CustomStepBuilder> customSteps = const {},
   }) {
     return StorySetup(
       config: config,
@@ -90,6 +97,7 @@ class StorySetup {
       observers: observers,
       playtestLog: playtestLog,
       sharePlaytestLog: sharePlaytestLog,
+      customSteps: customSteps,
     );
   }
 

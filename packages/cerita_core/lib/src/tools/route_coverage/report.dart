@@ -205,6 +205,12 @@ class CoverageSearch {
   /// Inputs no wrong answer could be made for (PRD 10.3).
   final List<String> noWrongAnswer;
 
+  /// Custom steps whose results the story reads beyond the values it declares, or that declare none (PRD 10.6).
+  final List<String> unlistedCustomSteps;
+
+  /// Custom steps with a fallback and no sample to reach it (PRD 10.6).
+  final List<String> unsampledFallbacks;
+
   /// The language `default_value` and choice values were read in. Null is the story's source language.
   final String? locale;
 
@@ -231,6 +237,8 @@ class CoverageSearch {
     this.sampledRolls = const [],
     this.unlistedInputs = const [],
     this.noWrongAnswer = const [],
+    this.unlistedCustomSteps = const [],
+    this.unsampledFallbacks = const [],
     this.locale,
     this.warnings = const [],
     this.allEndingsAt,
@@ -253,6 +261,8 @@ class CoverageSearch {
       randomLimit: json["random_limit"] as int,
       unlistedInputs: strings("unlisted_inputs"),
       noWrongAnswer: strings("no_wrong_answer"),
+      unlistedCustomSteps: strings("unlisted_custom_steps"),
+      unsampledFallbacks: strings("unsampled_fallbacks"),
       locale: json["locale"] as String?,
       warnings: strings("warnings"),
       elapsed: ms(json["elapsed_ms"])!,
@@ -280,6 +290,8 @@ class CoverageSearch {
         "random_limit": randomLimit,
         "unlisted_inputs": unlistedInputs,
         "no_wrong_answer": noWrongAnswer,
+        "unlisted_custom_steps": unlistedCustomSteps,
+        "unsampled_fallbacks": unsampledFallbacks,
         "locale": ?locale,
         "warnings": warnings,
         "elapsed_ms": elapsed.inMilliseconds,
@@ -402,6 +414,12 @@ class CoverageReport {
     }
     for (final input in s.noWrongAnswer) {
       out.writeln("No wrong answer could be made for ${step(input)}.");
+    }
+    for (final custom in s.unlistedCustomSteps) {
+      out.writeln("The story reads the result of the custom step at ${step(custom)} in a way its declared results don't cover.");
+    }
+    for (final custom in s.unsampledFallbacks) {
+      out.writeln("The custom step at ${step(custom)} has a fallback and no sample to reach it.");
     }
     for (final warning in s.warnings) {
       out.writeln("Warning: $warning");

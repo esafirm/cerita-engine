@@ -6,6 +6,7 @@ import '../../data/conversation.dart';
 import '../../data/item_result.dart';
 import '../../data/items/base.dart';
 import '../../data/items/choice.dart';
+import '../../data/items/custom.dart';
 import '../../data/items/ending.dart';
 import '../../data/items/evidence.dart';
 import '../../data/items/input.dart';
@@ -227,6 +228,12 @@ class _Search {
   final Set<String> _sampled = {};
   final Set<int> _unlistedInputs = {};
   final Set<int> _noWrongAnswer = {};
+
+  /// Custom steps whose results the story reads beyond what it declares, or with nothing to try (PRD 10.6).
+  final Set<int> _unlistedCustom = {};
+
+  /// Custom steps with a fallback and no sample, so no result tried plays the fallback (PRD 10.6).
+  final Set<int> _unsampledFallbacks = {};
 
   /// What the search saw at each condition that stood in the way, by site and variable.
   final Map<int, Map<String, _Seen>> _observed = {};
@@ -482,6 +489,8 @@ class _Search {
         ];
       case InputItemType():
         return _inputAnswers(point.node, item, place);
+      case CustomItemType():
+        return _customAnswers(point.node, item, place);
       default:
         return const [];
     }
@@ -516,6 +525,21 @@ class _Search {
     return answers.values.toList();
   }
 
+  /// Each outcome value and each sample, in story order, or no result for a step without a variable (PRD 10.6).
+  List<_Answer> _customAnswers(int node, CustomItemType item, String place) {
+    if (item.variable == null) return [_Answer(RouteStep.custom(place, null), result: const ItemResult.custom())];
+    final results = <Object?>[];
+    for (final value in item.declaredResults) {
+      if (!CustomItemType.isResult(value) || results.any((kept) => CustomItemType.sameResult(kept, value))) continue;
+      results.add(value);
+    }
+    if (flow.nodes[node].unlistedCustom || results.isEmpty) _unlistedCustom.add(node);
+    if (item.fallback != null && !item.samples.any(CustomItemType.isResult)) _unsampledFallbacks.add(node);
+    return [
+      for (final value in results) _Answer(RouteStep.custom(place, value), result: ItemResult.custom(value)),
+    ];
+  }
+
   /// Plays [answer] at [point] on a copy of its engine, with [script] for the rolls, to the next decision.
   Future<void> _play(_Point point, _Answer answer, List<int> script) async {
     final engine = point.engine!.fork();
@@ -547,7 +571,7 @@ class _Search {
           }
           return;
         }
-        if (item is ChoiceItemType || item is InputItemType) {
+        if (item is ChoiceItemType || item is InputItemType || item is CustomItemType) {
           _decision(engine, item);
           return;
         }
@@ -740,6 +764,16 @@ class _Search {
     ];
     // What an input whose answers can't be listed leads to is undetermined, never unreachable (PRD 10.3).
     final afterUnlisted = {for (final input in _unlistedInputs) input: flow.reachableFrom(input)};
+    // So is what a custom step's undeclared results or untried fallback lead to (PRD 10.6).
+    final afterCustom = {for (final step in _unlistedCustom) step: flow.reachableFrom(step)};
+    final afterFallback = {
+      for (final step in _unsampledFallbacks)
+        step: {
+          step,
+          for (final edge in flow.nodes[step].post)
+            if (edge.slot == Slot.fallback && edge.to != null) ...flow.reachableFrom(edge.to!),
+        },
+    };
 
     (CoverageVerdict, List<String>) verdictOf(Iterable<int> nodes) {
       final reasons = [
@@ -747,6 +781,12 @@ class _Search {
         for (final MapEntry(key: input, value: after) in afterUnlisted.entries)
           if (nodes.any(after.contains))
             "It can follow the input at ${flow.nodes[input].place}, whose answers the search can't list.",
+        for (final MapEntry(key: step, value: after) in afterCustom.entries)
+          if (nodes.any(after.contains))
+            "It can follow the custom step at ${flow.nodes[step].place}, whose results the search can't list.",
+        for (final MapEntry(key: step, value: after) in afterFallback.entries)
+          if (!afterCustom.containsKey(step) && nodes.any(after.contains))
+            "It can follow the fallback of the custom step at ${flow.nodes[step].place}, which has no sample to try.",
       ];
       return (reasons.isEmpty ? CoverageVerdict.unreachable : CoverageVerdict.undetermined, reasons);
     }
@@ -797,6 +837,8 @@ class _Search {
         sampledRolls: _sampled.toList()..sort(),
         randomLimit: options.randomLimit,
         unlistedInputs: [for (final node in _unlistedInputs) flow.nodes[node].place]..sort(),
+        unlistedCustomSteps: [for (final node in _unlistedCustom) flow.nodes[node].place]..sort(),
+        unsampledFallbacks: [for (final node in _unsampledFallbacks) flow.nodes[node].place]..sort(),
         noWrongAnswer: [for (final node in _noWrongAnswer) flow.nodes[node].place]..sort(),
         locale: options.locale,
         warnings: flow.warnings.toSet().toList(),
@@ -814,8 +856,8 @@ class _Search {
     );
   }
 
-  /// Conversations, labels, conditional choices and jumps, options, branch routes and evidence outcomes no route
-  /// reached (PRD 10.2).
+  /// Conversations, labels, conditional choices and jumps, options, branch routes, evidence outcomes and custom
+  /// step outcomes no route reached (PRD 10.2).
   List<CoverageEntry> _unreached((CoverageVerdict, List<String>) Function(Iterable<int>) verdictOf) {
     final result = <CoverageEntry>[];
     void add(String kind, int node, String part, int slot, {String? text}) {
@@ -862,6 +904,15 @@ class _Search {
           if (json["timeout"] != null && json["timeout_ms"] != null && !_taken(node.id, Slot.timeout)) {
             add("timeout", node.id, "timeout", Slot.timeout);
           }
+        case "CUSTOM":
+          for (final (index, raw) in (json["outcomes"] as List? ?? const []).indexed) {
+            if (!_taken(node.id, Slot.slotIndex + index)) {
+              add("outcome", node.id, "outcome $index", Slot.slotIndex + index, text: "${(raw as Map)["value"]}");
+            }
+          }
+          if (json["fallback"] != null && !_taken(node.id, Slot.fallback)) {
+            add("fallback", node.id, "fallback", Slot.fallback);
+          }
         case "CHOICE":
           for (final (index, raw) in (json["choices"] as List? ?? const []).indexed) {
             if (_taken(node.id, Slot.slotIndex + index)) continue;
@@ -884,6 +935,7 @@ class _Search {
       Slot.timeout => "timeout",
       _ when flowNode.type == "BRANCH" => "branch ${slot - Slot.slotIndex}",
       _ when flowNode.json?["source"] == "clues" => "response ${slot - Slot.slotIndex}",
+      _ when flowNode.type == "CUSTOM" => "outcome ${slot - Slot.slotIndex}",
       _ => "option ${slot - Slot.slotIndex}",
     };
   }

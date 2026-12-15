@@ -81,6 +81,8 @@ Future<Diagnostics> lintCompiled(StoryProject project, Map<String, String> compi
     loader,
     config: const core.LoaderConfig(storyDir: ".", musicDir: "music", spritesDir: "sprites", bgDir: "bg", mediaDir: "media"),
     assetExists: files == null ? null : (path) => _assetExists(project, files, path),
+    customSteps: project.config.customSteps,
+    customStepsHint: "List it in custom_steps in cerita.yaml",
   );
   for (final issue in await linter.lint()) {
     final span = _locate(project, issue);
@@ -174,6 +176,10 @@ SourceSpan? _locatePart(ItemNode item, List<Object> path) {
       options[at].target?.span ?? options[at].span,
     (ChoiceItem(:final options), ["choices", final int at, ...final rest]) when at < options.length =>
       effect(options[at].effects, rest) ?? options[at].span,
+    (CustomItem(:final outcomes), ["outcomes", final int at, ...final rest]) when at < outcomes.length =>
+      _locateOutcome(outcomes[at], rest),
+    (CustomItem(:final fallback?), ["fallback", ...final rest]) => _locateOutcome(fallback, rest),
+    (CustomItem(), ["labels", final String name, ...]) => item.texts[name]?.span,
     (BranchItem(:final routes), ["branches", final int at, ...]) when at < routes.length => routes[at].span,
     (BranchItem(:final fallback?), ["fallback_target", ...]) => fallback.span,
     (StageItem(:final actions), ["actions", final int at, ...]) when at < actions.length => actions[at].span,
@@ -181,6 +187,14 @@ SourceSpan? _locatePart(ItemNode item, List<Object> path) {
     _ => null,
   };
 }
+
+/// A custom step's outcome or fallback: its target line, an effect line, its reply, or its `?` line.
+SourceSpan _locateOutcome(CustomOutcomeNode outcome, List<Object> rest) => switch (rest) {
+      ["target", ...] => outcome.target?.span ?? outcome.span,
+      ["effects", final int at, ...] when at < outcome.effects.length => outcome.effects[at].span,
+      ["reply", ...] => outcome.texts["reply"]?.span ?? outcome.span,
+      _ => outcome.span,
+    };
 
 /// An evidence response or outcome: its target line, an effect line, or its `?` line.
 SourceSpan _locateAnswer(OptionNode answer, List<Object> rest) => switch (rest) {

@@ -20,7 +20,7 @@ Every capability is generic. Last Seen is the first story that uses it, not the 
 | CE-08 | [Credits screen](08-credits-screen.md) | Should | M5 | Done |
 | CE-09 | [Route coverage](09-route-coverage.md) | Should | none | In progress |
 | CE-10 | [Story observer](10-story-observer.md) | Should | none | In progress |
-| CE-11 | [Custom item types](11-custom-item-types.md) | Should | none | Approved |
+| CE-11 | [Custom item types](11-custom-item-types.md) | Should | none | Done |
 
 Milestones refer to [Last Seen section 9](../last-seen.md#9-milestones). CE-09 to CE-11 came after Last Seen shipped as Seawall and serve every story, so they have no milestone.
 

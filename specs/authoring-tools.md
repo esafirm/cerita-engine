@@ -24,8 +24,8 @@ The story breaks or behaves wrongly when it gets there.
 
 | Check | Example |
 | :--- | :--- |
-| A file fails to load | Bad JSON, an unknown item `type`, an unknown `STAGE` action or transition. |
-| A `target` points nowhere | `"day3"` without `cvn_day3.json`, `"#hub"` without an item with `"id": "hub"`. Covers `CHOICE`, `BRANCH` (and `fallback_target`), `JUMP` and `CALL`. |
+| A file fails to load | Bad JSON, an unknown item `type`, a `CUSTOM` item without `custom`, an unknown `STAGE` action or transition. |
+| A `target` points nowhere | `"day3"` without `cvn_day3.json`, `"#hub"` without an item with `"id": "hub"`. Covers `CHOICE`, `BRANCH` (and `fallback_target`), `JUMP` and `CALL`, and `CUSTOM` outcomes and `fallback`. |
 | Unknown character | `profile` / `show` with an id missing from `profiles.json`. |
 | Missing sprite | `"123aaa:5"` when the profile has 3 sprites. |
 | Bad expression | A `condition`, branch condition or effect `expr` that doesn't parse, or calls an unknown function. |
@@ -38,21 +38,24 @@ The story breaks or behaves wrongly when it gets there.
 | Bad evidence question | No `responses`, two responses for one clue, `choices` or `default_choice` on it, or negative `retries`. |
 | Evidence question without an answer | No clue with a response is awarded before the question can be reached (see below). |
 | Bad credits | `credits.json` doesn't load (a section without `title`, a person without `name`, an asset without `title`, `author`, `source` or `license`), or its `roll_after` names an `ending_id` no `ENDING` has. |
+| Undeclared custom step | A `CUSTOM` step whose `custom` name isn't in the names the linter is given: `--custom` or `cerita.yaml` `custom_steps` in the CLI, the registered names in the developer Check (§4). None given means every `CUSTOM` step is reported. |
+| Bad custom step | Two outcomes with the same `value`, a sample equal to an outcome `value`, an outcome `value`, sample or `default_result` that isn't a string, number or boolean, a `default_result` that is neither an outcome `value` nor a sample, a `persistent.*` or `meta.*` `variable`, a `variable` with no outcome and no sample, or `outcomes`, `fallback`, `samples` or `default_result` on a step without a `variable`. Values match by value and type, so `"1"` and `1` aren't duplicates. |
 
 ### 1.2 Warnings
 Probably a mistake, but the story still runs.
 
 | Check | Example |
 | :--- | :--- |
-| Unknown text tag | `{shaek}` is shown as written. An escaped `{{b}` is not reported. |
-| Variable read but never set | A condition, `expr` or `{{VAR}}` uses a variable that no effect, `CHOICE` or `INPUT` sets. Usually a typo. |
-| Variable set but never read | Nothing reads it, so it has no effect. A `CHOICE` or evidence question's own `variable` isn't reported: it names the question for route tests, the developer panel and saves. |
+| Unknown text tag | `{shaek}` is shown as written. An escaped `{{b}` is not reported. Checked in every text field, a custom step's labels and replies included. |
+| Variable read but never set | A condition, `expr` or `{{VAR}}` uses a variable that no effect, `CHOICE`, `INPUT` or `CUSTOM` step sets. Usually a typo. |
+| Variable set but never read | Nothing reads it, so it has no effect. A `CHOICE`, evidence question or `CUSTOM` step's own `variable` isn't reported: it names the question for route tests, the developer panel and saves. |
 | Unreachable conversation | No `target` from `index.json` leads to it, directly or through other conversations. |
 | Dead items | Items right after a `JUMP` or `RETURN` without a condition, that no label leads to. |
 | Unknown chat thread | A `channel_id` that `channels.json` doesn't list (when the file exists). |
 | Clue never awarded | A clue in `clues.json` that no effect sets. Clue variables are not reported as "set but never read": the board reads them. |
-| Story stops | A conversation entered by a target (or `index`) can run out of items with no `ENDING`, `JUMP`, `RETURN` or `BRANCH` fallback after its last entry point (its start, or a label a target uses). The engine then ends the story without an ending. Reported at the last item. Conversations only reached through `CALL` return to their caller instead and aren't checked. A `CHOICE` leads on when every option has a target and one of them has no condition and isn't `once`. An evidence question (`"source": "clues"`) leads on when every response and its `fallback` (and `timeout`, if given) have a target. Conditions aren't evaluated. |
-| Reply sent twice | In a `CHAT` scene, the first item the player sees after an option that isn't `silent` is a player `TEXT` line in the same thread. The option is sent as the player's message and then the scripted line repeats it. Warning, reported at the option. See §1.4 for how the linter follows the story after the pick. |
+| Custom step without a fallback | A `CUSTOM` step with an outcome that has a `target`, and no `fallback`: a result that matches none carries on after the step, which is rarely meant. When no outcome has a `target`, every result carries on after the step anyway, so it isn't reported. |
+| Story stops | A conversation entered by a target (or `index`) can run out of items with no `ENDING`, `JUMP`, `RETURN` or `BRANCH` fallback after its last entry point (its start, or a label a target uses). The engine then ends the story without an ending. Reported at the last item. Conversations only reached through `CALL` return to their caller instead and aren't checked. A `CHOICE` leads on when every option has a target and one of them has no condition and isn't `once`. An evidence question (`"source": "clues"`) leads on when every response and its `fallback` (and `timeout`, if given) have a target. A `CUSTOM` step with a `variable` leads on when every outcome and its `fallback` have a target. One without a `variable` always carries on. Conditions aren't evaluated. |
+| Reply sent twice | In a `CHAT` scene, the first item the player sees after an option that isn't `silent` is a player `TEXT` line in the same thread. A `CUSTOM` outcome or `fallback` with a `reply` counts as such an option. The option is sent as the player's message and then the scripted line repeats it. Warning, reported at the option. See §1.4 for how the linter follows the story after the pick. |
 
 ### 1.3 Clues awardable before an evidence question
 
@@ -72,7 +75,7 @@ For "Reply sent twice" the linter plays the story forward from each option that 
 player:
 
 - **What it knows.** The pick stores the option's `value` in the `CHOICE` variable (its text when it has no
-  `value`), then runs the option's effects. These are the only values it knows. Effects that need anything
+  `value`), then runs the option's effects. A custom outcome stores its `value` in the step's variable. A `fallback` leaves the variable unknown, since any undeclared result can lead there. These are the only values it knows. Effects that need anything
   else, and `random()`, make their variable unknown.
 - **Conditions.** An item whose condition is false with these values is skipped, like the engine skips it. A
   condition that reads an unknown variable might go either way, so the linter stops there and reports nothing.
@@ -92,7 +95,7 @@ scenes, or from nowhere, isn't checked. Coming back from a `CALL` isn't followed
 
 ## 2. Story Graph (`StoryGraph`)
 
-The conversations and the `target`s between them, built from the same files. `toMermaid()` renders a [Mermaid](https://mermaid.js.org) flowchart: one node per conversation (labelled with its chapter and title, endings marked), one edge per target labelled with the choice text or branch condition. `CALL` edges are dashed.
+The conversations and the `target`s between them, built from the same files. `toMermaid()` renders a [Mermaid](https://mermaid.js.org) flowchart: one node per conversation (labelled with its chapter and title, endings marked), one edge per target labelled with the choice text or branch condition. A `CUSTOM` outcome's edge is labelled with its `reply`, else its `value`, and its `fallback` like a branch fallback. `CALL` edges are dashed.
 
 ```mermaid
 flowchart TD
@@ -131,8 +134,8 @@ dart run cerita_core:cerita graph example/assets/story > story.mmd
 ```
 
 - The story folder holds `index.json`, `profiles.json`, `channels.json`, the `cvn_*.json` files and the `bg/`, `sprites/`, `music/` and `media/` folders (data schema §1), so missing files are checked too.
-- `lint` prints the issues and exits with `1` when there are errors, so CI can run it. `--strict` also fails on warnings.
-- `make lint-story` lints the demo story.
+- `lint` prints the issues and exits with `1` when there are errors, so CI can run it. `--strict` also fails on warnings. `--custom=lock_screen,map` names the custom steps the app registers (§1.1), since the CLI can't see the app. The flag can be repeated.
+- `make lint-story` lints the demo story. It passes `--custom=lock_screen` for the demo's lock screen.
 - For a story written as scripts, use `dart run cerita_tools lint <story>` instead. It runs the same linter on the compiled story plus the script checks ([authoring toolkit §3.1](authoring-toolkit.md#31-lint)).
 - `coverage` plays every route and reports what no route reaches (§6).
 
@@ -144,7 +147,7 @@ Opened from the in-game menu when `StorySetup.developer` is true (the demo turns
 
 - **Variables**: every playthrough and `persistent.*` variable with its value. Values can be edited or added (numbers, `true` / `false`, or text), and take effect right away. Remembered facts (`meta.flag.*`) are listed too, read-only, since only the `meta_set` effect can remember one.
 - **Jump**: every conversation and its labels. Picking one continues the story there, keeping the variables.
-- **Check**: runs the linter (§1) on the bundled story, including missing assets.
+- **Check**: runs the linter (§1) on the bundled story, including missing assets. Custom step names are checked against the ones `StorySetup.customSteps` registers, not against `cerita.yaml` or `--custom`, which the app doesn't read.
 - **Reload story**: reads the story files again and continues at the same conversation and item. A Flutter hot reload (`r` in `flutter run`) does it automatically, so edits to the JSON show up without restarting the story. If items were added or removed above the current one, the story continues at the same position, which may be another item.
 
 ## 5. Admin Tools
@@ -169,7 +172,9 @@ Seen puts the gate on the title screen's logo.
   | `last` | The last option | The last response |
 
   Inputs get their `default_value`, or nothing, so a puzzle goes through its wrong answers until its own hints
-  solve it. A run stops at an ending or after 5,000 items. A chapter no run reaches is unlocked with no variables
+  solve it. A custom step gets its `default_result`, or finishes with no result when it has no `variable`. A step with
+  a `variable` and no `default_result` stops that run there, and the report names it with the chapters no run
+  reached (`UnlockReport.stops`). A run stops at an ending or after 5,000 items. A chapter no run reaches is unlocked with no variables
   and named in the report. The runs keep a meta-state of their own, so what they read, choose or remember never
   reaches the player's: read-skip, choice marks and `meta.flag.*` stay as the player left them.
 - **Developer tools**: a switch for the `developer_tools` player setting, which adds the developer panel (§4) to
@@ -287,7 +292,10 @@ that pass keeps.
 - **Keys are stored as 128-bit hashes.** Full keys average 259 characters on Seawall, about 1 GB for the full
   search. At this size the chance of two keys sharing a hash is far below one in a billion.
 - **Answers tried.** Every option that shows. A timed choice's timeout picks one of its options, so it adds no
-  answer. For evidence: each answering clue found, one other clue found, and the timeout if there is one. For input: PRD 10.3. For a custom step: PRD 10.6.
+  answer. For evidence: each answering clue found, one other clue found, and the timeout if there is one. For input: PRD 10.3. For a custom step: each outcome `value` and each sample, in story order, or no
+  result when it has no `variable` (PRD 10.6). A fallback with no sample leaves the fallback and what it leads to
+  undetermined. A result the story compares with an undeclared value or another variable, or that an effect copies,
+  leaves everything after the step undetermined, as for an input.
 - **Stopping early with `--quick`.** After each step coverage checks whether every ending, clue and story-awarded
   gallery item the story defines has been reached. When all are, the search stops and the report marks it as
   stopped early: no verdict for options, branch routes or stops. When one is never reached the search finishes as

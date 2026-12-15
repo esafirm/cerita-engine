@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import '../data/conversation.dart';
 import '../data/items/branch.dart';
 import '../data/items/choice.dart';
+import '../data/items/custom.dart';
 import '../data/items/ending.dart';
 import '../data/items/evidence.dart';
 import '../data/items/flow.dart';
@@ -16,7 +19,7 @@ class StoryLink {
   final String target;
   final LinkKind kind;
 
-  /// Choice text or branch condition.
+  /// Choice text, branch condition, or a custom outcome's reply or value.
   final String? label;
 
   /// Where in the item the target is, as JSON keys and indexes: `["choices", 1, "target"]`, `["branches", 0]`,
@@ -71,6 +74,14 @@ class StoryLink {
           if (retry?.target case final target?) yield link(target, LinkKind.choice, "retry", ["retry", "target"]);
           if (fallback?.target case final target?) yield link(target, LinkKind.fallback, null, ["fallback", "target"]);
           if (timeout?.target case final target?) yield link(target, LinkKind.choice, "time out", ["timeout", "target"]);
+        case CustomItemType(:final outcomes, :final fallback):
+          for (final (at, outcome) in outcomes.indexed) {
+            if (outcome.target case final target?) {
+              final label = outcome.reply?.toString() ?? jsonEncode(outcome.value);
+              yield link(target, LinkKind.choice, label, ["outcomes", at, "target"]);
+            }
+          }
+          if (fallback?.target case final target?) yield link(target, LinkKind.fallback, null, ["fallback", "target"]);
         case ChoiceItemType(:final choices):
           for (final (option, choice) in choices.indexed) {
             final target = choice.target;

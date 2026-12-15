@@ -22,6 +22,9 @@ enum StoryPhase {
   choice,
   input,
 
+  /// A `CUSTOM` step's widget is up and the story waits for [StoryController.finishCustom] (CE-11).
+  custom,
+
   /// A WAIT item or a STAGE direction is running.
   waiting,
   ending,
@@ -548,7 +551,8 @@ class StoryController extends ChangeNotifier with EngineListener {
     currentProfile = engine.getProfile(item);
     _lineTyped = !_typesOut(item);
     phase = _phaseOf(item);
-    if (phase == StoryPhase.choice || phase == StoryPhase.input) _restartAnswerClock();
+    if (_asks(phase)) _restartAnswerClock();
+    if (phase == StoryPhase.custom) customSerial++;
     _notify();
     _scheduleAutoAdvance();
   }
@@ -576,6 +580,7 @@ class StoryController extends ChangeNotifier with EngineListener {
   static StoryPhase _phaseOf(ItemType item) => switch (item) {
         ChoiceItemType() => StoryPhase.choice,
         InputItemType() => StoryPhase.input,
+        CustomItemType() => StoryPhase.custom,
         WaitItemType() || StageItemType() => StoryPhase.waiting,
         EndingItemType() => StoryPhase.ending,
         _ => StoryPhase.showing,
@@ -617,6 +622,32 @@ class StoryController extends ChangeNotifier with EngineListener {
     final text = blank ? (item.defaultValue ?? "") : value.trim();
     await _next(_timed(ItemResult.input(item.variable, text, defaulted: blank), item));
   }
+
+  /// Finishes the custom step [item] with [result] (presentation modes §10.2): `null` for a step without a
+  /// `variable`. Ignored unless [item] is the step on screen and the story still waits for it. A result of the wrong
+  /// kind isn't sent: it is reported through [FlutterError.reportError] and the step stays up.
+  Future<void> finishCustom(CustomItemType item, [Object? result]) async {
+    final step = current;
+    if (_busy || phase != StoryPhase.custom || step is! CustomItemType || !identical(step.json, item.json)) return;
+    if (!item.accepts(result)) {
+      FlutterError.reportError(FlutterErrorDetails(
+        exception: ArgumentError.value(result, "result",
+            item.variable == null ? "Custom step '${item.name}' takes no result" : "Not a string, number or boolean"),
+        library: "cerita_flutter",
+        context: ErrorDescription("while finishing custom step '${item.name}'"),
+      ));
+      return;
+    }
+    await _next(_timed(ItemResult.custom(result), item));
+  }
+
+  /// Counts the custom steps shown, so a widget left over from an earlier showing of the same step can't finish
+  /// it, and each showing gets a fresh widget.
+  int customSerial = 0;
+
+  /// Whether [phase] waits for the player's answer, so the answer clock runs.
+  static bool _asks(StoryPhase phase) =>
+      phase == StoryPhase.choice || phase == StoryPhase.input || phase == StoryPhase.custom;
 
   /// Time on screen of the step waiting for the player, without time in the background or behind a sheet
   /// (presentation modes §9.2).
@@ -909,12 +940,13 @@ class StoryController extends ChangeNotifier with EngineListener {
     // Stage directions keep Auto / Skip running. Anything else that is not a line stops them.
     if (phase != StoryPhase.showing && item is! StageItemType) {
       _stopAutoSkip(switch (phase) {
-        StoryPhase.choice || StoryPhase.input => "choice",
+        StoryPhase.choice || StoryPhase.input || StoryPhase.custom => "choice",
         StoryPhase.ending => "ending",
         _ => "wait",
       });
     }
-    if (phase == StoryPhase.choice || phase == StoryPhase.input) _restartAnswerClock();
+    if (_asks(phase)) _restartAnswerClock();
+    if (phase == StoryPhase.custom) customSerial++;
     _notify();
   }
 

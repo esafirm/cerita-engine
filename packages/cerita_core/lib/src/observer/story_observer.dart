@@ -12,7 +12,7 @@ enum StoryEventType {
   evidenceAnswered("evidence_answered"),
   inputAnswered("input_answered"),
 
-  /// Reserved for custom steps (CE-11). Not sent yet.
+  /// A CUSTOM step finished (CE-11).
   customStepAnswered("custom_step_answered"),
   clueFound("clue_found"),
   galleryUnlocked("gallery_unlocked"),

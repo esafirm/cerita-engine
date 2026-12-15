@@ -3,6 +3,7 @@ import 'dart:collection';
 import '../../data/clue.dart';
 import '../../data/conversation.dart';
 import '../../data/effect.dart';
+import '../../data/items/custom.dart';
 import '../../state/story_state.dart';
 import '../../utils/condition_evaluator.dart';
 import '../../utils/var_replacer.dart';
@@ -139,7 +140,7 @@ class FlowNode {
   /// Gallery items it awards when it plays.
   Set<String> unlocks = const {};
 
-  /// A prompt the player answers: a `CHOICE`, an evidence question or an `INPUT`.
+  /// A prompt the player answers: a `CHOICE`, an evidence question, an `INPUT` or a `CUSTOM` step.
   bool prompt = false;
 
   /// An evidence question whose variable the story reads in a way that tells apart clues without a response:
@@ -151,6 +152,10 @@ class FlowNode {
 
   /// Strings the story compares an `INPUT`'s variable with.
   Set<String> inputLiterals = const {};
+
+  /// A `CUSTOM` step whose variable the story reads in a way its declared results can't be shown to cover: compared
+  /// with an undeclared value or another variable, or copied by an effect (PRD 10.6).
+  bool unlistedCustom = false;
 
   FlowNode(this.id, this.key, this.index, this.json);
 
@@ -377,6 +382,8 @@ class FlowAnalysis {
           };
           _interpolated.putIfAbsent(variable, () => {}).addAll(reads);
           node.post.add(FlowEdge(next, kills: {variable}, killReads: reads));
+        case "CUSTOM":
+          _custom(node, json, next);
         default:
           node.post.add(FlowEdge(next));
       }
@@ -437,6 +444,31 @@ class FlowAnalysis {
     }
   }
 
+  /// One edge per outcome and one for the fallback, which a result matching no outcome takes. With no fallback
+  /// such a result carries on after the step.
+  void _custom(FlowNode node, Map<String, dynamic> json, int next) {
+    node.prompt = true;
+    final variable = json["variable"] as String?;
+    final kills = {?variable};
+    FlowEdge outcome(Map? json, int slot) {
+      final effects = _effects(json?["effects"]);
+      _noteEffects(effects);
+      final target = json?["target"];
+      return FlowEdge(target is String ? _target(node, target) : next, effects: effects, kills: kills, slot: slot);
+    }
+
+    final outcomes = [for (final raw in json["outcomes"] as List? ?? const []) raw as Map];
+    for (final (index, raw) in outcomes.indexed) {
+      node.post.add(outcome(raw, Slot.slotIndex + index));
+    }
+    node.post.add(outcome(json["fallback"] as Map?, Slot.fallback));
+    if (variable != null &&
+        [for (final raw in outcomes) raw["value"], ...json["samples"] as List? ?? const []]
+            .any((value) => value is num && value is! int)) {
+      _fractional.add(variable);
+    }
+  }
+
   void _noteEffects(List<Effect> effects) {
     for (final effect in effects) {
       if (effect.expr case final expr?) {
@@ -449,8 +481,8 @@ class FlowAnalysis {
     }
   }
 
-  /// Marks the evidence questions and inputs whose variable the story reads in ways the search can't list answers
-  /// for, and collects the strings inputs are compared with (PRD 10.1, 10.3).
+  /// Marks the evidence questions, inputs and custom steps whose variable the story reads in ways the search can't
+  /// list answers for, and collects the strings inputs are compared with (PRD 10.1, 10.3, 10.6).
   void _readAnswers() {
     final uses = <String, List<VariableUse>>{};
     final opaque = <String>{..._exprReads};
@@ -480,6 +512,16 @@ class FlowAnalysis {
         };
         node.unlistedInput = opaque.contains(variable) ||
             found.any((use) => !use.asBoolean && !((use.op == "==" || use.op == "!=") && use.literal is String));
+      } else if (node.type == "CUSTOM") {
+        final declared = [
+          for (final raw in json["outcomes"] as List? ?? const []) (raw as Map)["value"],
+          ...json["samples"] as List? ?? const [],
+        ];
+        node.unlistedCustom = opaque.contains(variable) ||
+            found.any((use) =>
+                !use.asBoolean &&
+                !((use.op == "==" || use.op == "!=") &&
+                    declared.any((value) => CustomItemType.sameResult(value, use.literal))));
       } else if (json["source"] == "clues") {
         final others = {for (final clue in anyGroups["any:${node.id}"]!) clue.substring(Clue.variablePrefix.length)};
         node.everyClue = opaque.contains(variable) ||

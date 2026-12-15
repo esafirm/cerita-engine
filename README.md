@@ -19,6 +19,7 @@ See [`specs/`](specs/README.md) for the full specification.
 | Call mode | Day 1 → "Let me call you" |
 | `TEXT` `NARRATION` `MEDIA` `CHOICE` `EVIDENCE` `INPUT` `BRANCH` `WAIT` `ENDING` | All chapters |
 | Case Board clues & evidence deduction | Day 1 clues, Day 2 proof for Luna |
+| `CUSTOM` steps the app draws (a phone lock screen registered in `StorySetup.customSteps`) | Day 2 → Luna's diary code |
 | Labels, `JUMP`, `CALL` / `RETURN`, `SET`, `once` choices | Prologue question hub, shared phone buzz |
 | Conditions, effects, expressions (`random()`, arithmetic), `{{VAR}}` interpolation | Choices, Day 2 greeting and ending router |
 | `persistent.*` variables | Prologue run counter |

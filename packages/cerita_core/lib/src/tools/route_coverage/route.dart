@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import '../../data/item_result.dart';
 import '../../data/items/base.dart';
 import '../../data/items/choice.dart';
+import '../../data/items/custom.dart';
 import '../../data/items/ending.dart';
 import '../../data/items/evidence.dart';
 import '../../data/items/input.dart';
@@ -23,6 +26,10 @@ enum RouteStepKind {
 
   /// Sends [RouteStep.value] to the `INPUT` at [RouteStep.at], or leaves it blank with [RouteStep.blank].
   input,
+
+  /// Gives the result [RouteStep.result] to the `CUSTOM` step at [RouteStep.at], or none to a step without a
+  /// variable.
+  custom,
 
   /// Ends the call after the line at [RouteStep.at].
   hangUp,
@@ -52,10 +59,14 @@ class RouteStep {
   /// An input left blank, so its `default_value` is the answer.
   final bool blank;
 
+  /// The result of a [RouteStepKind.custom]: a string, number or boolean, or null for no result.
+  final Object? result;
+
   final int? roll;
   final int? of;
 
-  const RouteStep._(this.kind, {this.at, this.option, this.value, this.blank = false, this.roll, this.of});
+  const RouteStep._(this.kind,
+      {this.at, this.option, this.value, this.blank = false, this.roll, this.of, this.result});
 
   const RouteStep.choice(String at, int option, String text)
       : this._(RouteStepKind.choice, at: at, option: option, value: text);
@@ -66,6 +77,8 @@ class RouteStep {
 
   const RouteStep.input(String at, String answer, {bool blank = false})
       : this._(RouteStepKind.input, at: at, value: answer, blank: blank);
+
+  const RouteStep.custom(String at, Object? result) : this._(RouteStepKind.custom, at: at, result: result);
 
   const RouteStep.hangUp(String after) : this._(RouteStepKind.hangUp, at: after);
 
@@ -81,6 +94,7 @@ class RouteStep {
         blank: json["blank"] as bool? ?? false,
         roll: json["roll"] as int?,
         of: json["of"] as int?,
+        result: json["result"],
       );
 
   Map<String, dynamic> toJson() => {
@@ -91,6 +105,7 @@ class RouteStep {
         if (blank) "blank": true,
         "roll": ?roll,
         "of": ?of,
+        "result": ?result,
       };
 
   @override
@@ -99,6 +114,7 @@ class RouteStep {
         RouteStepKind.present => "$at present $value",
         RouteStepKind.timeout => "$at time out",
         RouteStepKind.input => blank ? "$at leave blank (\"$value\")" : "$at type \"$value\"",
+        RouteStepKind.custom => result == null ? "$at finish" : "$at result ${jsonEncode(result)}",
         RouteStepKind.hangUp => "hang up after $at",
         RouteStepKind.decline => "decline the call at $at",
         RouteStepKind.roll => "roll ${roll! + 1} of $of",
@@ -238,7 +254,7 @@ Future<RouteReplay> replayRoute(EngineLoader loader, CoverageRoute route, {Strin
         ending = item.endingId;
         break;
       }
-      if (last && next == steps.length && (item is EvidenceItemType || item is ChoiceItemType || item is InputItemType)) {
+      if (last && next == steps.length && (item is EvidenceItemType || item is ChoiceItemType || item is InputItemType || item is CustomItemType)) {
         return RouteReplay(engine, pausedAt: at);
       }
       if (item is EvidenceItemType) {
@@ -261,6 +277,9 @@ Future<RouteReplay> replayRoute(EngineLoader loader, CoverageRoute route, {Strin
         result = step.blank
             ? ItemResult.input(item.variable, item.defaultValue ?? "", defaulted: true)
             : ItemResult.input(item.variable, step.value!);
+      } else if (item is CustomItemType) {
+        final step = take(RouteStepKind.custom, at) ?? fail("no result for the custom step at $at");
+        result = ItemResult.custom(step.result);
       } else if (take(RouteStepKind.hangUp, at) != null) {
         await engine.hangUp();
       }

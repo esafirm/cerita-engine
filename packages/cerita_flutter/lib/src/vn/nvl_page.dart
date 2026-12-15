@@ -31,7 +31,7 @@ class NvlPage extends StatelessWidget {
           if (entry.mode == SceneMode.vn &&
               (entry.isPlayer ||
                   switch (entry.itemType) {
-                    TextItemType() || NarrationItemType() || ChoiceItemType() || InputItemType() => true,
+                    TextItemType() || NarrationItemType() || ChoiceItemType() || InputItemType() || CustomItemType() => true,
                     _ => false,
                   }))
             entry,
