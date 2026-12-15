@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'analytics/firebase_funnel.dart';
+import 'analytics/funnel.dart';
 import 'last_seen_app.dart';
 import 'store/full_game.dart';
 import 'store/paywall.dart';
@@ -25,6 +27,7 @@ Future<void> main() async {
   );
   // Before anything can write progress: the grandfather check reads what version 1.0.0 left.
   await fullGame.load();
+  final funnel = await FirebaseFunnelSink.start(tester: _tester);
 
   // The developer panel (in-game menu → Developer) is for writing the story, not for players.
   final setup = StorySetup.assets(
@@ -32,6 +35,7 @@ Future<void> main() async {
     storage: storage,
     // Day 3 onwards needs the full game, wherever the story comes from: a new game, a save or the chapter list.
     gate: fullGame.allows,
+    observers: [if (funnel != null) FunnelObserver(funnel)],
     gateBuilder: (context, request) => Paywall(
       fullGame: fullGame,
       chapter: StoryLanguage.of(context).maybe(request.conversation.chapterText),

@@ -1,5 +1,6 @@
 import 'package:cerita_flutter/cerita_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:last_seen/analytics/funnel.dart';
 import 'package:last_seen/store/full_game.dart';
 
 /// One playthrough's answers: a choice `value` (or a clue id for an evidence question) per variable, and the
@@ -16,8 +17,10 @@ Future<(EndingItemType, RealFsseEngine)> _play(
   _Run run, {
   GlobalMetaState? meta,
   StoryGate? gate,
+  StoryObservers? observers,
 }) async {
-  final engine = RealFsseEngine(AssetEngineLoader(const LoaderConfig()), gate: gate)..locale = locale;
+  final engine = RealFsseEngine(AssetEngineLoader(const LoaderConfig()), gate: gate, observers: observers)
+    ..locale = locale;
   if (meta != null) engine.meta = meta;
   final inputs = [...run.inputs];
   // "a|b" answers an evidence question asked twice: a, then b.
@@ -252,6 +255,66 @@ void main() {
       expect(day4["clue_$clue"], isTrue, reason: clue);
     }
     expect(meta.rememberedFacts, isEmpty);
+  });
+
+  test('the funnel observer sends playthrough, chapter, gate and ending events, and nothing typed', () async {
+    final sink = _Sink();
+    final free = StoryObservers([FunnelObserver(sink)]);
+    await expectLater(
+      _play("en", _kind, gate: (conversation) => FullGame.isFree(conversation.chapterText), observers: free),
+      throwsA(isA<StoryGateException>()),
+    );
+    await free.flush();
+    expect(sink.events.first, {"event": "playthrough_started", "how": "new_game", "locale": "en"});
+    // New game sends playthrough_started for the Prologue, never chapter_started (CE-10 10.1).
+    expect(
+      [
+        for (final event in sink.events)
+          if (event["event"] == "chapter_started") event["chapter"],
+      ],
+      ["Hari 1", "Hari 2"],
+    );
+    expect(sink.events.last, {"event": "gate_reached", "closed": "d3_angke", "during": "play", "locale": "en"});
+
+    sink.events.clear();
+    final full = StoryObservers([FunnelObserver(sink)]);
+    final (ending, _) = await _play("en", _kind, observers: full);
+    await full.flush();
+    expect(sink.events.last, {
+      "event": "ending_reached",
+      "ending": ending.endingId,
+      "first": 1,
+      "replay": 0,
+      "locale": "en",
+    });
+    expect(
+      sink.events.where((event) => event["event"] == "chapter_started"),
+      hasLength(greaterThan(FullGame.freeChapters.length)),
+    );
+    // CE-10 D3: what the player typed never leaves the device.
+    final sent = sink.events.join("\n");
+    for (final typed in _kind.inputs) {
+      expect(sent, isNot(contains(typed)));
+    }
+  });
+
+  test('the funnel skips events outside it and playthroughs the developer panel changed', () {
+    StoryEvent event(StoryEventType type, {bool modified = false}) => StoryEvent(
+      type: type,
+      kind: StoryEventKind.action,
+      time: DateTime(2026),
+      seq: 1,
+      session: "s",
+      modified: modified,
+      data: const {"ending": "end_01_undertow", "first": true},
+    );
+    expect(FunnelObserver.parametersOf(event(StoryEventType.endingReached)), {
+      "ending": "end_01_undertow",
+      "first": 1,
+      "replay": 0,
+    });
+    expect(FunnelObserver.parametersOf(event(StoryEventType.endingReached, modified: true)), isNull);
+    expect(FunnelObserver.parametersOf(event(StoryEventType.choiceMade)), isNull);
   });
 
   test('without the full game, the story stops as it enters Day 3', () async {
@@ -501,4 +564,12 @@ void main() {
       expect(ending.endingId, "end_10_off_the_record");
     });
   }
+}
+
+/// Keeps the funnel events it gets.
+class _Sink implements FunnelSink {
+  final events = <Map<String, Object>>[];
+
+  @override
+  Future<void> log(String name, Map<String, Object> parameters) async => events.add({"event": name, ...parameters});
 }

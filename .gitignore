@@ -56,3 +56,6 @@ app.*.map.json
 .env.local
 # Last Seen's RevenueCat SDK keys, passed to builds with --dart-define-from-file (see its README)
 /samples/last_seen/revenuecat.json
+# Last Seen's Firebase app config: iOS through --dart-define-from-file, Android through google-services.json
+/samples/last_seen/firebase_options.json
+/samples/last_seen/android/app/google-services.json

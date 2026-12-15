@@ -3,9 +3,10 @@
 FLUTTER_PACKAGES := packages/cerita_flutter packages/cerita_ui example samples/last_seen
 LAST_SEEN := samples/last_seen
 LAST_SEEN_ID := id.twk.lastseen
-# RevenueCat keys from the git-ignored revenuecat.json, when it exists. TESTER=1 builds play every day without buying
-# (playtest APKs only, never a store upload).
-LAST_SEEN_KEYS := $(if $(wildcard $(LAST_SEEN)/revenuecat.json),--dart-define-from-file=revenuecat.json,)
+# RevenueCat keys and Firebase config from the git-ignored revenuecat.json and firebase_options.json, when they
+# exist. TESTER=1 builds play every day without buying (playtest APKs only, never a store upload).
+LAST_SEEN_KEYS := $(if $(wildcard $(LAST_SEEN)/revenuecat.json),--dart-define-from-file=revenuecat.json,) \
+	$(if $(wildcard $(LAST_SEEN)/firebase_options.json),--dart-define-from-file=firebase_options.json,)
 LAST_SEEN_DEFINES := $(LAST_SEEN_KEYS) $(if $(TESTER),--dart-define=LAST_SEEN_TESTER=true,)
 # A RevenueCat Test Store key (test_...) works in debug builds only. The SDK crashes on purpose in any other build
 # that uses one, so the store bundle refuses it. Other non-debug builds ignore it and keep the store off.

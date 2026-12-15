@@ -1668,3 +1668,35 @@ Every Dart file went through `dart format` in one commit of its own, after CE-09
   `curly_braces_in_flow_control_structures` lint reports. `dart fix` added the braces.
 - **Long strings and comments stay over 120.** The formatter doesn't break them. 24 lines are over today.
 - **Revisit if** we want CI to check it: `dart format --output=none --set-exit-if-changed .`.
+
+## CE-09 and CE-10 closed
+
+*2026-12-15. Backlog [CE-09](../specs/backlog/09-route-coverage.md), [CE-10](../specs/backlog/10-story-observer.md),
+Last Seen spec §7.*
+
+Both are Done. What was left, and the calls made finishing it:
+
+- **CE-10's settings snapshot (10.6) was already built.** The story controller sends `settings` when the story
+  screen opens, and a test covers it. Only the primary metric was open.
+- **Seawall sends its funnel to Firebase Analytics.** The PRD names no service. Firebase was the user's choice, in a
+  new project, `seawall-lastseen`, on the account the Firebase CLI is signed in with. The engine still adds no
+  service: the observer and the SDK live in the sample.
+- **Android reads `google-services.json`, iOS reads dart-defines.** The plan was dart-defines for both, like the
+  RevenueCat keys. On Android that failed with "Missing google_app_id": Analytics there reads the app id from the
+  app's resources before Dart starts. So Android keeps the generated file, git-ignored, and the Gradle plugin is
+  applied only when it is there, so clones still build. The Android event was checked on an emulator, uploaded
+  with a 204. **Revisit if** iOS shows no events: then iOS needs `GoogleService-Info.plist` too. iOS wasn't run.
+- **Analytics is off in debug and tester builds.** Debug runs are authoring, and tester builds open the paid days
+  without a purchase, so both would skew the gate numbers.
+- **Events of a playthrough the developer panel changed aren't sent.** A jump isn't a route (CE-10 10.1).
+- **The Prologue sends no `chapter_started`.** New game sends `playthrough_started` instead, as CE-10 10.1 says, so
+  that event is the top of the funnel.
+- **Booleans go as 0 or 1.** Firebase parameters take strings and numbers only.
+- **Before a store release with analytics,** the Play data safety form and the privacy policy need to list app
+  analytics. Nothing else about the store listing changes.
+- **Seawall's analysis skips `build/`.** An iOS Swift package step copied `firebase_analytics`' sources, its tests
+  included, into `build/ios/`, and the analyzer read them.
+- **CE-09's state cap hint (PRD §14).** When the cap stops the search, the report names up to 5 variables with the
+  most values in the keys of every 16th new point, at most 10,000 values kept per name. Sampling keeps the cost out
+  of the full search. Counting every point would add work to all 1.9 million Seawall points for a hint that only
+  shows when the cap is hit.

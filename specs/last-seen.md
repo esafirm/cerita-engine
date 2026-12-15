@@ -238,6 +238,21 @@ Source: `menolakngantor/videos/scripts/codex-image.sh`. A copy goes in
   is current.
 - Makefile targets: `run-last-seen`, `install-last-seen`, `story` (compile + lint + stats), and `check`
   extended to include the sample.
+- **Funnel analytics** (CE-10 primary metric). One story observer, `FunnelObserver` in `lib/analytics/`, sends
+  four events to Firebase Analytics (project `seawall-lastseen`):
+
+  | Event | Parameters |
+  | :--- | :--- |
+  | `playthrough_started` | `how`: `new_game`, `checkpoint`, `replay` or `old_save` |
+  | `chapter_started` | `chapter` (source language name), `replay` (1 in a Chapter replay). Not sent for the chapter a playthrough starts in |
+  | `gate_reached` | `closed` (the conversation), `during` (`play` or the entry it blocked) |
+  | `ending_reached` | `ending`, `first` (1 the first time on this device), `replay` |
+
+  Every event also has `locale`. They carry ids only, never what the player typed (CE-10 D3). Events from a
+  playthrough the developer panel changed aren't sent. Analytics is on only in profile and release builds that
+  have the Firebase config, and never in tester builds, since those open the paid days without a purchase. The
+  config stays out of git: Android reads `android/app/google-services.json`, since Analytics there needs the app id
+  in the app's resources, and iOS reads `firebase_options.json` through `--dart-define-from-file`.
 
 ## 8. Testing
 

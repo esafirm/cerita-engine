@@ -92,6 +92,24 @@ build.
 The admin sheet's *Unlock everything* fills the chapter list but doesn't open paid days. Use a tester build, or a
 store sandbox / Play license tester account to test the purchase itself.
 
+## Analytics
+
+One story observer, `FunnelObserver` in `lib/analytics/`, sends the funnel to Firebase Analytics, project
+`seawall-lastseen`: `playthrough_started`, `chapter_started`, `gate_reached` and `ending_reached`. Events carry ids
+only, never what the player typed. The event list is in the Last Seen spec §7.
+
+The Firebase config stays out of git:
+
+- **Android:** `android/app/google-services.json`. Download it from the Firebase console, or run
+  `firebase apps:sdkconfig ANDROID <app id> --project seawall-lastseen`. The Gradle plugin is applied only when the
+  file is there.
+- **iOS:** `firebase_options.json` next to this README (copy `firebase_options.example.json`), passed with
+  `--dart-define-from-file` by the `make` targets, like the RevenueCat keys.
+
+Analytics is off in debug builds, in `TESTER=1` builds (they open the paid days without a purchase, which would skew
+the gate numbers) and without the config. To watch events arrive, install a profile build and run
+`adb shell setprop debug.firebase.analytics.app id.twk.lastseen`, then open DebugView in the Firebase console.
+
 ## Status
 
 M5 (release polish): the whole story is written in both languages, Prologue to Day 7 with all ten endings, and

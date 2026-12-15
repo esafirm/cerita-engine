@@ -13,11 +13,7 @@ Most of the engine was checked on an Android emulator (see "Device checks" in th
 
 ## Next
 
-Agreed, in this order. Each stands alone. The PRDs are in review.
-
-- **[CE-09 Route coverage](specs/backlog/09-route-coverage.md).** A `cerita_tools coverage` command that plays every route headlessly, across up to three playthroughs, and reports the endings, clues and gallery items no route reaches, the condition in the way, and a replayable route to each ending.
-- **[CE-10 Story observer](specs/backlog/10-story-observer.md).** Story and player events (choices, endings, rollback, the last position played) that the app forwards to its own analytics, plus a playtest log. Events carry ids and numbers only, never what the player typed.
-- **[CE-11 Custom item types](specs/backlog/11-custom-item-types.md).** A `CUSTOM` item whose widget the app registers, with outcomes the linter, graph and coverage can follow, and a `custom` statement in `.cerita`.
+Nothing agreed yet. [CE-09 Route coverage](specs/backlog/09-route-coverage.md), [CE-10 Story observer](specs/backlog/10-story-observer.md) and [CE-11 Custom item types](specs/backlog/11-custom-item-types.md) are done. The CE-09 and CE-10 PRDs each list a v2: coverage in the developer panel and more than one route per ending (CE-09), and coverage merged with playtest logs (CE-10).
 
 ## Ideas
 

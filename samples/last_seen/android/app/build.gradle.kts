@@ -6,6 +6,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Firebase Analytics reads its app id from google-services.json, kept outside git (see the sample README). Without
+// it the app builds as before and analytics stays off.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // The upload key for store builds lives outside git, in android/key.properties (see the sample README). Without it,
 // release builds are signed with the debug key so they still install for testing.
 val keyProperties = Properties().apply {
