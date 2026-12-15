@@ -184,6 +184,10 @@ class CoverageSearch {
   /// The state cap that stopped it, when it did.
   final int? stateCapHit;
 
+  /// When the cap stopped it: the names with the most values seen in a sample of points, most first, as
+  /// `<name> (<n> values)`. They keep points apart, so they are where merging could do better (PRD §14).
+  final List<String> capHint;
+
   /// Merged decision points explored.
   final int points;
 
@@ -237,6 +241,7 @@ class CoverageSearch {
     required this.randomLimit,
     required this.elapsed,
     this.stateCapHit,
+    this.capHint = const [],
     this.startingMemory = const [],
     this.untriedMemory = const [],
     this.sampledRolls = const [],
@@ -257,6 +262,7 @@ class CoverageSearch {
       finished: json["finished"] as bool,
       stoppedEarly: json["stopped_early"] as bool,
       stateCapHit: json["state_cap_hit"] as int?,
+      capHint: strings("cap_hint"),
       points: json["points"] as int,
       runs: json["runs"] as int,
       maxRuns: json["max_runs"] as int,
@@ -286,6 +292,7 @@ class CoverageSearch {
     "finished": finished,
     "stopped_early": stoppedEarly,
     "state_cap_hit": ?stateCapHit,
+    if (capHint.isNotEmpty) "cap_hint": capHint,
     "points": points,
     "runs": runs,
     "max_runs": maxRuns,
@@ -399,6 +406,9 @@ class CoverageReport {
       "Search: $state. ${s.points} points, ${s.runs} ${s.runs == 1 ? "run" : "runs"} from "
       "$memories starting ${memories == 1 ? "memory" : "memories"}, ${seconds}s.",
     );
+    if (s.capHint.isNotEmpty) {
+      out.writeln("Most values at the cap, where points stay apart: ${s.capHint.join(", ")}.");
+    }
     out.writeln("Locale: ${s.locale ?? "the story's source language"}.");
     if (s.allEndingsAt != null) {
       out.writeln("Every ending reached at ${(s.allEndingsAt!.inMilliseconds / 1000).toStringAsFixed(1)}s.");

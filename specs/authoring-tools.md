@@ -205,7 +205,7 @@ prototype outside the repo that forks a copy of the engine.
   | Flag | Default | Meaning |
   | :--- | :--- | :--- |
   | `--runs` | 3 | Most runs in a chain (D4). Memory earned in the last run allowed starts no further run |
-  | `--max-states` | 5,000,000 | State cap. Reaching it makes what is left undetermined |
+  | `--max-states` | 5,000,000 | State cap. Reaching it makes what is left undetermined. The report then names the variables with the most values seen in every 16th new point (PRD §14), since they keep points apart |
   | `--random-limit` | 12 | Most values tried for one `random()` roll. A wider roll is sampled |
   | `--locale` | the story's source language | The language `default_value` and choice values are read in |
   | `--strict` | off | Exit code `1` on what PRD D6 lists |

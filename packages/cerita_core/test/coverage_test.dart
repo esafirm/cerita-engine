@@ -610,6 +610,43 @@ void main() {
       expect(missed, isNotEmpty);
       expect(missed.every((entry) => entry.verdict == CoverageVerdict.undetermined), isTrue);
     });
+
+    test('at the state cap the report names what keeps points apart', () async {
+      final report = await _cover({
+        "index": _conversation([
+          _text(
+            "Count to the goal.",
+            effects: [
+              {"variable": "goal", "op": "set", "value": 50},
+            ],
+          ),
+          {
+            ..._choice([
+              {
+                "text": "Again",
+                "effects": [_add("count", 1)],
+                "target": "#loop",
+              },
+              {"text": "Stop", "condition": "count == goal", "target": "won"},
+            ]),
+            "id": "loop",
+          },
+        ]),
+        "won": _conversation([_ending("won")]),
+      }, options: const CoverageOptions(maxStates: 40));
+      expect(report.search.stateCapHit, 40);
+      expect(report.search.capHint.first, startsWith("count ("));
+      expect(report.format(), contains("Most values at the cap, where points stay apart: count ("));
+      expect(
+        CoverageReport.fromJson(jsonDecode(report.toJsonString()) as Map<String, dynamic>).search.capHint,
+        report.search.capHint,
+      );
+
+      final finished = await _cover({
+        "index": _conversation([_ending("end")]),
+      });
+      expect(finished.search.capHint, isEmpty);
+    });
   });
 
   group('cerita coverage', () {

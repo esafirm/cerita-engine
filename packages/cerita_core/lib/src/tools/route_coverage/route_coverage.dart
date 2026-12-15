@@ -288,6 +288,10 @@ class _Search {
   List<Object?> _markPersistent = const [];
   bool _stopped = false;
   bool _capHit = false;
+
+  /// The values seen for each name in the keys of a sample of new points, for the state cap hint (PRD §14).
+  final Map<String, Set<String>> _variety = {};
+  int _newPoints = 0;
   Duration? _allEndingsAt, _everythingAt;
   Duration _lastProgress = Duration.zero;
 
@@ -668,10 +672,33 @@ class _Search {
     if (options.quick) _stopped = true;
   }
 
+  /// Notes the value of each name in every 16th new point's key. A name with many values keeps points apart, and
+  /// is what the state cap hint names.
+  void _sampleKey(String key) {
+    if (_newPoints++ % 16 != 0) return;
+    for (final part in key.split("|").skip(1)) {
+      final equals = part.indexOf("=");
+      if (equals < 0) continue;
+      final values = _variety.putIfAbsent(part.substring(0, equals), () => {});
+      if (values.length < 10000) values.add(part.substring(equals + 1));
+    }
+  }
+
+  /// The names with the most values seen, most first, when the state cap was hit (PRD §14).
+  List<String> _capHint() {
+    if (!_capHit) return const [];
+    final names = [
+      for (final MapEntry(:key, :value) in _variety.entries)
+        if (key != "hangup" && value.length > 1) (key == "m" ? "cross-run memory" : key, value.length),
+    ]..sort((a, b) => b.$2.compareTo(a.$2));
+    return [for (final (name, count) in names.take(5)) "$name ($count values)"];
+  }
+
   void _decision(RealFsseEngine engine, ItemType item) {
     final node = _lastPlayed;
     final key = _keyOf("", node, flow.atPrompt[node] ?? const {}, engine, _promptParts);
     if (!_seen.visit(key, _from!.run.depth)) return;
+    _sampleKey(key);
     if (item is ChoiceItemType && item is! EvidenceItemType) _observeOptions(node, item, engine);
     final point = _Point(
       engine,
@@ -695,6 +722,7 @@ class _Search {
     if (key == _lastHangUp) return;
     _lastHangUp = key;
     if (!_seen.visit(key, _from!.run.depth)) return;
+    _sampleKey(key);
     final point = _Point(
       engine.fork(),
       null,
@@ -885,6 +913,7 @@ class _Search {
         finished: finished,
         stoppedEarly: _stopped,
         stateCapHit: _capHit ? options.maxStates : null,
+        capHint: _capHint(),
         points: _seen.length,
         runs: _runs.length,
         maxRuns: options.runs,
