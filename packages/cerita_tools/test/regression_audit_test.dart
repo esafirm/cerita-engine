@@ -43,7 +43,10 @@ media IMAGE photo.png unlock=p1
       profiles: "nora:\n  id: nora\n  name:\n    id: Nora\n    en:\n",
     );
     final diagnostics = await lintStory(project);
-    expect(diagnostics.items.any((d) => d.message.contains("Missing 'en' text")), isTrue);
+    expect(
+      diagnostics.items.any((d) => d.check == ScriptChecks.translation && d.message.contains("has no 'en' text")),
+      isTrue,
+    );
     final compiled = compileStory(project);
     final profiles = jsonDecode(compiled.files["profiles.json"]!) as Map<String, dynamic>;
     expect((profiles["profiles"] as List).first["name"], {"id": "Nora"});
@@ -117,7 +120,10 @@ ending e1 GOOD
 """,
     }, config: _bilingual);
     final diagnostics = await lintStory(project);
-    expect(diagnostics.items.any((d) => d.message.contains("Missing 'en' text")), isTrue);
+    expect(
+      diagnostics.items.any((d) => d.check == ScriptChecks.translation && d.message.contains("has no 'en' text")),
+      isTrue,
+    );
   });
 
   test('buildTtsManifest does not false-collide between line and voice_note with same filename', () {

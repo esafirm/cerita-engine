@@ -95,6 +95,9 @@ class TextMarkup {
   static String escape(String text) => text.replaceAll("{", "{{");
 
   static const _styleTags = {"b", "i", "u", "s", "color", "size", "shake", "wave", "speed"};
+
+  /// Every tag name the engine knows: the styles plus the `{w}` and `{nw}` pauses.
+  static const tagNames = {..._styleTags, "w", "nw"};
   static final _hexColor = RegExp(r"^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
 
   /// [style] with the tag applied. Null when the tag is unknown or its value is invalid.

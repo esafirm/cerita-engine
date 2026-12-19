@@ -177,7 +177,7 @@ void main() {
       expect(
         issues,
         unorderedEquals([
-          "warning index.json #0  Variable 'curiousity' is read but never set",
+          "warning index.json #0  Variable 'curiousity' is read but never set. Did you mean 'curiosity'?",
           "warning index.json #2 effects[0]  Variable 'unused' is set but never read",
           "warning index.json #3 choices[0]  Variable 'flag' is read but never set",
         ]),
@@ -200,8 +200,8 @@ void main() {
         "error   cvn_lonely.json  CHAT scene without a channel_id",
         "warning cvn_chat.json  Chat thread 'thread_miki' isn't in channels.json",
         "warning cvn_lonely.json  No target leads to this conversation",
-        "warning index.json #0  Unknown text tag '{shaek}'",
-        "warning index.json #2  Never reached: it follows a JUMP or RETURN",
+        "warning index.json #0  Unknown text tag '{shaek}'. Did you mean '{shake}'?",
+        "warning index.json #2  Never reached: it follows a JUMP, RETURN or BRANCH with a fallback. Give it an id to jump to, or remove it",
       ]);
     });
 

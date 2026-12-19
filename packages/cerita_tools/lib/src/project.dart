@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cerita_core/cerita_core.dart' as core;
 import 'package:path/path.dart' as p;
 
 import 'cast.dart';
@@ -114,9 +115,9 @@ class StoryProject {
       for (final path in paths) {
         scripts.add(parser.parse(path, File(p.join(root, path)).readAsStringSync()));
       }
-      if (paths.isEmpty) diagnostics.error(null, "No .cerita scripts in $root");
+      if (paths.isEmpty) diagnostics.error(null, ScriptChecks.structure, "No .cerita scripts in $root");
     } else {
-      diagnostics.error(null, "Story folder $root doesn't exist");
+      diagnostics.error(null, ScriptChecks.structure, "Story folder $root doesn't exist");
     }
 
     String? assetsDir;
@@ -157,23 +158,47 @@ class StoryProject {
   /// The engine reference for [ref] (`<id>:<sprite_index>` or `player`), or `null` after reporting why not.
   String? resolveProfile(ProfileRef ref, Diagnostics diagnostics) {
     if (ref.isPlayer) {
-      if (ref.expression != null) diagnostics.error(ref.span, "The player has no expressions");
+      if (ref.expression != null) {
+        diagnostics.error(
+          ref.span,
+          core.LintChecks.character,
+          "The player has no expressions. Write player without ':${ref.expression}'",
+        );
+      }
       return ProfileRef.player;
     }
     final profile = cast[ref.speaker];
     if (profile == null) {
-      diagnostics.error(ref.span, "Unknown character '${ref.speaker}'");
+      // A line that starts with a mistyped keyword, like `chioce`, reads as a speaker.
+      final keyword = ref.startsLine ? core.closestName(ref.speaker, statementKeywords) : null;
+      final speaker = core.closestName(ref.speaker, [...cast.profiles.keys, ProfileRef.player]);
+      diagnostics.error(
+        ref.span,
+        core.LintChecks.character,
+        speaker == null && keyword != null
+            ? "Unknown character or statement '${ref.speaker}'"
+            : "Unknown character '${ref.speaker}'. Characters are declared in ${Cast.fileName}",
+        suggestion: speaker ?? keyword,
+      );
       return null;
     }
     if (profile.expressions.isEmpty) {
-      if (ref.expression != null) diagnostics.error(ref.span, "'${ref.speaker}' has no expressions");
+      if (ref.expression != null) {
+        diagnostics.error(
+          ref.span,
+          core.LintChecks.character,
+          "'${ref.speaker}' has no expressions. Write ${ref.speaker} without ':${ref.expression}'",
+        );
+      }
       return profile.id;
     }
     final index = profile.spriteIndex(ref.expression);
     if (index == null) {
       diagnostics.error(
         ref.span,
+        core.LintChecks.character,
         "Unknown expression '${ref.expression}' for '${ref.speaker}'. Known: ${profile.expressions.join(", ")}",
+        suggestion: core.closestName(ref.expression!, profile.expressions),
       );
       return null;
     }

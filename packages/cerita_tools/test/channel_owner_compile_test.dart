@@ -30,7 +30,7 @@ void main() {
 
   test('an unknown owner or a list is an error', () {
     expect(_compile("sekar_tasya:\n  name: Tasya\n  owner: sekr\n").diagnostics.sorted().map((d) => d.format()), [
-      "channels.yaml:3: error: Unknown character 'sekr'",
+      "channels.yaml:3: error: Unknown character 'sekr'. Did you mean 'sekar'?",
     ]);
     expect(_compile("sekar_tasya:\n  name: Tasya\n  owner: [sekar]\n").diagnostics.sorted().map((d) => d.format()), [
       "channels.yaml:3: error: 'owner' must be a character name",

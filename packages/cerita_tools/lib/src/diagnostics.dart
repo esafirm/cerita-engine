@@ -1,3 +1,5 @@
+import 'package:cerita_core/cerita_core.dart' show withSuggestion;
+
 /// A position in a story source file. [file] is relative to the story folder, with `/` separators.
 class SourceSpan implements Comparable<SourceSpan> {
   final String file;
@@ -23,18 +25,57 @@ class SourceSpan implements Comparable<SourceSpan> {
 
 enum Severity { error, warning, note }
 
+/// The names of the script checks (spec §3.1). Story checks keep cerita_core's names, `LintChecks`. Like those, a
+/// name is never changed or reused.
+abstract final class ScriptChecks {
+  static const syntax = "syntax";
+  static const config = "config";
+  static const yaml = "yaml";
+  static const unusedCast = "unused-cast";
+  static const translation = "translation";
+  static const structure = "structure";
+  static const silentVariable = "silent-variable";
+  static const assetFolder = "asset-folder";
+
+  /// A voice manifest warning. Not a lint check.
+  static const voice = "voice";
+
+  static const all = {syntax, config, yaml, unusedCast, translation, structure, silentVariable, assetFolder};
+}
+
 class Diagnostic {
   final Severity severity;
+
+  /// The problem, ending with "Did you mean 'x'?" when there is a [suggestion].
   final String message;
   final SourceSpan? span;
 
-  const Diagnostic(this.severity, this.message, [this.span]);
+  /// The check that found it: one of [ScriptChecks.all] or cerita_core's `LintChecks.all`.
+  final String check;
+
+  /// The closest existing name, for a problem about a name that doesn't exist.
+  final String? suggestion;
+
+  const Diagnostic(this.severity, this.message, this.span, {required this.check, this.suggestion});
 
   /// `file:line: severity: message`, with the file mapped through [displayPath].
   String format([String Function(String file)? displayPath]) {
     final span = this.span;
     final where = span == null ? "" : "${displayPath?.call(span.file) ?? span.file}:${span.line}: ";
     return "$where${severity.name}: $message";
+  }
+
+  /// The problem as `lint --json` prints it (spec §3.1), with the file mapped through [displayPath].
+  Map<String, Object> toJson([String Function(String file)? displayPath]) {
+    final span = this.span;
+    return {
+      if (span != null) "file": displayPath?.call(span.file) ?? span.file,
+      if (span != null) "line": span.line,
+      "severity": severity.name,
+      "check": check,
+      "message": message,
+      "suggestion": ?suggestion,
+    };
   }
 
   @override
@@ -47,11 +88,16 @@ class Diagnostics {
 
   List<Diagnostic> get items => List.unmodifiable(_items);
 
-  void error(SourceSpan? span, String message) => _items.add(Diagnostic(Severity.error, message, span));
+  void error(SourceSpan? span, String check, String message, {String? suggestion}) =>
+      _report(Severity.error, span, check, message, suggestion);
 
-  void warning(SourceSpan? span, String message) => _items.add(Diagnostic(Severity.warning, message, span));
+  void warning(SourceSpan? span, String check, String message, {String? suggestion}) =>
+      _report(Severity.warning, span, check, message, suggestion);
 
-  void note(SourceSpan? span, String message) => _items.add(Diagnostic(Severity.note, message, span));
+  void note(SourceSpan? span, String check, String message) => _report(Severity.note, span, check, message, null);
+
+  void _report(Severity severity, SourceSpan? span, String check, String message, String? suggestion) =>
+      _items.add(Diagnostic(severity, withSuggestion(message, suggestion), span, check: check, suggestion: suggestion));
 
   void add(Diagnostic diagnostic) => _items.add(diagnostic);
 

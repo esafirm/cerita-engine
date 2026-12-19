@@ -1,4 +1,4 @@
-  | `--routes <dir>` | none | Writes `coverage_routes_test.dart` to `<dir>`, one test per item reached. Each replays from the JSON story. `cerita_tools` needs `out` in `cerita.yaml` for it |# Authoring Tools Specification
+# Authoring Tools Specification
 
 Tools for writers working on a story: a linter that finds mistakes before a player does, a graph of how the story flows, a developer panel inside the running story, and route coverage, which checks that every ending can be reached.
 
@@ -15,9 +15,11 @@ it's about (when it names one: `choices[2]`, `branches[0]`, `fallback_target`, `
 like `choices[2].effects[0]`) and a message:
 
 ```text
-error   cvn_day2.json #14 choices[1].target  Target 'ending_tru' doesn't exist
-warning index.json #9      Variable 'curiousity' is read but never set
+error   cvn_day2.json #14 choices[1].target  Target 'ending_tru' doesn't exist. Did you mean 'ending_true'?
+warning index.json #9      Variable 'curiousity' is read but never set. Did you mean 'curiosity'?
 ```
+
+Each issue also has a check name (§1.5) and, for a name that doesn't exist, a suggestion.
 
 ### 1.1 Errors
 The story breaks or behaves wrongly when it gets there.
@@ -90,6 +92,56 @@ player:
 A conversation without a `scene` keeps the one it is entered from. It is checked as a chat when every
 conversation whose targets lead to it plays in the same chat thread. A conversation entered from different
 scenes, or from nowhere, isn't checked. Coming back from a `CALL` isn't followed for this.
+
+### 1.5 Check names and suggestions (CE-12)
+
+Every issue names the check that found it (`LintIssue.check`), so a tool or an agent can tell problems apart
+without reading the message. The names are stable: a check can be added, but a name is never changed or reused.
+`LintChecks.all` lists them.
+
+| Check | Issues |
+| :--- | :--- |
+| `load` | A file or `credits.json` fails to load |
+| `asset` | A missing file |
+| `character` | An unknown character, a sprite the profile doesn't have, a thread member or owner that isn't a character |
+| `target` | A target that points nowhere, or at a label its conversation doesn't have |
+| `label` | Two items with one `id` in a conversation |
+| `condition` | A condition or `expr` that doesn't parse |
+| `text-tag` | An unknown text tag |
+| `unset-variable` | A variable read but never set, a fact read but never remembered |
+| `unread-variable` | A variable set but never read |
+| `memory` | A read-only `meta.*` variable set, an unknown memory variable |
+| `ending` | A `meta.ending.<id>` or `roll_after` with no `ENDING` of that id |
+| `choice` | A `CHOICE` without options, a `default_choice` that isn't one |
+| `chat-thread` | A `CHAT` scene without a thread, or with one `channels.json` doesn't list |
+| `clue` | A bad or duplicate clue id, an undeclared clue, a clue never awarded |
+| `evidence` | A bad evidence question, or one no clue can answer |
+| `custom-step` | An unregistered or bad custom step, or one without a fallback |
+| `double-reply` | A reply sent twice |
+| `unreachable-item` | Items after a `JUMP`, `RETURN` or `BRANCH` fallback that nothing reaches |
+| `unreachable-conversation` | A conversation no target leads to |
+| `story-stops` | A conversation where the story can run out of items |
+
+**Suggestions.** An issue about a name that doesn't exist names the closest one that does, in
+`LintIssue.suggestion` and at the end of its message: "Did you mean 'd3_boat'?". Each kind of name is compared
+with the names of its own kind:
+
+| Name | Compared with |
+| :--- | :--- |
+| Target `conv` | Conversation keys. For `conv#label`, the suggestion keeps the label when that conversation has it |
+| Label in `conv#label` or `#label` | The labels of the target's conversation. The suggestion is the whole target, as written |
+| Character | Profile ids |
+| Chat thread | Thread ids in `channels.json` |
+| Clue | Clue ids in `clues.json` |
+| Custom step | The registered names |
+| Variable read but never set | Variables that are set. A fact (`meta.flag.<name>`) is compared with remembered facts |
+| `meta.ending.<id>`, `roll_after` | `ending_id`s |
+| Text tag | The tags the engine knows |
+
+A name is close when it is at most a third of its length away (at least 1) in edits: one letter added, removed,
+changed, or two neighbours swapped. A different case counts as one edit. The nearest wins, and a tie goes to the
+first in alphabetical order. Nothing close means no suggestion (CE-12 D5). `closestName` in cerita_core does it, so
+`cerita_tools` suggests the same way for the names only scripts have.
 
 ---
 

@@ -1,3 +1,4 @@
+import 'package:cerita_core/cerita_core.dart' show closestName;
 import 'package:yaml/yaml.dart';
 
 import 'config.dart';
@@ -66,13 +67,13 @@ class Cast {
   static Cast parse(String? source, StoryConfig config, Diagnostics diagnostics) {
     const file = fileName;
     if (source == null) {
-      diagnostics.error(null, "Missing $fileName in the story folder");
+      diagnostics.error(null, ScriptChecks.yaml, "Missing $fileName in the story folder");
       return const Cast({});
     }
     final root = parseYaml(file, source, diagnostics);
     if (root == null || root.value == null) return const Cast({});
     if (root is! YamlMap) {
-      diagnostics.error(yamlSpan(file, root), "$fileName must map character names to profiles");
+      diagnostics.error(yamlSpan(file, root), ScriptChecks.yaml, "$fileName must map character names to profiles");
       return const Cast({});
     }
 
@@ -82,30 +83,41 @@ class Cast {
       final key = (keyNode as YamlNode).value.toString();
       final span = yamlSpan(file, keyNode);
       if (!_namePattern.hasMatch(key)) {
-        diagnostics.error(span, "Invalid character name '$key': use lowercase letters, digits and _");
+        diagnostics.error(
+          span,
+          ScriptChecks.yaml,
+          "Invalid character name '$key': use lowercase letters, digits and _",
+        );
       } else if (key == ProfileRef.player) {
-        diagnostics.error(span, "'player' is built in and can't be declared");
+        diagnostics.error(span, ScriptChecks.yaml, "'player' is built in and can't be declared");
       } else if (statementKeywords.contains(key)) {
-        diagnostics.error(span, "'$key' is a statement keyword and can't be a character name");
+        diagnostics.error(span, ScriptChecks.yaml, "'$key' is a statement keyword and can't be a character name");
       }
       if (node is! YamlMap) {
-        diagnostics.error(span, "Profile '$key' must be a map");
+        diagnostics.error(span, ScriptChecks.yaml, "Profile '$key' must be a map");
         return;
       }
       const known = {"id", "name", "handle", "bio", "avatar", "expressions", "height", "head"};
       for (final field in node.nodes.keys.cast<YamlNode>()) {
         if (!known.contains(field.value)) {
-          diagnostics.error(yamlSpan(file, field), "Unknown profile field '${field.value}'");
+          diagnostics.error(
+            yamlSpan(file, field),
+            ScriptChecks.yaml,
+            "Unknown profile field '${field.value}'",
+            suggestion: closestName("${field.value}", known),
+          );
         }
       }
 
       final id = node.nodes["id"]?.value?.toString() ?? key;
       final previous = ids[id];
-      if (previous != null) diagnostics.error(span, "Profiles '$previous' and '$key' share the id '$id'");
+      if (previous != null) {
+        diagnostics.error(span, ScriptChecks.yaml, "Profiles '$previous' and '$key' share the id '$id'");
+      }
       ids[id] = key;
 
       final name = config.localizedFromYaml(file, node.nodes["name"], diagnostics, "name");
-      if (name == null) diagnostics.error(span, "Profile '$key' has no name");
+      if (name == null) diagnostics.error(span, ScriptChecks.yaml, "Profile '$key' has no name");
 
       final expressions = <String>[];
       final sprites = <String>[];
@@ -115,17 +127,21 @@ class Cast {
         expressionsNode.nodes.forEach((nameNode, spriteNode) {
           final expression = (nameNode as YamlNode).value.toString();
           if (!_expressionPattern.hasMatch(expression)) {
-            diagnostics.error(yamlSpan(file, nameNode), "Invalid expression name '$expression'");
+            diagnostics.error(yamlSpan(file, nameNode), ScriptChecks.yaml, "Invalid expression name '$expression'");
           }
           expressions.add(expression);
           sprites.add(spriteNode.value?.toString() ?? "");
           spriteSpans.add(yamlSpan(file, spriteNode));
           if (spriteNode.value == null) {
-            diagnostics.error(yamlSpan(file, nameNode), "Expression '$expression' has no sprite");
+            diagnostics.error(yamlSpan(file, nameNode), ScriptChecks.yaml, "Expression '$expression' has no sprite");
           }
         });
       } else if (expressionsNode != null && expressionsNode.value != null) {
-        diagnostics.error(yamlSpan(file, expressionsNode), "'expressions' must map names to sprite files");
+        diagnostics.error(
+          yamlSpan(file, expressionsNode),
+          ScriptChecks.yaml,
+          "'expressions' must map names to sprite files",
+        );
       }
 
       num? measure(String field) {
@@ -133,7 +149,7 @@ class Cast {
         if (measured == null || measured.value == null) return null;
         final value = measured.value;
         if (value is num && value > 0) return value;
-        diagnostics.error(yamlSpan(file, measured), "'$field' must be a number above 0");
+        diagnostics.error(yamlSpan(file, measured), ScriptChecks.yaml, "'$field' must be a number above 0");
         return null;
       }
 
@@ -147,6 +163,7 @@ class Cast {
         }
         diagnostics.error(
           yamlSpan(file, headNode),
+          ScriptChecks.yaml,
           "'head' must give 'top' and 'chin' as shares of the sprite height, top above chin: { top: 0.01, chin: 0.21 }",
         );
         return null;
@@ -208,7 +225,7 @@ class ChannelDef {
     final root = parseYaml(file, source, diagnostics);
     if (root == null || root.value == null) return const [];
     if (root is! YamlMap) {
-      diagnostics.error(yamlSpan(file, root), "$fileName must map thread ids to threads");
+      diagnostics.error(yamlSpan(file, root), ScriptChecks.yaml, "$fileName must map thread ids to threads");
       return const [];
     }
     final channels = <ChannelDef>[];
@@ -216,17 +233,22 @@ class ChannelDef {
       final id = (keyNode as YamlNode).value.toString();
       final span = yamlSpan(file, keyNode);
       if (node is! YamlMap) {
-        diagnostics.error(span, "Thread '$id' must be a map");
+        diagnostics.error(span, ScriptChecks.yaml, "Thread '$id' must be a map");
         return;
       }
       const known = {"name", "avatar", "status", "members", "owner"};
       for (final field in node.nodes.keys.cast<YamlNode>()) {
         if (!known.contains(field.value)) {
-          diagnostics.error(yamlSpan(file, field), "Unknown thread field '${field.value}'");
+          diagnostics.error(
+            yamlSpan(file, field),
+            ScriptChecks.yaml,
+            "Unknown thread field '${field.value}'",
+            suggestion: closestName("${field.value}", known),
+          );
         }
       }
       final name = config.localizedFromYaml(file, node.nodes["name"], diagnostics, "name");
-      if (name == null) diagnostics.error(span, "Thread '$id' has no name");
+      if (name == null) diagnostics.error(span, ScriptChecks.yaml, "Thread '$id' has no name");
       final membersNode = node.nodes["members"];
       final members = <String>[];
       final memberSpans = <SourceSpan>[];
@@ -236,11 +258,15 @@ class ChannelDef {
           memberSpans.add(yamlSpan(file, member));
         }
       } else if (membersNode != null && membersNode.value != null) {
-        diagnostics.error(yamlSpan(file, membersNode), "'members' must be a list of character names");
+        diagnostics.error(
+          yamlSpan(file, membersNode),
+          ScriptChecks.yaml,
+          "'members' must be a list of character names",
+        );
       }
       final ownerNode = node.nodes["owner"];
       if (ownerNode != null && ownerNode.value is! String) {
-        diagnostics.error(yamlSpan(file, ownerNode), "'owner' must be a character name");
+        diagnostics.error(yamlSpan(file, ownerNode), ScriptChecks.yaml, "'owner' must be a character name");
       }
       final avatarNode = node.nodes["avatar"];
       channels.add(
@@ -303,17 +329,21 @@ class ClueFile {
     final root = parseYaml(file, source, diagnostics);
     if (root == null || root.value == null) return const ClueFile();
     if (root is! YamlMap) {
-      diagnostics.error(yamlSpan(file, root), "$fileName must be a map with 'clues'");
+      diagnostics.error(yamlSpan(file, root), ScriptChecks.yaml, "$fileName must be a map with 'clues'");
       return const ClueFile();
     }
     for (final field in root.nodes.keys.cast<YamlNode>()) {
       if (field.value != "clues" && field.value != "show_counts") {
-        diagnostics.error(yamlSpan(file, field), "Unknown setting '${field.value}'. Clues go under 'clues'");
+        diagnostics.error(
+          yamlSpan(file, field),
+          ScriptChecks.yaml,
+          "Unknown setting '${field.value}'. Clues go under 'clues'",
+        );
       }
     }
     final showCounts = root.nodes["show_counts"];
     if (showCounts != null && showCounts.value is! bool) {
-      diagnostics.error(yamlSpan(file, showCounts), "'show_counts' must be true or false");
+      diagnostics.error(yamlSpan(file, showCounts), ScriptChecks.yaml, "'show_counts' must be true or false");
     }
     final cluesNode = root.nodes["clues"];
     final clues = <ClueDef>[];
@@ -321,22 +351,29 @@ class ClueFile {
       cluesNode.nodes.forEach((keyNode, node) {
         final id = (keyNode as YamlNode).value.toString();
         final span = yamlSpan(file, keyNode);
-        if (!_idPattern.hasMatch(id)) diagnostics.error(span, "Clue id '$id' can only use letters, digits and _");
+        if (!_idPattern.hasMatch(id)) {
+          diagnostics.error(span, ScriptChecks.yaml, "Clue id '$id' can only use letters, digits and _");
+        }
         if (node is! YamlMap) {
-          diagnostics.error(span, "Clue '$id' must be a map");
+          diagnostics.error(span, ScriptChecks.yaml, "Clue '$id' must be a map");
           return;
         }
         const known = {"title", "description", "image", "key", "chapter"};
         for (final field in node.nodes.keys.cast<YamlNode>()) {
           if (!known.contains(field.value)) {
-            diagnostics.error(yamlSpan(file, field), "Unknown clue field '${field.value}'");
+            diagnostics.error(
+              yamlSpan(file, field),
+              ScriptChecks.yaml,
+              "Unknown clue field '${field.value}'",
+              suggestion: closestName("${field.value}", known),
+            );
           }
         }
         final title = config.localizedFromYaml(file, node.nodes["title"], diagnostics, "title");
-        if (title == null) diagnostics.error(span, "Clue '$id' has no title");
+        if (title == null) diagnostics.error(span, ScriptChecks.yaml, "Clue '$id' has no title");
         final keyField = node.nodes["key"];
         if (keyField != null && keyField.value is! bool) {
-          diagnostics.error(yamlSpan(file, keyField), "'key' must be true or false");
+          diagnostics.error(yamlSpan(file, keyField), ScriptChecks.yaml, "'key' must be true or false");
         }
         final imageNode = node.nodes["image"];
         clues.add(
@@ -353,7 +390,7 @@ class ClueFile {
         );
       });
     } else if (cluesNode != null && cluesNode.value != null) {
-      diagnostics.error(yamlSpan(file, cluesNode), "'clues' must map clue ids to clues");
+      diagnostics.error(yamlSpan(file, cluesNode), ScriptChecks.yaml, "'clues' must map clue ids to clues");
     }
     return ClueFile(showCounts: showCounts?.value == true, clues: clues);
   }

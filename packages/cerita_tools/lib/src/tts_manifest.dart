@@ -23,12 +23,16 @@ Map<String, Object?> buildTtsManifest(StoryProject project, Diagnostics diagnost
     required Localized? tts,
     required String? delivery,
   }) {
-    if (speaker == null) diagnostics.warning(item.span, "Voice note without a speaker: add by=");
+    if (speaker == null) diagnostics.warning(item.span, ScriptChecks.voice, "Voice note without a speaker: add by=");
     final profile = speaker == null ? null : project.cast[speaker.speaker];
     for (final locale in config.locales) {
       final value = text?.values[locale];
       if (value == null) {
-        diagnostics.warning(item.span, "No '$locale' text to voice for '${localeVariant(clip, locale)}'");
+        diagnostics.warning(
+          item.span,
+          ScriptChecks.voice,
+          "No '$locale' text to voice for '${localeVariant(clip, locale)}'",
+        );
         continue;
       }
       final file = localeVariant(clip, locale);
@@ -36,6 +40,7 @@ Map<String, Object?> buildTtsManifest(StoryProject project, Diagnostics diagnost
       if (firstText != value) {
         diagnostics.warning(
           item.span,
+          ScriptChecks.voice,
           "'$file' is also voiced at $firstSpan with other text, so one of them won't match",
         );
       }

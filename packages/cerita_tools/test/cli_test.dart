@@ -62,6 +62,90 @@ void main() {
     expect((await _run(["lint", wrongNumberDir])).$1, exitOk);
   });
 
+  test('lint --json prints every problem with its check and suggestion, with the same exit code', () async {
+    final story = _writeStory(temp, "@conversation index\nset x 1\n-> #ned\nnarration label=end\n  en: The end\n");
+    final (code, stdout, stderr) = await _run(["lint", story, "--json"]);
+    expect(code, exitProblems);
+    expect(stderr, isEmpty);
+    final json = jsonDecode(stdout) as Map<String, dynamic>;
+    expect(json["errors"], 1);
+    expect(json["warnings"], 1);
+    expect(json["notes"], 1);
+    expect(json["problems"], [
+      {
+        "severity": "note",
+        "check": "asset-folder",
+        "message": "Asset checks skipped: set 'assets' in cerita.yaml or pass --assets",
+      },
+      {
+        "file": p.join(story, "a.cerita"),
+        "line": 2,
+        "severity": "warning",
+        "check": "unread-variable",
+        "message": "Variable 'x' is set but never read",
+      },
+      {
+        "file": p.join(story, "a.cerita"),
+        "line": 3,
+        "severity": "error",
+        "check": "target",
+        "message": "Target '#ned' has no statement with label=ned. Did you mean '#end'?",
+        "suggestion": "#end",
+      },
+    ]);
+
+    // --release counts the warning as an error, as in text.
+    final release = jsonDecode((await _run(["lint", story, "--json", "--release"])).$2) as Map<String, dynamic>;
+    expect([release["errors"], release["warnings"]], [3, 0]);
+    final (cleanCode, cleanOut, _) = await _run(["lint", wrongNumberDir, "--json"]);
+    expect(cleanCode, exitOk);
+    expect((jsonDecode(cleanOut) as Map)["errors"], 0);
+  });
+
+  test('lookup prints a name with its uses, lists a kind, and suggests a name it lacks', () async {
+    final story = _writeStory(temp, '''
+@conversation index
+choice PICK
+  en: Where?
+? Pier
+  +trust
+  -> pier#ask
+? Home [if trust > 0]
+  -> pier
+@conversation pier
+narration label=ask
+  en: The pier at {{PICK}}
+''');
+    final where = p.join(story, "a.cerita");
+    final (code, stdout, _) = await _run(["lookup", story, "pier"]);
+    expect(code, exitOk);
+    expect(stdout.split("\n"), [
+      "conversation pier  $where:9",
+      "  labels      ask :10",
+      "  leads to    nothing",
+      "  used by (2)",
+      "    $where:6  option  pier#ask",
+      "    $where:8  option  pier",
+      "",
+    ]);
+
+    final (_, variable, _) = await _run(["lookup", story, "trust", "--json"]);
+    final result = ((jsonDecode(variable) as Map)["results"] as List).single as Map;
+    expect(result["kind"], "variable");
+    expect([for (final use in result["uses"] as List) "${use["line"]} ${use["role"]}"], ["5 set", "7 read"]);
+
+    final (_, label, _) = await _run(["lookup", story, "#ask"]);
+    expect(label, startsWith("label pier#ask  $where:10"));
+    final (_, list, _) = await _run(["lookup", story, "--list", "conversations"]);
+    expect(list.split("\n"), ["index  $where:1  -> pier", "pier   $where:9", "2 conversations", ""]);
+
+    final (missing, _, stderr) = await _run(["lookup", story, "peir"]);
+    expect(missing, exitProblems);
+    expect(stderr, "No conversation, speaker, variable or clue named 'peir'. Did you mean 'pier'?\n");
+    expect((await _run(["lookup", story])).$1, exitUsage);
+    expect((await _run(["lookup", story, "pier", "--list", "labels"])).$1, exitUsage);
+  });
+
   test('stats --json prints the report as JSON', () async {
     final (code, stdout, _) = await _run(["stats", "--json", wrongNumberDir]);
     expect(code, exitOk);

@@ -61,7 +61,10 @@ void main() {
       await _channelIssues(const [
         Channel(id: "sekar_tasya", name: "Tasya", members: ["tasyaa"], owner: "sekr"),
       ]),
-      ["Thread 'sekar_tasya' names unknown character 'tasyaa'", "Thread 'sekar_tasya' names unknown character 'sekr'"],
+      [
+        "Thread 'sekar_tasya' names unknown character 'tasyaa'. Did you mean 'tasya'?",
+        "Thread 'sekar_tasya' names unknown character 'sekr'. Did you mean 'sekar'?",
+      ],
     );
   });
 }

@@ -102,9 +102,11 @@ void main() {
   test('script errors', () {
     expect(_step("custom"), ["a.cerita:2: error: custom needs a name, e.g. custom lock_screen"]);
     expect(_step("custom lock-screen"), ["a.cerita:2: error: Invalid custom step name 'lock-screen'"]);
-    expect(_step("custom pad CODE digits.en=4 sample=1"), ["a.cerita:2: error: A param takes no locale: digits.en="]);
+    expect(_step("custom pad CODE digits.en=4 sample=1"), [
+      "a.cerita:2: error: A custom param takes no locale: write digits= without .en",
+    ]);
     expect(_step("custom pad default=1"), [
-      "a.cerita:2: error: A custom step without a variable takes no default= or sample=",
+      "a.cerita:2: error: custom without a variable takes no default= or sample=. Add a variable after the name to keep a result",
     ]);
     expect(_step("custom pad", body: "? 1\n"), [
       "a.cerita:3: error: A custom step without a variable has no outcomes: it finishes with no result",
@@ -124,8 +126,12 @@ void main() {
     expect(_step("custom pad CODE", body: "? 1\n  -> #a\n  -> #b\n"), [
       "a.cerita:5: error: An outcome has only one target",
     ]);
-    expect(_step("custom pad CODE default=1 default=2 sample=3"), ["a.cerita:2: error: Duplicate attribute 'default'"]);
-    expect(_step("custom pad CODE", body: "  tts en: no\n"), ["a.cerita:3: error: 'tts' text doesn't go here"]);
+    expect(_step("custom pad CODE default=1 default=2 sample=3"), [
+      "a.cerita:2: error: Duplicate attribute 'default' on custom",
+    ]);
+    expect(_step("custom pad CODE", body: "  tts en: no\n"), [
+      "a.cerita:3: error: tts text only goes under spoken lines and voice notes, not under custom",
+    ]);
   });
 
   test('labels and replies are checked for translations', () async {
@@ -150,9 +156,12 @@ ending end GOOD label=end
     );
     final warnings = [
       for (final d in diagnostics.sorted())
-        if (d.message.startsWith("Missing")) d.format(),
+        if (d.check == ScriptChecks.translation) d.format(),
     ];
-    expect(warnings, ["a.cerita:5: warning: Missing 'en' text", "a.cerita:7: warning: Missing 'en' text"]);
+    expect(warnings, [
+      "a.cerita:5: warning: The label 'hint' of the custom step 'lock_screen' has no 'en' text. Add 'hint en: …' under it",
+      "a.cerita:7: warning: Outcome 2's reply has no 'en' text. Add 'en: …' under it",
+    ]);
   });
 
   test('names are checked against custom_steps, and core issues point at the outcome', () async {
@@ -190,7 +199,7 @@ custom lock_screen PASSCODE
         for (final d in diagnostics.sorted())
           if (d.severity == Severity.error) d.format(),
       ],
-      ["a.cerita:4: error: Target '#nowhere' has no item with id 'nowhere'"],
+      ["a.cerita:4: error: Target '#nowhere' has no statement with label=nowhere"],
     );
   });
 

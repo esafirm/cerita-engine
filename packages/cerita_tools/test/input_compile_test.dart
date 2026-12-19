@@ -49,16 +49,16 @@ void main() {
   });
 
   test('reports bad keyboards and lengths', () {
-    expect(_input("input CODE keyboard=pin"), ["a.cerita:2: error: Unknown keyboard 'pin'. Use text, digits"]);
-    expect(_input("input CODE length=0"), ["a.cerita:2: error: length must be a whole number from 1, not '0'"]);
+    expect(_input("input CODE keyboard=pin"), ["a.cerita:2: error: Unknown keyboard 'pin'. Use text or digits"]);
+    expect(_input("input CODE length=0"), ["a.cerita:2: error: input length= must be a whole number from 1, not '0'"]);
     expect(_input("input CODE max_length=four"), [
-      "a.cerita:2: error: max_length must be a whole number from 1, not 'four'",
+      "a.cerita:2: error: input max_length= must be a whole number from 1, not 'four'",
     ]);
     expect(_input("input CODE min_length=6 max_length=4"), [
-      "a.cerita:2: error: min_length (6) is more than max_length (4)",
+      "a.cerita:2: error: input min_length=6 is more than max_length=4",
     ]);
     expect(_input("input CODE length=4 max_length=6"), [
-      "a.cerita:2: error: Use length= or min_length= and max_length=, not both",
+      "a.cerita:2: error: input takes length= or min_length= and max_length=, not both",
     ]);
   });
 }

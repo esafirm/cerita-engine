@@ -10,6 +10,7 @@ export 'src/diagnostics.dart';
 export 'src/core_lint.dart';
 export 'src/flow.dart';
 export 'src/linter.dart';
+export 'src/lookup.dart';
 export 'src/model.dart';
 export 'src/parser.dart' show ScriptParser, parseDuration, parseLiteral, unescapeText;
 export 'src/project.dart';

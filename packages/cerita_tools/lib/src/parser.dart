@@ -1,4 +1,4 @@
-import 'package:cerita_core/cerita_core.dart' show CustomItemType;
+import 'package:cerita_core/cerita_core.dart' show CustomItemType, closestName;
 
 import 'config.dart';
 import 'diagnostics.dart';
@@ -39,6 +39,74 @@ const _transitions = {
 
 /// Script field names that differ from their JSON field.
 const _jsonFields = {"notification": "notification_text"};
+
+/// How each statement's own words are written (spec §2.2), for a message about a word it doesn't take. The keys are
+/// every statement keyword the parser knows.
+const _forms = {
+  "@conversation": "@conversation <key> [checkpoint]",
+  "@scene": "@scene VN|CHAT|CALL",
+  "->": "-> <target>",
+  "call": "call <target>",
+  "return": "return",
+  "set": "set, with effect lines under it",
+  "stage": "stage, with action lines under it",
+  "narration": "narration",
+  "system": "system",
+  "timestamp": "timestamp",
+  "media": "media IMAGE|AUDIO|VIDEO|CG <file>",
+  "choice": "choice [<VARIABLE>] [silent]",
+  "input": "input <VARIABLE>",
+  "wait": "wait <duration>",
+  "branch": "branch, with routes under it",
+  "ending": "ending <id> TRUE|GOOD|NORMAL|BAD|SECRET",
+  "evidence": "evidence [<VARIABLE>]",
+  "custom": "custom <name> [<VARIABLE>]",
+};
+
+const _variableRule = "Use letters, digits and _, starting with a letter or _, with dots for persistent.<name>";
+
+/// [holder] as a message names it: "nora's line", "an option", "the [fallback]".
+String _describeHolder(TextHolder holder) => switch (holder) {
+  LineItem(:final speaker) => speaker.isPlayer ? "the player's line" : "${speaker.speaker}'s line",
+  NarrationItem(:final style) => style ?? "narration",
+  EvidenceItem() => "evidence",
+  ItemNode(:final type) when type == "CHOICE" => "choice",
+  InputItem() => "input",
+  CustomItem() => "custom",
+  MediaItem(:final mediaType) => "media $mediaType",
+  WaitItem() => "wait",
+  EndingItem() => "ending",
+  StageItem() => "stage",
+  SetItem() => "set",
+  JumpItem(:final isCall) => isCall ? "call" : "->",
+  ReturnItem() => "return",
+  BranchItem() => "branch",
+  OptionNode(clue: final clue?) => "the evidence answer '$clue'",
+  OptionNode(outcome: final outcome?) => "[$outcome]",
+  OptionNode() => "an option",
+  CustomOutcomeNode(:final isFallback) => isFallback ? "the [fallback]" : "a custom outcome",
+  _ => "this statement",
+};
+
+/// How each stage action's own words are written (spec §2.6).
+const _actionForms = {
+  "show": "show <speaker>[:<expression>] [<position>]",
+  "hide": "hide <speaker>",
+  "clear": "clear",
+  "page": "page",
+  "move": "move <speaker> <position>",
+  "background": "background <image>|none",
+  "cg": "cg <image>|none",
+  "cg_move": "cg_move",
+  "music": "music <file>|none",
+  "ambience": "ambience <file>|none",
+  "sound": "sound <file>",
+  "weather": "weather rain|snow|sakura|none",
+  "shake": "shake",
+  "flash": "flash",
+  "zoom": "zoom [<scale>]",
+  "textbox": "textbox adv|nvl",
+};
 
 /// Parses `.cerita` scripts (spec §2) into [ScriptFile]s. Problems go to [diagnostics]; parsing carries on
 /// after each one so every problem in a file is reported.
@@ -91,7 +159,14 @@ class ScriptParser {
     return script;
   }
 
-  void _error(SourceSpan span, String message) => diagnostics.error(span, message);
+  void _error(SourceSpan span, String message, {String? suggestion}) =>
+      diagnostics.error(span, ScriptChecks.syntax, message, suggestion: suggestion);
+
+  /// "Unknown $what '$value'. Use a, b or c", or the closest of [allowed] when one is close.
+  void _unknown(SourceSpan span, String what, String value, Iterable<String> allowed) {
+    final closest = closestName(value, allowed);
+    _error(span, "Unknown $what '$value'${closest == null ? ". Use ${_or(allowed)}" : ""}", suggestion: closest);
+  }
 
   /* Statements */
 
@@ -110,15 +185,23 @@ class ScriptParser {
     if (tokens == null || tokens.isEmpty) return;
     final head = tokens.first;
     if (head is! _Word) {
-      _error(span, "A statement starts with a keyword or a speaker");
+      _error(span, "A statement starts with a keyword, like choice, or a speaker, like nora");
       return;
     }
     final word = head.text;
-    final st = _Statement(this, span, tokens.skip(1), repeatable: word == "custom" ? const {"sample"} : const {});
+    final speaker = _forms.containsKey(word) ? null : _speakerPattern.firstMatch(word)?.group(1);
+    final st = _Statement(
+      this,
+      span,
+      tokens.skip(1),
+      name: speaker == null ? word : "$speaker's line",
+      form: _forms[word],
+      repeatable: word == "custom" ? const {"sample"} : const {},
+    );
 
     if (word == "@conversation") return _conversationHeader(st, script);
     if (word == "@scene") return _sceneHeader(st);
-    if (word.startsWith("@")) return _error(span, "Unknown directive '$word'");
+    if (word.startsWith("@")) return _unknown(span, "directive", word, const ["@conversation", "@scene"]);
 
     final conversation = _conversation;
     if (conversation == null) return _error(span, "Statements must come after an @conversation line");
@@ -221,17 +304,17 @@ class ScriptParser {
     final day = st.take("day");
     if (day != null) {
       scene.day = int.tryParse(day);
-      if (scene.day == null) _error(st.span, "day must be a whole number, not '$day'");
+      if (scene.day == null) _error(st.span, "@scene day= must be a whole number, not '$day'");
     }
     for (final (set, name) in [
       (scene.ring != null, "ring"),
       (hangUp != null, "hangup"),
       (scene.stay != null, "stay"),
     ]) {
-      if (set && mode != "CALL") _error(st.span, "$name is only for CALL scenes");
+      if (set && mode != "CALL") _error(st.span, "@scene $name= is only for CALL scenes, not $mode");
     }
     if (hangUp != null && scene.stay != null) {
-      _error(st.span, "stay is for a call that can't be hung up, so not with hangup");
+      _error(st.span, "@scene stay= is for a call that can't be hung up, so it doesn't go with hangup=");
     }
     st.finish(allowCondition: false);
     conversation.scene = scene;
@@ -288,9 +371,9 @@ class ScriptParser {
     final silent = st.flag("silent");
     final variable = st.next();
     if (variable == "silent") {
-      _error(st.span, "`silent` is a keyword here, name the variable differently");
+      _error(st.span, "`silent` is a keyword on choice, so it can't be the variable. Name the variable differently");
     } else if (variable != null && !variablePattern.hasMatch(variable)) {
-      _error(st.span, "Invalid variable name '$variable'");
+      _error(st.span, "Invalid variable name '$variable'. $_variableRule");
     }
     return ChoiceItem(st.span, variable)
       ..by = st.profile("by")
@@ -301,7 +384,7 @@ class ScriptParser {
   ItemNode? _evidenceItem(_Statement st) {
     final variable = st.next();
     if (variable != null && !variablePattern.hasMatch(variable)) {
-      _error(st.span, "Invalid variable name '$variable'");
+      _error(st.span, "Invalid variable name '$variable'. $_variableRule");
     }
     final item = EvidenceItem(st.span, variable)
       ..by = st.profile("by")
@@ -309,7 +392,9 @@ class ScriptParser {
     final retries = st.take("retries");
     if (retries != null) {
       item.retries = int.tryParse(retries);
-      if (item.retries == null || item.retries! < 0) _error(st.span, "retries must be a whole number, not '$retries'");
+      if (item.retries == null || item.retries! < 0) {
+        _error(st.span, "evidence retries= must be a whole number from 0, not '$retries'");
+      }
     }
     return item;
   }
@@ -331,17 +416,20 @@ class ScriptParser {
     final defaults = st.takeAll("default");
     final samples = st.takeAll("sample");
     if (variable == null && (defaults.isNotEmpty || samples.isNotEmpty)) {
-      _error(st.span, "A custom step without a variable takes no default= or sample=");
+      _error(
+        st.span,
+        "custom without a variable takes no default= or sample=. Add a variable after the name to keep a result",
+      );
     }
-    if (defaults.length > 1) _error(st.span, "Duplicate attribute 'default'");
+    if (defaults.length > 1) _error(st.span, "Duplicate attribute 'default' on custom");
     if (defaults.isNotEmpty) item.defaultResult = defaults.first.literal;
     item.samples.addAll(samples.map((sample) => sample.literal));
     // `label=` and `[if]` are read after this, like on every statement.
     for (final attr in st.takeRest(except: const {"label"})) {
       if (attr.locale != null) {
-        _error(st.span, "A param takes no locale: ${attr.key}.${attr.locale}=");
+        _error(st.span, "A custom param takes no locale: write ${attr.key}= without .${attr.locale}");
       } else if (item.params.containsKey(attr.key)) {
-        _error(st.span, "Duplicate attribute '${attr.key}'");
+        _error(st.span, "Duplicate attribute '${attr.key}' on custom");
       } else {
         item.params[attr.key] = attr.literal;
       }
@@ -354,7 +442,9 @@ class ScriptParser {
     if (variable == null || !variablePattern.hasMatch(variable)) {
       _error(
         st.span,
-        variable == null ? "input needs a variable, e.g. input NAME" : "Invalid variable name '$variable'",
+        variable == null
+            ? "input needs a variable, e.g. input NAME"
+            : "Invalid variable name '$variable'. $_variableRule",
       );
       return null;
     }
@@ -368,11 +458,11 @@ class ScriptParser {
     var min = _inputLength(st, "min_length");
     var max = _inputLength(st, "max_length");
     if (length != null) {
-      if (min != null || max != null) _error(st.span, "Use length= or min_length= and max_length=, not both");
+      if (min != null || max != null) _error(st.span, "input takes length= or min_length= and max_length=, not both");
       min = max = length;
     }
     if (min != null && max != null && min > max) {
-      _error(st.span, "min_length ($min) is more than max_length ($max)");
+      _error(st.span, "input min_length=$min is more than max_length=$max");
     }
     return item
       ..minLength = min
@@ -385,7 +475,7 @@ class ScriptParser {
     if (raw == null) return null;
     final value = int.tryParse(raw);
     if (value == null || value < 1) {
-      _error(st.span, "$key must be a whole number from 1, not '$raw'");
+      _error(st.span, "input $key= must be a whole number from 1, not '$raw'");
       return null;
     }
     return value;
@@ -395,7 +485,12 @@ class ScriptParser {
     final raw = st.next();
     final duration = raw == null ? null : parseDuration(raw);
     if (duration == null) {
-      _error(st.span, raw == null ? "wait needs a duration, e.g. wait 1.5s" : "Invalid duration '$raw'");
+      _error(
+        st.span,
+        raw == null
+            ? "wait needs a duration, e.g. wait 1.5s"
+            : "Invalid wait duration '$raw'. Use e.g. 1500, 1500ms or 1.5s",
+      );
       return null;
     }
     return WaitItem(st.span, duration);
@@ -409,7 +504,9 @@ class ScriptParser {
       return null;
     }
     if (category == null || !EndingItem.categories.contains(category)) {
-      _error(st.span, "ending needs a category: ${EndingItem.categories.join(", ")}");
+      category == null
+          ? _error(st.span, "ending needs a category after its id: ${_or(EndingItem.categories)}")
+          : _unknown(st.span, "ending category", category, EndingItem.categories);
       return null;
     }
     return EndingItem(st.span, id, category);
@@ -418,18 +515,20 @@ class ScriptParser {
   ItemNode? _speakerLine(_Statement st, String word) {
     final match = _speakerPattern.firstMatch(word);
     if (match == null) {
-      _error(st.span, "Unknown statement '$word'");
+      _unknown(st.span, "statement", word, _forms.keys.where((keyword) => !keyword.startsWith("@")));
       return null;
     }
-    final item = LineItem(st.span, ProfileRef(match.group(1)!, match.group(2), st.span));
+    final item = LineItem(st.span, ProfileRef(match.group(1)!, match.group(2), st.span, startsLine: true));
     for (final position in _positions) {
       if (st.modifier(position)) {
-        if (item.position != null) _error(st.span, "A line has only one position");
+        if (item.position != null) _error(st.span, "A line has only one position: [${item.position}] or [$position]");
         item.position = position;
       }
     }
     item.offstage = st.modifier("offstage");
-    if (item.offstage && item.position != null) _error(st.span, "An [offstage] line has no position");
+    if (item.offstage && item.position != null) {
+      _error(st.span, "An [offstage] line has no position: remove [${item.position}] or [offstage]");
+    }
     item
       ..typingMs = st.duration("typing")
       ..sfx = st.take("sfx")
@@ -453,7 +552,7 @@ class ScriptParser {
       if (open < 0) break;
       final inner = text.substring(open + 1, text.length - 1).trim();
       if (inner == "default") {
-        if (option.isDefault) _error(span, "Duplicate [default]");
+        if (option.isDefault) _error(span, "An option has only one [default]");
         option.isDefault = true;
       } else if (inner == "once") {
         option.once = true;
@@ -472,7 +571,11 @@ class ScriptParser {
     if (text.isNotEmpty) {
       final parts = config.isMultiLocale ? _splitOptions(text) : [text];
       if (parts.length > config.locales.length) {
-        _error(span, "${parts.length} texts for ${config.locales.length} locales (${config.locales.join(" | ")})");
+        _error(
+          span,
+          "The option has ${parts.length} texts for ${config.locales.length} locales (${config.locales.join(" | ")}). "
+          r"Write a | that is part of the text as \|",
+        );
       }
       final localized = Localized(span);
       for (var i = 0; i < parts.length && i < config.locales.length; i++) {
@@ -574,7 +677,9 @@ class ScriptParser {
   void _bodyLine(String content, SourceSpan span) {
     final body = _body;
     if (identical(body, _discard)) return;
-    if (body == null) return _error(span, "Indented line outside a statement");
+    if (body == null) {
+      return _error(span, "Indented line outside a statement. Body lines go under the statement they belong to");
+    }
     if (body is BranchItem) return _routeLine(body, content, span);
     if (body is StageItem && !_effectLinePattern.hasMatch(content)) return _stageAction(body, content, span);
     final holder = body as TextHolder;
@@ -598,7 +703,7 @@ class ScriptParser {
         case MediaItem(isVoiceNote: true):
           holder.delivery = delivery;
         default:
-          _error(span, "delivery: only goes on spoken lines and voice notes");
+          _error(span, "delivery: only goes under spoken lines and voice notes, not under ${_describeHolder(holder)}");
       }
       return;
     }
@@ -608,7 +713,12 @@ class ScriptParser {
         holder.target = _target(content.substring(2).trim(), span, "->");
         return;
       }
-      if (holder is! OptionNode) return _error(span, "A target only goes under a choice option or in a branch");
+      if (holder is! OptionNode) {
+        return _error(
+          span,
+          "A -> target doesn't go under ${_describeHolder(holder)}. It goes under an option or outcome, or as its own -> statement",
+        );
+      }
       if (holder.target != null) return _error(span, "An option has only one target");
       holder.target = _target(content.substring(2).trim(), span, "->");
       return;
@@ -617,9 +727,11 @@ class ScriptParser {
       return _error(span, "value doesn't go under a custom outcome: the result is stored");
     }
     if (content.startsWith("value ") || content == "value") {
-      if (holder is! OptionNode) return _error(span, "value only goes under a choice option");
+      if (holder is! OptionNode) {
+        return _error(span, "value only goes under a choice option, not under ${_describeHolder(holder)}");
+      }
       final raw = content.substring(5).trim();
-      if (raw.isEmpty) return _error(span, "value needs a value");
+      if (raw.isEmpty) return _error(span, "value needs a value, e.g. value 3 or value \"yes\"");
       if (holder.hasValue) return _error(span, "An option has only one value");
       holder
         ..value = parseLiteral(raw)
@@ -631,28 +743,59 @@ class ScriptParser {
       holder.effects.add(effect);
       return;
     }
-    if (!_effectLinePattern.hasMatch(content)) _error(span, "Unknown line '$content'");
+    if (!_effectLinePattern.hasMatch(content)) {
+      _error(
+        span,
+        "Unknown line '$content' under ${_describeHolder(holder)}. A body line is text ('${config.sourceLocale}: …'), "
+        "an effect (+var, set var value) or, under an option, -> target",
+      );
+    }
   }
 
   void _textLine(TextHolder holder, RegExpMatch match, SourceSpan span) {
-    final (main, allowed) = _fields(holder);
-    if (allowed.isEmpty) return _error(span, "No text goes under this statement");
+    final (main, allowed) = fieldsOf(holder);
+    if (allowed.isEmpty) return _error(span, "No text goes under ${_describeHolder(holder)}");
     final field = match.group(1) ?? main;
     final locale = match.group(2)!;
     final value = unescapeText((match.group(3) ?? "").trim());
     // A custom step takes any label name next to its text (spec §2.2, CE-11).
     final label = holder is CustomItem && field != "tts";
-    if (!allowed.contains(field) && !label) return _error(span, "'$field' text doesn't go here");
-    if (!config.locales.contains(locale)) {
-      return _error(span, "Unknown locale '$locale'. The story's locales are ${config.locales.join(", ")}");
+    if (field == "tts" && !allowed.contains(field)) {
+      return _error(
+        span,
+        "tts text only goes under spoken lines and voice notes, not under ${_describeHolder(holder)}",
+      );
     }
-    if (value.isEmpty) return _error(span, "Empty text");
+    if (!allowed.contains(field) && !label) {
+      final closest = closestName(field, allowed);
+      return _error(
+        span,
+        closest != null
+            ? "'$field' text doesn't go under ${_describeHolder(holder)}"
+            : "'$field' text doesn't go under ${_describeHolder(holder)}. It takes ${_or([for (final name in allowed) name == main ? "'$locale: …'" : "'$name $locale: …'"])}",
+        suggestion: closest,
+      );
+    }
+    if (!config.locales.contains(locale)) {
+      return _error(
+        span,
+        "Unknown locale '$locale'. The story's locales are ${config.locales.join(", ")}",
+        suggestion: closestName(locale, config.locales),
+      );
+    }
+    if (value.isEmpty) return _error(span, "Empty '$locale' text. Write the text after '$locale:', or remove the line");
     final localized = holder.texts.putIfAbsent((label ? null : _jsonFields[field]) ?? field, () => Localized(span));
-    if (localized.values.containsKey(locale)) return _error(span, "Duplicate '$locale' text");
+    if (localized.values.containsKey(locale)) {
+      return _error(
+        span,
+        "Duplicate '$locale' text under ${_describeHolder(holder)}. Join the lines with \n for a line break",
+      );
+    }
     localized.set(locale, value, span);
   }
 
-  (String, Set<String>) _fields(TextHolder holder) => switch (holder) {
+  /// The text field a bare `<locale>:` line sets under [holder], and every field it takes.
+  static (String, Set<String>) fieldsOf(TextHolder holder) => switch (holder) {
     LineItem() => ("text", const {"text", "tts"}),
     MediaItem(isVoiceNote: true) => ("transcript", const {"title", "caption", "transcript", "tts"}),
     MediaItem() => ("caption", const {"title", "caption", "transcript"}),
@@ -665,7 +808,10 @@ class ScriptParser {
 
   void _routeLine(BranchItem branch, String content, SourceSpan span) {
     if (_effectLinePattern.hasMatch(content)) {
-      return _error(span, "Effects on a branch never run: the engine jumps without executing it");
+      return _error(
+        span,
+        "Effects on a branch never run: the engine jumps without executing it. Put them on a set before it",
+      );
     }
     final arrow = content.lastIndexOf("->");
     if (arrow < 0) return _error(span, "A branch route is 'if <condition> -> <target>' or '-> <target>'");
@@ -676,7 +822,9 @@ class ScriptParser {
       if (branch.fallback != null) return _error(span, "A branch has only one fallback");
       branch.fallback = ref;
     } else if (head.startsWith("if ")) {
-      if (branch.fallback != null) _error(span, "Routes after the fallback never run");
+      if (branch.fallback != null) {
+        _error(span, "Routes after the fallback never run. Move the '-> <target>' fallback last");
+      }
       branch.routes.add(BranchRoute(head.substring(3).trim(), ref, span));
     } else {
       _error(span, "A branch route is 'if <condition> -> <target>' or '-> <target>'");
@@ -692,7 +840,7 @@ class ScriptParser {
     }
     final name = (tokens.first as _Word).text;
     final errorsBefore = diagnostics.items.length;
-    final st = _Statement(this, span, tokens.skip(1));
+    final st = _Statement(this, span, tokens.skip(1), name: "stage $name", form: _actionForms[name]);
     final action = StageAction(name, span);
     final fields = action.fields;
 
@@ -712,8 +860,12 @@ class ScriptParser {
       final raw = required("a character");
       if (raw == null) return;
       final match = _speakerPattern.firstMatch(raw);
-      if (match == null) return _error(span, "Invalid character '$raw'");
-      if (idOnly && match.group(2) != null) _error(span, "$name takes a character without an expression");
+      if (match == null) {
+        return _error(span, "Invalid character '$raw' in stage $name. Use a character, or character:expression");
+      }
+      if (idOnly && match.group(2) != null) {
+        _error(span, "stage $name takes a character without an expression: write ${match.group(1)}");
+      }
       fields["profile"] = ProfileRef(match.group(1)!, match.group(2), span);
       action.idOnly = idOnly;
     }
@@ -721,11 +873,11 @@ class ScriptParser {
     void position({required bool isRequired}) {
       final value = st.next();
       if (value == null) {
-        if (isRequired) _error(span, "$name needs a position: ${_positions.join(", ")}");
+        if (isRequired) _error(span, "stage $name needs a position: ${_or(_positions)}");
       } else if (_positions.contains(value)) {
         fields["position"] = value;
       } else {
-        _error(span, "Unknown position '$value'. Use ${_positions.join(", ")}");
+        _unknown(span, "position", value, _positions);
       }
     }
 
@@ -734,7 +886,7 @@ class ScriptParser {
       if (raw == null) return null;
       final value = parseLiteral(raw);
       if (value is num) return value;
-      _error(span, "$key must be a number");
+      _error(span, "stage $name $key= must be a number, not '$raw'");
       return null;
     }
 
@@ -748,9 +900,7 @@ class ScriptParser {
       }
       final focus = st.take("focus");
       if (focus != null) {
-        _cgFocuses.contains(focus)
-            ? fields["focus"] = focus
-            : _error(span, "Unknown focus '$focus'. Use ${_cgFocuses.join(", ")}");
+        _cgFocuses.contains(focus) ? fields["focus"] = focus : _unknown(span, "focus", focus, _cgFocuses);
       }
     }
 
@@ -797,7 +947,7 @@ class ScriptParser {
       case "weather":
         final weather = required("rain, snow, sakura or none");
         if (weather != null && weather != "none" && !_weathers.contains(weather)) {
-          _error(span, "Unknown weather '$weather'. Use rain, snow, sakura or none");
+          _unknown(span, "weather", weather, [..._weathers, "none"]);
         }
         if (weather != null) fields["name"] = weather == "none" ? null : weather;
       case "shake":
@@ -814,15 +964,17 @@ class ScriptParser {
         }
         final focus = st.take("focus");
         if (focus != null) {
-          _positions.contains(focus) ? fields["focus"] = focus : _error(span, "Unknown focus '$focus'");
+          _positions.contains(focus) ? fields["focus"] = focus : _unknown(span, "zoom focus", focus, _positions);
         }
       case "textbox":
         final style = required("adv or nvl");
         if (style != null) {
-          _textboxStyles.contains(style) ? fields["style"] = style : _error(span, "textbox takes adv or nvl");
+          _textboxStyles.contains(style)
+              ? fields["style"] = style
+              : _unknown(span, "textbox style", style, _textboxStyles);
         }
       default:
-        return _error(span, "Unknown stage action '$name'");
+        return _unknown(span, "stage action", name, _actionForms.keys);
     }
     final transition = st.choose("transition", _transitions);
     if (transition != null) fields["transition"] = transition;
@@ -874,13 +1026,19 @@ class ScriptParser {
       if (!_checkVariable(single.group(2)!, span)) return null;
       return EffectNode(single.group(2)!, single.group(1) == "toggle" ? "toggle" : EffectNode.metaSet, span);
     }
-    if (_effectLinePattern.hasMatch(content)) _error(span, "Invalid effect '$content'");
+    if (_effectLinePattern.hasMatch(content)) {
+      _error(
+        span,
+        "Invalid effect '$content'. Effects are +var [n], -var [n], set var value, set var = expression, toggle var, "
+        "remember name and clue id",
+      );
+    }
     return null;
   }
 
   bool _checkVariable(String name, SourceSpan span) {
     if (variablePattern.hasMatch(name)) return true;
-    _error(span, "Invalid variable name '$name'");
+    _error(span, "Invalid variable name '$name'. $_variableRule");
     return false;
   }
 
@@ -927,7 +1085,7 @@ class ScriptParser {
       if (char == "[") {
         final close = _closingBracket(line, i);
         if (close < 0) {
-          _error(span, "Missing ']'");
+          _error(span, "Missing ']' to close a [modifier]");
           return null;
         }
         tokens.add(_Modifier(line.substring(i + 1, close).trim()));
@@ -958,7 +1116,7 @@ class ScriptParser {
             }
           }
           if (i >= line.length) {
-            _error(span, "Missing closing quote");
+            _error(span, "Missing closing quote: a \" opened on this line isn't closed");
             return null;
           }
           i++;
@@ -1056,16 +1214,34 @@ class _Modifier extends _Token {
 }
 
 /// The words, attributes and modifiers after a statement keyword. Handlers take what they understand, and
-/// [finish] reports whatever is left.
+/// [finish] reports whatever is left. What the handlers asked for is what the statement takes, so [finish] can
+/// suggest it in place of an unknown attribute or modifier.
 class _Statement {
   final ScriptParser parser;
   final SourceSpan span;
+
+  /// The statement as messages name it: `input`, `@scene`, `nora's line`, the stage action `show`.
+  final String name;
+
+  /// How the statement's own words are written, for an unexpected word: `input <VARIABLE>`.
+  final String? form;
   final List<String> _words = [];
   final List<_Attr> _attrs = [];
   final List<String> _modifiers = [];
 
+  /// Attributes the handlers asked for, with `.locale` when they take one.
+  final Set<String> _attributes = {};
+  final Set<String> _knownModifiers = {};
+
   /// [repeatable] attributes can be written more than once, like `sample=` on `custom`.
-  _Statement(this.parser, this.span, Iterable<_Token> tokens, {Set<String> repeatable = const {}}) {
+  _Statement(
+    this.parser,
+    this.span,
+    Iterable<_Token> tokens, {
+    required this.name,
+    this.form,
+    Set<String> repeatable = const {},
+  }) {
     for (final token in tokens) {
       switch (token) {
         case _Word():
@@ -1073,7 +1249,10 @@ class _Statement {
         case _Attr():
           if (!repeatable.contains(token.key) &&
               _attrs.any((attr) => attr.key == token.key && attr.locale == token.locale)) {
-            parser._error(span, "Duplicate attribute '${token.key}${token.locale == null ? "" : ".${token.locale}"}'");
+            parser._error(
+              span,
+              "Duplicate attribute '${token.key}${token.locale == null ? "" : ".${token.locale}"}' on $name",
+            );
           }
           _attrs.add(token);
         case _Modifier():
@@ -1086,22 +1265,27 @@ class _Statement {
 
   bool flag(String word) => _words.remove(word);
 
-  bool modifier(String text) => _modifiers.remove(text);
+  bool modifier(String text) {
+    _knownModifiers.add(text);
+    return _modifiers.remove(text);
+  }
 
   String? condition() {
+    _knownModifiers.add("if");
     final conditions = _modifiers.where((m) => m.startsWith("if ")).toList();
     if (conditions.isEmpty) return null;
-    if (conditions.length > 1) parser._error(span, "A statement has only one [if]");
+    if (conditions.length > 1) parser._error(span, "$name has only one [if]");
     _modifiers.removeWhere((m) => m.startsWith("if "));
     return conditions.first.substring(3).trim();
   }
 
   /// Every `key=` written, in order.
   List<_Attr> takeAll(String key) {
+    _attributes.add(key);
     final taken = _attrs.where((attr) => attr.key == key && attr.locale == null).toList();
     _attrs.removeWhere(taken.contains);
     for (final attr in taken.where((attr) => attr.value.isEmpty && !attr.quoted)) {
-      parser._error(span, "Empty ${attr.key}=");
+      parser._error(span, "Empty ${attr.key}= on $name. Give it a value or leave it out");
     }
     return taken;
   }
@@ -1114,19 +1298,27 @@ class _Statement {
   }
 
   String? take(String key) {
+    _attributes.add(key);
     final index = _attrs.indexWhere((attr) => attr.key == key && attr.locale == null);
     if (index < 0) return null;
     final value = _attrs.removeAt(index).value;
-    if (value.isEmpty) parser._error(span, "Empty $key=");
+    if (value.isEmpty) parser._error(span, "Empty $key= on $name. Give it a value or leave it out");
     return value;
   }
 
   Map<String, String> _takeLocales(String key) {
+    final locales = parser.config.locales;
+    _attributes.addAll([for (final locale in locales.skip(1)) "$key.$locale"]);
     final result = <String, String>{};
     for (final attr in _attrs.where((attr) => attr.key == key && attr.locale != null).toList()) {
       _attrs.remove(attr);
-      if (!parser.config.locales.contains(attr.locale)) {
-        parser._error(span, "Unknown locale '${attr.locale}' in $key.${attr.locale}=");
+      if (!locales.contains(attr.locale)) {
+        final closest = closestName(attr.locale!, locales);
+        parser._error(
+          span,
+          "Unknown locale '${attr.locale}' in $key.${attr.locale}=. The story's locales are ${locales.join(", ")}",
+          suggestion: closest == null ? null : "$key.$closest",
+        );
       }
       result[attr.locale!] = attr.value;
     }
@@ -1148,7 +1340,7 @@ class _Statement {
   String? choose(String key, Set<String> allowed) {
     final value = take(key);
     if (value != null && !allowed.contains(value)) {
-      parser._error(span, "Unknown $key '$value'. Use ${allowed.join(", ")}");
+      parser._unknown(span, key, value, allowed);
       return null;
     }
     return value;
@@ -1158,7 +1350,7 @@ class _Statement {
     final raw = take(key);
     if (raw == null) return null;
     final value = parseDuration(raw);
-    if (value == null) parser._error(span, "Invalid duration $key=$raw. Use e.g. 1500, 1500ms or 1.5s");
+    if (value == null) parser._error(span, "Invalid duration $key=$raw on $name. Use e.g. 1500, 1500ms or 1.5s");
     return value;
   }
 
@@ -1167,22 +1359,68 @@ class _Statement {
     if (raw == null) return null;
     final match = _speakerPattern.firstMatch(raw);
     if (match == null) {
-      parser._error(span, "Invalid speaker $key=$raw");
+      parser._error(span, "Invalid speaker $key=$raw on $name. Use a character, or character:expression");
       return null;
     }
     return ProfileRef(match.group(1)!, match.group(2), span);
   }
 
   void finish({bool allowCondition = true}) {
-    if (!allowCondition && condition() != null) parser._error(span, "[if] doesn't go on this line");
+    if (!allowCondition) {
+      _knownModifiers.remove("if");
+      if (_modifiers.any((m) => m.startsWith("if "))) {
+        _modifiers.removeWhere((m) => m.startsWith("if "));
+        parser._error(span, "[if] doesn't go on $name");
+      }
+    }
+    final attributes = _attributes.toList()..sort();
     for (final attr in _attrs) {
-      parser._error(span, "Unknown attribute '${attr.key}${attr.locale == null ? "" : ".${attr.locale}"}'");
+      final written = "${attr.key}${attr.locale == null ? "" : ".${attr.locale}"}";
+      final closest = closestName(written, attributes);
+      parser._error(
+        span,
+        closest != null
+            ? "$name has no attribute '$written'"
+            : attributes.isEmpty
+            ? "$name takes no attributes, so '$written=' doesn't go here"
+            : "$name has no attribute '$written'. It takes ${_or(attributes.map((key) => "$key="))}",
+        suggestion: closest,
+      );
+    }
+    // Words after a speaker are usually its text, written on the same line: one problem for all of them.
+    if (name.endsWith("'s line") && _words.isNotEmpty) {
+      parser._error(
+        span,
+        "Unexpected '${_words.join(" ")}' after the speaker. Text goes on its own line under it, "
+        "e.g. '  ${parser.config.sourceLocale}: …'",
+      );
+      _words.clear();
     }
     for (final word in _words) {
-      parser._error(span, "Unexpected '$word'");
+      parser._error(
+        span,
+        form != null
+            ? "Unexpected '$word' on $name. It is written $form, with attributes as key=value"
+            : "Unexpected '$word' on $name. Attributes are written key=value",
+      );
     }
+    final modifiers = _knownModifiers.toList()..sort();
     for (final modifier in _modifiers) {
-      parser._error(span, "Unknown modifier '[$modifier]'");
+      final closest = closestName(modifier, modifiers);
+      parser._error(
+        span,
+        closest != null || modifiers.isEmpty
+            ? "$name has no modifier '[$modifier]'"
+            : "$name has no modifier '[$modifier]'. It takes ${_or(modifiers.map((m) => m == "if" ? "[if …]" : "[$m]"))}",
+        suggestion: closest == null ? null : "[$closest]",
+      );
     }
   }
+}
+
+/// "a, b or c".
+String _or(Iterable<String> words) {
+  final list = words.toList();
+  if (list.length < 2) return list.join();
+  return "${list.sublist(0, list.length - 1).join(", ")} or ${list.last}";
 }

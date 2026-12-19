@@ -65,28 +65,28 @@ void main() {
   test('reports script and engine problems together, each at its script line', () async {
     expect(await _lint(story({"a.cerita": _broken}, config: _bilingual, profiles: _cast, assets: _assets)), [
       // Script checks.
-      "a.cerita:1: warning: Missing 'en' text",
+      "a.cerita:1: warning: @conversation's chapter has no 'en' text. Add chapter.en=…",
       // From cerita_core's StoryLinter, run on the compiled story.
       "a.cerita:2: error: Missing music file 'music/missing.mp3'",
       "a.cerita:4: error: Unknown expression 'smirk' for 'nora'. Known: open, smile, sad",
       "a.cerita:4: warning: Variable 'NAME' is read but never set",
       "a.cerita:8: error: Unknown memory variable 'meta.lol'. Use meta.ending.<ending_id> or meta.flag.<name>",
-      "a.cerita:8: warning: Fact 'meta.flag.saw_boat' is read but never remembered with meta_set",
-      "a.cerita:8: warning: No ENDING has ending_id 'end_x' (read as 'meta.ending.end_x')",
+      "a.cerita:8: warning: Fact 'meta.flag.saw_boat' is read but never remembered with a remember line",
+      "a.cerita:8: warning: No ending has the id 'end_x' (read as 'meta.ending.end_x')",
       "a.cerita:12: error: Bad expression: Unexpected end of 'trust >='",
       "a.cerita:12: warning: Variable 'trust' is read but never set",
-      "a.cerita:17: warning: Missing 'en' text",
+      "a.cerita:17: warning: The choice's prompt has no 'en' text. Add 'en: …' under it",
       "a.cerita:19: error: Target 'cafe' doesn't exist",
       "a.cerita:20: warning: Variable 'trsut' is read but never set",
-      "a.cerita:21: error: Target 'home#nowhere' has no item with id 'nowhere'",
-      "a.cerita:26: error: CHAT scene without a channel_id",
+      "a.cerita:21: error: Target 'home#nowhere' has no statement with label=nowhere",
+      "a.cerita:26: error: @scene CHAT needs channel=, a thread id from channels.yaml",
       "a.cerita:27: warning: Variable 'unused' is set but never read",
-      "a.cerita:28: warning: Unknown text tag '{shaek}'",
-      "a.cerita:32: warning: Never reached: it follows a JUMP or RETURN",
+      "a.cerita:28: warning: Unknown text tag '{shaek}'. Did you mean '{shake}'?",
+      "a.cerita:32: warning: Never reached: it follows a ->, return or branch with a fallback. Give it a label= to jump to, or remove it",
       "a.cerita:36: warning: No target leads to this conversation",
       "a.cerita:37: error: Clue 'boat' isn't declared: add it to clues.yaml",
       "a.cerita:37: warning: Variable 'clue_boat' is set but never read",
-      "a.cerita:41: error: Duplicate id 'start'",
+      "a.cerita:41: error: Duplicate label=start: another statement in this conversation has it. Rename one",
       "profiles.yaml:5: warning: Expression 'nora:smile' is never used",
       "profiles.yaml:6: error: Missing sprite file 'sprites/nora_sad.png'",
       "profiles.yaml:6: warning: Expression 'nora:sad' is never used",
@@ -144,7 +144,7 @@ ending e GOOD
       "a.cerita:9: error: Bad expression: Unknown function 'rnd' in 'rnd(1)'",
       "a.cerita:9: warning: Variable 'x' is set but never read",
       "a.cerita:12: error: Clue 'phantom' isn't declared in clues.yaml (used as 'clue_phantom')",
-      "clues.yaml:3: warning: Missing 'en' text",
+      "clues.yaml:3: warning: The title of clue 'boat' in clues.yaml has no 'en' text. Add en: to it",
       "clues.yaml:4: error: Missing clue image file 'media/clue_boat.png'",
       "clues.yaml:5: warning: Clue 'log' is never awarded: no effect sets 'clue_log'",
     ]);
@@ -176,7 +176,7 @@ ending e GOOD
       "a.cerita:7: error: Clue 'pier' isn't declared in clues.yaml",
       "a.cerita:8: error: An evidence answer has no text: the player presents the clue",
       "a.cerita:9: error: value doesn't go under an evidence answer: the presented clue's id is stored",
-      "a.cerita:10: error: Evidence question without responses",
+      "a.cerita:10: error: An evidence question needs at least one '? <clue>' answer",
       "a.cerita:10: error: No clue with a response can be found before this evidence question",
       "a.cerita:13: error: Invalid clue id 'bad-id': use letters, digits and _",
       "a.cerita:14: error: Clue 'boat' isn't declared: add it to clues.yaml",
@@ -191,8 +191,12 @@ ending e GOOD
       profiles: _noCast,
       assets: _assets,
     );
-    expect(await _lint(project), ["a.cerita:3: warning: Missing 'en' text"]);
-    expect(await _lint(project, release: true), ["a.cerita:3: error: Missing 'en' text"]);
+    expect(await _lint(project), [
+      "a.cerita:3: warning: The title of the ending 'end' has no 'en' text. Add 'en: …' under it",
+    ]);
+    expect(await _lint(project, release: true), [
+      "a.cerita:3: error: The title of the ending 'end' has no 'en' text. Add 'en: …' under it",
+    ]);
   });
 
   test('a voice clip can ship per locale instead of shared (CE-01)', () async {
@@ -266,17 +270,17 @@ ending end GOOD
       "a.cerita:1: error: Statements must come after an @conversation line",
       "a.cerita:4: error: @scene needs a mode: VN, CHAT or CALL",
       "a.cerita:5: error: Missing text: a line needs text, e.g. '  en: ...'",
-      "a.cerita:5: error: Unknown attribute 'mood'",
-      "a.cerita:5: error: Unknown modifier '[up]'",
+      "a.cerita:5: error: nora's line has no attribute 'mood'. It takes label=, sfx=, typing= or voice=",
+      "a.cerita:5: error: nora's line has no modifier '[up]'. It takes [center], [far_left], [far_right], [if …], [left], [offstage] or [right]",
       "a.cerita:6: error: Unknown locale 'fr'. The story's locales are en",
-      "a.cerita:7: error: Unknown line '+'",
+      "a.cerita:7: error: Unknown line '+' under nora's line. A body line is text ('en: …'), an effect (+var, set var value) or, under an option, -> target",
       "a.cerita:8: error: An option must follow a choice or another option",
       "a.cerita:9: error: media needs a file name",
       "a.cerita:11: error: show needs a character",
-      "a.cerita:12: error: Unknown stage action 'spin'",
-      "a.cerita:13: error: Unknown position 'middle'. Use far_left, left, center, right, far_right",
+      "a.cerita:12: error: Unknown stage action 'spin'. Use show, hide, clear, page, move, background, cg, cg_move, music, ambience, sound, weather, shake, flash, zoom or textbox",
+      "a.cerita:13: error: Unknown position 'middle'. Use far_left, left, center, right or far_right",
       "a.cerita:14: error: Invalid target 'nowhere#'. Use day2, #label or day2#label",
-      "a.cerita:17: error: A target only goes under a choice option or in a branch",
+      "a.cerita:17: error: A -> target doesn't go under ending. It goes under an option or outcome, or as its own -> statement",
       "profiles.yaml:5: warning: Expression 'nora:smile' is never used",
     ]);
   });
@@ -290,7 +294,7 @@ ending end GOOD
     );
     expect(result.diagnostics.sorted().map((d) => d.format()), [
       "a.cerita:3: error: cg none has nothing to unlock",
-      "a.cerita:4: error: Unknown focus 'up'. Use center, left, right, top, bottom, top_left, top_right, bottom_left, bottom_right",
+      "a.cerita:4: error: Unknown focus 'up'. Use center, left, right, top, bottom, top_left, top_right, bottom_left or bottom_right",
       "a.cerita:4: error: zoom must be 1 or more: below 1 the CG no longer fills the screen",
       "a.cerita:5: error: cg_move needs zoom= or focus=, e.g. cg_move zoom=1.3 focus=top duration=8s",
     ]);
@@ -308,7 +312,7 @@ ending end GOOD
     const valid = "@conversation index\nstage\n  cg b.png unlock=b title=Badai\n";
     expect(
       await _lint(story({"a.cerita": valid}, config: _bilingual)),
-      contains("a.cerita:3: warning: Missing 'en' text"),
+      contains("a.cerita:3: warning: Stage cg's title has no 'en' text. Add title.en=…"),
     );
   });
 

@@ -407,7 +407,7 @@ void lintTests() {
     final issues = await _lint(_story(step));
     expect(issues, [
       "warning index.json #2 labels.hint  Unknown text tag '{wobble}'",
-      "warning index.json #2 fallback.reply  Unknown text tag '{shaek}'",
+      "warning index.json #2 fallback.reply  Unknown text tag '{shaek}'. Did you mean '{shake}'?",
       "warning index.json #2 labels.hint  Variable 'HINT' is read but never set",
       "warning index.json #2 fallback.reply  Variable 'MOOD' is read but never set",
     ]);

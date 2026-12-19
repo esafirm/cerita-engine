@@ -1765,3 +1765,40 @@ The agent guide moves from Must to Could (10.6).
   first-attempt failures that clearer messages and suggestions don't fix.
 - **New target:** both agents pass all 10 tasks within one fix round, and first attempts stay at 9 of 10 or
   better.
+
+## CE-12 design
+
+*2026-12-19. [Authoring tools §1.5](../specs/authoring-tools.md), [authoring toolkit §3.1 and §3.5](../specs/authoring-toolkit.md).*
+
+- **Check names are coarse.** There are 20 core checks and 8 script checks, one per kind of problem, not one per
+  message. An agent or a script filters by kind ("every `target` problem"), and a name per message would change
+  each time a message is reworded, which breaks the promise that names stay stable.
+- **The suggestion is part of the message and also its own field.** The text output needs it in the sentence, and
+  `--json` keeps it apart so a script can apply it without parsing English.
+- **A name is close when at most a third of its letters differ** (at least one), counting swapped neighbours as
+  one edit and a case-only difference as one. A tie goes to the alphabetically first name. Anything further is no
+  suggestion, since a far guess is worse than none (D5).
+- **The core keeps its engine words and `cerita_tools` rewords them per check.** `StoryLinter` also checks JSON
+  stories, where `meta_set`, `default_result` and `JUMP` are the right words. The tools change those to script
+  words (`remember`, `default=`, `->`) by check name, so script authors never see JSON terms.
+- **The story map is `lookup --list conversations`.** 10.5 asks for conversations in story order with chapter,
+  title and where each leads, which is that list. A second command would print the same thing. On Seawall it is
+  one line per conversation, 74 in all.
+
+## CE-12 build
+
+*2026-12-19. Calls made while building v1.*
+
+- **The message test goes per check, not per message.** `messages_test.dart` has an example for every check name,
+  with its exact message, and fails when a check has none. Going per message would mean listing every message
+  template, and most are built from parts. Two checks have no example because a script can't cause them: `load`
+  (the compiler only writes JSON that loads) and `choice` (the parser needs options). The core tests cover both.
+- **A mistyped keyword is a `character` problem.** `chioce` on its own line reads as a speaker, so it is reported
+  as "Unknown character or statement 'chioce'. Did you mean 'choice'?" when no speaker is close.
+- **lookup counts `+x` as a set, not a read.** It does read the old value, but an author asking "who reads
+  `trust`?" means conditions and text.
+- **A channel member isn't a use of the speaker's default expression.** A spoken line with no `:expression` shows
+  the first expression and counts as its use. A member only names the speaker.
+- **lookup works on a story with errors.** It reads the parsed scripts, not the compiled story, so an agent can
+  look up names while lint still reports problems.
+- **Fixed a stray table row at the top of `specs/authoring-tools.md`.** A §6.1 row had ended up above the title.

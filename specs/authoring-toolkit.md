@@ -13,10 +13,12 @@ both share one set of story checks (§3.1).
 
 ```bash
 dart run cerita_tools compile <story> [out] [--check]
-dart run cerita_tools lint <story> [--release] [--assets <dir>]
+dart run cerita_tools lint <story> [--release] [--assets <dir>] [--json]
 dart run cerita_tools stats <story> [--locale <code>] [--wpm <n>] [--json]
 dart run cerita_tools tts-manifest <story> [--out <file>]
 dart run cerita_tools assets <story> [--assets <dir>] [--json]
+dart run cerita_tools lookup <story> <name> [--json]
+dart run cerita_tools lookup <story> --list <kind> [--json]
 ```
 
 `<story>` is a story folder (§1). The fixture in `packages/cerita_tools/test/fixtures/wrong_number/` is the
@@ -404,8 +406,8 @@ when a script names a speaker or expression that doesn't exist. Every other prob
 Reports every problem with its script file and line, then a summary, and exits with `1` if there are errors:
 
 ```text
-story/day3.cerita:14: error: Target 'd3_boot' doesn't exist
-story/day3.cerita:9: warning: Missing 'en' text
+story/day3.cerita:9: warning: The input's default has no 'en' text. Add default.en=…
+story/day3.cerita:14: error: Target 'd3_boot' doesn't exist. Did you mean 'd3_boat'?
 2 problems (1 error, 1 warning)
 ```
 
@@ -443,6 +445,79 @@ It checks in two layers and reports both together:
 - Custom step names are checked against `custom_steps` in `cerita.yaml`. With none listed, every `custom` step is an
   error. The CLI can't see the app's code, so this list is how the story says what the app registers. The developer
   Check in the app checks the registered names instead (authoring tools §4).
+
+#### Messages (CE-12)
+
+Lint is how an agent learns what it got wrong, so every message follows three rules:
+
+1. **It names what is wrong, not only the line.** The statement, and the attribute, option or value when the line
+   has more than one: "The input's default has no 'en' text", "input has no attribute 'defualt'". An option is
+   named by its source text. When a line can only be wrong in one way (`-> d3_boot`), naming the value is enough.
+2. **It gives the usual fix in script syntax, when there is one:** "Add default.en=…", "Mark the option
+   [silent]". Never a fix the tools aren't sure of (PRD D5).
+3. **One sentence for the problem and one for the fix, at most**, plus the suggestion.
+
+Story checks come from cerita_core, whose messages use JSON names. Where the script writes it differently, lint
+says it the script way: `channel=` for `channel_id`, `label=` for an item `id`, `remember` for `meta_set`, `->` and
+`return` for `JUMP` and `RETURN`, `default=` and `sample=` for `default_result` and `samples`, `clues.yaml` for
+`clues.json`.
+
+A problem about a name that doesn't exist suggests the closest existing one, as the story checks do
+([authoring tools §1.5](authoring-tools.md#15-check-names-and-suggestions-ce-12)): speakers, expressions, statement
+keywords, attributes of the statement, modifiers, stage actions, positions, CG focuses, transitions, weathers,
+keyboards, text fields of the statement and locales. A mistyped keyword that looks like a speaker, such as `chioce`,
+is suggested against the keywords too.
+
+`messages_test.dart` holds an example script for every check below, with the exact message it gives, so every
+check has its messages reviewed against these rules. A check name that no example produces fails the test.
+
+#### Check names
+
+Each problem names its check. Story checks keep cerita_core's names
+([authoring tools §1.5](authoring-tools.md#15-check-names-and-suggestions-ce-12)). Script checks add these:
+
+| Check | Problems |
+| :--- | :--- |
+| `syntax` | Anything in a script that doesn't parse, as listed under "Syntax" above |
+| `config` | `cerita.yaml` |
+| `yaml` | `profiles.yaml`, `channels.yaml` and `clues.yaml` that don't parse or have an unknown or bad field |
+| `character` | An unknown speaker or expression in a script (shared with the story check) |
+| `unused-cast` | A character or expression no script uses |
+| `translation` | A missing translation |
+| `structure` | No scripts, no `index` conversation, two conversations with one key |
+| `silent-variable` | `silent` read as a variable |
+| `clue` | A `clue` or `evidence` in a story without `clues.yaml` (shared with the story check) |
+| `asset-folder` | Asset checks skipped, or the asset folder missing |
+
+Names are stable from one version to the next, like the story checks'.
+
+#### `--json`
+
+`lint --json` prints the same problems as JSON to stdout, in the same order, with the same exit code and `--release`
+rule:
+
+```json
+{
+  "problems": [
+    {
+      "file": "story/day3.cerita",
+      "line": 14,
+      "severity": "error",
+      "check": "target",
+      "message": "Target 'd3_boot' doesn't exist. Did you mean 'd3_boat'?",
+      "suggestion": "d3_boat"
+    }
+  ],
+  "errors": 1,
+  "warnings": 0,
+  "notes": 0
+}
+```
+
+- `file` is the path as the text output prints it. `file` and `line` are left out for a problem with no place,
+  like a missing `index` conversation. `suggestion` is left out when there is none.
+- `severity` is `error`, `warning` or `note`. With `--release` a warning is reported as an error, as in the text.
+- Keys are snake_case and empty fields are left out, as in `coverage --json`.
 
 ### 3.2 `stats`
 
@@ -539,6 +614,62 @@ speaker lines with `voice=` and `media AUDIO` voice notes.
 - `tts_text` and `delivery` are left out when the script doesn't set them.
 - Warnings go to stderr: a voice note without a speaker, a locale without text, and one clip used for lines with
   different text.
+
+### 3.5 `lookup` (CE-12)
+
+Answers where a name is defined and what uses it, from the scripts as lint reads them, so an agent asks instead of
+searching text. A text search for `ask` matches every line with the word, and can't tell `#ask` in one
+conversation from `#ask` in another.
+
+```bash
+dart run cerita_tools lookup <story> d3_pier          # a conversation, speaker, variable or clue
+dart run cerita_tools lookup <story> '#ask'           # the label ask in every conversation
+dart run cerita_tools lookup <story> d3_pier#ask      # one label
+dart run cerita_tools lookup <story> bima:irritated   # one expression
+dart run cerita_tools lookup <story> --list conversations
+```
+
+```text
+conversation d3_pier  story/30_day3.cerita:120
+  chapter   Hari 3 | Day 3
+  title     Di dermaga | At the pier
+  labels    ask story/30_day3.cerita:141, leave story/30_day3.cerita:160
+  leads to  d3_boat, ending_lost
+  used by
+    story/20_day2.cerita:300  jump    d3_pier
+    story/30_day3.cerita:98   option  d3_pier#ask
+```
+
+A plain name is looked up as every kind it could be, and each kind that has it is reported: a conversation, a
+speaker, a variable and a clue can share a name. `clue_<id>` is the clue `<id>`, and `meta.flag.<name>` the fact
+`remember <name>` sets.
+
+| Kind | Defined at | Uses, with their role |
+| :--- | :--- | :--- |
+| Conversation | `@conversation`, with its chapter, title, labels and the conversations it leads to | Every target that leads to it: `jump`, `call`, `option`, `answer` (evidence), `outcome` (custom), `branch`, `hangup` |
+| Label | The statement with `label=` | Targets to it, with the same roles |
+| Speaker | `profiles.yaml`, with its name and expressions | `line`, `by` (`by=`), `show`, `hide`, `move`, `member` and `owner` (`channels.yaml`) |
+| Expression | Its line in `profiles.yaml` | Lines and `show` actions with it. A speaker without an expression uses the first, as lint counts it |
+| Variable | Nowhere: variables aren't declared | `set` (an effect, or the variable of a `choice`, `evidence`, `input` or `custom`) and `read` (a condition, an `expr`, a branch route, `{{VAR}}` in text) |
+| Clue | `clues.yaml`, with its title | `award` (`clue <id>`), `answer` (an evidence answer) and `read` (`clue_<id>` in a condition) |
+
+`--list <kind>` lists every name of one kind: `conversations`, `labels`, `speakers`, `variables` or `clues`.
+
+- **`--list conversations` is the story map** (PRD 10.5): each conversation in script order (files by path,
+  conversations as written) with its file and line, chapter, title and where it leads. Seawall's files are numbered
+  by day, so that is story order.
+- `labels` lists `conv#label` with the label's line, `speakers` each speaker with its expressions, `variables` each
+  variable with how often it is set and read, and `clues` each clue with its title.
+
+`--json` prints `{"query": ..., "results": [...]}`, or `{"list": ..., "results": [...]}` for `--list`. Each result
+has `kind`, `name`, `file` and `line` (left out for a variable), its kind's details and `uses`, each with `file`,
+`line`, `role` and, for a target, `target` as written. Localized text is an object of locale to text. Keys are
+snake_case, as in `lint --json`.
+
+A name that isn't found exits with `1` and says so on stderr, with the closest name of any kind when one is close:
+"No conversation, label, speaker, variable or clue named 'd3_boot'. Did you mean 'd3_boat'?". With `--json` the
+result list is empty and `suggestion` holds the name. Lookup works on a story with script errors: what parsed is
+answered, so an agent can look names up while fixing lint.
 
 ---
 

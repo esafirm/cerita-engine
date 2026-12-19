@@ -44,10 +44,10 @@ void hangUpTests() {
       }),
     ).diagnostics.sorted().map((d) => d.format());
     expect(errors, [
-      "a.cerita:2: error: hangup is only for CALL scenes",
-      "a.cerita:2: error: stay is for a call that can't be hung up, so not with hangup",
-      "a.cerita:2: error: stay is only for CALL scenes",
-      "a.cerita:6: error: stay is for a call that can't be hung up, so not with hangup",
+      "a.cerita:2: error: @scene hangup= is only for CALL scenes, not VN",
+      "a.cerita:2: error: @scene stay= is for a call that can't be hung up, so it doesn't go with hangup=",
+      "a.cerita:2: error: @scene stay= is only for CALL scenes, not VN",
+      "a.cerita:6: error: @scene stay= is for a call that can't be hung up, so it doesn't go with hangup=",
     ]);
   });
 

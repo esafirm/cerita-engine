@@ -40,7 +40,10 @@ class ProfileRef {
   final String? expression;
   final SourceSpan span;
 
-  const ProfileRef(this.speaker, this.expression, this.span);
+  /// The speaker that starts a line, not a `by=` or a stage action. A mistyped statement keyword lands here.
+  final bool startsLine;
+
+  const ProfileRef(this.speaker, this.expression, this.span, {this.startsLine = false});
 
   bool get isPlayer => speaker == player;
 

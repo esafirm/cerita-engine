@@ -1,3 +1,4 @@
+import 'package:cerita_core/cerita_core.dart' show closestName;
 import 'package:yaml/yaml.dart';
 
 import 'diagnostics.dart';
@@ -12,7 +13,11 @@ YamlNode? parseYaml(String file, String source, Diagnostics diagnostics) {
   try {
     return loadYamlNode(source, sourceUrl: Uri.file(file));
   } on YamlException catch (e) {
-    diagnostics.error(SourceSpan(file, (e.span?.start.line ?? 0) + 1), "Invalid YAML: ${e.message}");
+    diagnostics.error(
+      SourceSpan(file, (e.span?.start.line ?? 0) + 1),
+      file == StoryConfig.fileName ? ScriptChecks.config : ScriptChecks.yaml,
+      "Invalid YAML: ${e.message}",
+    );
     return null;
   }
 }
@@ -70,7 +75,14 @@ class StoryConfig {
       final result = Localized(span);
       node.nodes.forEach((key, value) {
         final locale = (key as YamlNode).value.toString();
-        if (!locales.contains(locale)) diagnostics.error(yamlSpan(file, key), "Unknown locale '$locale' in $what");
+        if (!locales.contains(locale)) {
+          diagnostics.error(
+            yamlSpan(file, key),
+            ScriptChecks.yaml,
+            "Unknown locale '$locale' in $what",
+            suggestion: closestName(locale, locales),
+          );
+        }
         if (value.value == null) return;
         final text = value.value.toString();
         if (text.trim().isEmpty) return;
@@ -79,7 +91,7 @@ class StoryConfig {
       return result.values.isEmpty ? null : result;
     }
     if (node is YamlList) {
-      diagnostics.error(span, "Expected text for $what");
+      diagnostics.error(span, ScriptChecks.yaml, "Expected text for $what");
       return null;
     }
     final text = node.value.toString();
@@ -90,26 +102,33 @@ class StoryConfig {
   static StoryConfig parse(String? source, Diagnostics diagnostics) {
     const file = fileName;
     if (source == null) {
-      diagnostics.error(null, "Missing $fileName in the story folder");
+      diagnostics.error(null, ScriptChecks.config, "Missing $fileName in the story folder");
       return const StoryConfig();
     }
     final root = parseYaml(file, source, diagnostics);
     if (root == null || root.value == null) return const StoryConfig();
     if (root is! YamlMap) {
-      diagnostics.error(yamlSpan(file, root), "$fileName must be a map");
+      diagnostics.error(yamlSpan(file, root), ScriptChecks.config, "$fileName must be a map");
       return const StoryConfig();
     }
 
     const known = {"source_locale", "locales", "out", "assets", "asset_prefix", "stats", "custom_steps"};
     for (final key in root.nodes.keys.cast<YamlNode>()) {
-      if (!known.contains(key.value)) diagnostics.error(yamlSpan(file, key), "Unknown setting '${key.value}'");
+      if (!known.contains(key.value)) {
+        diagnostics.error(
+          yamlSpan(file, key),
+          ScriptChecks.config,
+          "Unknown setting '${key.value}'",
+          suggestion: closestName("${key.value}", known),
+        );
+      }
     }
 
     String? string(String key) {
       final node = root.nodes[key];
       if (node == null || node.value == null) return null;
       if (node.value is YamlMap || node.value is YamlList) {
-        diagnostics.error(yamlSpan(file, node), "'$key' must be a string");
+        diagnostics.error(yamlSpan(file, node), ScriptChecks.config, "'$key' must be a string");
         return null;
       }
       return node.value.toString();
@@ -117,7 +136,11 @@ class StoryConfig {
 
     final source0 = string("source_locale") ?? defaultSourceLocale;
     if (!localePattern.hasMatch(source0)) {
-      diagnostics.error(yamlSpan(file, root.nodes["source_locale"]), "Invalid locale code '$source0'");
+      diagnostics.error(
+        yamlSpan(file, root.nodes["source_locale"]),
+        ScriptChecks.config,
+        "Invalid locale code '$source0'",
+      );
     }
 
     var locales = <String>[source0];
@@ -126,16 +149,22 @@ class StoryConfig {
       locales = [for (final node in localesNode.nodes) node.value.toString()];
       for (final node in localesNode.nodes) {
         if (!localePattern.hasMatch(node.value.toString())) {
-          diagnostics.error(yamlSpan(file, node), "Invalid locale code '${node.value}'");
+          diagnostics.error(yamlSpan(file, node), ScriptChecks.config, "Invalid locale code '${node.value}'");
         }
       }
-      if (locales.toSet().length != locales.length) diagnostics.error(yamlSpan(file, localesNode), "Duplicate locale");
+      if (locales.toSet().length != locales.length) {
+        diagnostics.error(yamlSpan(file, localesNode), ScriptChecks.config, "Duplicate locale");
+      }
       if (!locales.contains(source0)) {
-        diagnostics.error(yamlSpan(file, localesNode), "locales must include the source locale '$source0'");
+        diagnostics.error(
+          yamlSpan(file, localesNode),
+          ScriptChecks.config,
+          "locales must include the source locale '$source0'",
+        );
         locales = [source0, ...locales];
       }
     } else if (localesNode != null) {
-      diagnostics.error(yamlSpan(file, localesNode), "'locales' must be a list, e.g. [id, en]");
+      diagnostics.error(yamlSpan(file, localesNode), ScriptChecks.config, "'locales' must be a list, e.g. [id, en]");
     }
 
     final customSteps = <String>{};
@@ -144,12 +173,16 @@ class StoryConfig {
       for (final node in customNode.nodes) {
         final name = node.value?.toString() ?? "";
         if (!customStepPattern.hasMatch(name)) {
-          diagnostics.error(yamlSpan(file, node), "Invalid custom step name '$name'");
+          diagnostics.error(yamlSpan(file, node), ScriptChecks.config, "Invalid custom step name '$name'");
         }
         customSteps.add(name);
       }
     } else if (customNode != null && customNode.value != null) {
-      diagnostics.error(yamlSpan(file, customNode), "'custom_steps' must be a list, e.g. [lock_screen]");
+      diagnostics.error(
+        yamlSpan(file, customNode),
+        ScriptChecks.config,
+        "'custom_steps' must be a list, e.g. [lock_screen]",
+      );
     }
 
     return StoryConfig(
@@ -166,14 +199,14 @@ class StoryConfig {
   static StatsConfig _parseStats(String file, YamlNode? node, Diagnostics diagnostics) {
     if (node == null || node.value == null) return const StatsConfig();
     if (node is! YamlMap) {
-      diagnostics.error(yamlSpan(file, node), "'stats' must be a map");
+      diagnostics.error(yamlSpan(file, node), ScriptChecks.config, "'stats' must be a map");
       return const StatsConfig();
     }
     num? number(YamlNode? value, String what) {
       if (value == null) return null;
       final raw = value.value;
       if (raw is num && raw > 0) return raw;
-      diagnostics.error(yamlSpan(file, value), "'$what' must be a positive number");
+      diagnostics.error(yamlSpan(file, value), ScriptChecks.config, "'$what' must be a positive number");
       return null;
     }
 
@@ -185,11 +218,22 @@ class StoryConfig {
         if (speed != null) wpm[(key as YamlNode).value.toString()] = speed;
       });
     } else if (wpmNode != null) {
-      diagnostics.error(yamlSpan(file, wpmNode), "'wpm' must map locales to words per minute, e.g. { id: 180 }");
+      diagnostics.error(
+        yamlSpan(file, wpmNode),
+        ScriptChecks.config,
+        "'wpm' must map locales to words per minute, e.g. { id: 180 }",
+      );
     }
     const known = {"wpm", "choice_seconds", "input_seconds", "media_seconds"};
     for (final key in node.nodes.keys.cast<YamlNode>()) {
-      if (!known.contains(key.value)) diagnostics.error(yamlSpan(file, key), "Unknown stats setting '${key.value}'");
+      if (!known.contains(key.value)) {
+        diagnostics.error(
+          yamlSpan(file, key),
+          ScriptChecks.config,
+          "Unknown stats setting '${key.value}'",
+          suggestion: closestName("${key.value}", known),
+        );
+      }
     }
     const defaults = StatsConfig();
     return StatsConfig(

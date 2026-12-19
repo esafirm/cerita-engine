@@ -23,6 +23,7 @@ import '../data/scene.dart';
 import '../l10n/localized_text.dart';
 import '../loader.dart';
 import '../state/story_state.dart';
+import '../utils/closest_name.dart';
 import '../utils/condition_evaluator.dart';
 import '../utils/text_markup.dart';
 import '../utils/var_replacer.dart';
@@ -33,13 +34,51 @@ enum LintSeverity { error, warning }
 /// A scene as the linter tells them apart: its mode and chat thread.
 typedef _SceneKey = (SceneMode, String?);
 
+/// The names of the linter's checks (authoring tools §1.5). They are stable: a check can be added, but a name is
+/// never changed or reused, so tools and agents can rely on them.
+abstract final class LintChecks {
+  static const load = "load";
+  static const asset = "asset";
+  static const character = "character";
+  static const target = "target";
+  static const label = "label";
+  static const condition = "condition";
+  static const textTag = "text-tag";
+  static const unsetVariable = "unset-variable";
+  static const unreadVariable = "unread-variable";
+  static const memory = "memory";
+  static const ending = "ending";
+  static const choice = "choice";
+  static const chatThread = "chat-thread";
+  static const clue = "clue";
+  static const evidence = "evidence";
+  static const customStep = "custom-step";
+  static const doubleReply = "double-reply";
+  static const unreachableItem = "unreachable-item";
+  static const unreachableConversation = "unreachable-conversation";
+  static const storyStops = "story-stops";
+
+  static const all = {
+    load, asset, character, target, label, condition, textTag, unsetVariable, unreadVariable, memory, ending, //
+    choice, chatThread, clue, evidence, customStep, doubleReply, unreachableItem, unreachableConversation, storyStops,
+  };
+}
+
 class LintIssue {
   final LintSeverity severity;
 
   /// Conversation key, see [Conversation.key]. Null for `profiles.json`.
   final String? conversationKey;
   final int? itemIndex;
+
+  /// The problem, ending with " Did you mean 'x'?" when there is a [suggestion].
   final String message;
+
+  /// The check that found it, one of [LintChecks.all].
+  final String check;
+
+  /// The closest existing name, for an issue about a name that doesn't exist. Null when none is close.
+  final String? suggestion;
 
   /// The file when it isn't a conversation or `profiles.json`, e.g. `clues.json`.
   final String? fileName;
@@ -53,6 +92,8 @@ class LintIssue {
     this.conversationKey,
     this.itemIndex,
     this.message, {
+    required this.check,
+    this.suggestion,
     this.fileName,
     this.path = const [],
   });
@@ -113,10 +154,48 @@ class StoryLinter {
 
   Future<List<LintIssue>> lint() async {
     final issues = <LintIssue>[];
-    void error(String? key, int? index, String message, [List<Object> path = const []]) =>
-        issues.add(LintIssue(LintSeverity.error, key, index, message, path: path));
-    void warn(String? key, int? index, String message, [List<Object> path = const []]) =>
-        issues.add(LintIssue(LintSeverity.warning, key, index, message, path: path));
+    // A [suggestion] is added to the message as " Did you mean 'x'?".
+    void report(
+      LintSeverity severity,
+      String check,
+      String? key,
+      int? index,
+      String message,
+      List<Object> path,
+      String? suggestion,
+      String? fileName,
+    ) => issues.add(
+      LintIssue(
+        severity,
+        key,
+        index,
+        withSuggestion(message, suggestion),
+        check: check,
+        suggestion: suggestion,
+        path: path,
+        fileName: fileName,
+      ),
+    );
+    void error(
+      String check,
+      String? key,
+      int? index,
+      String message, [
+      List<Object> path = const [],
+      String? suggestion,
+    ]) => report(LintSeverity.error, check, key, index, message, path, suggestion, null);
+    void warn(
+      String check,
+      String? key,
+      int? index,
+      String message, [
+      List<Object> path = const [],
+      String? suggestion,
+    ]) => report(LintSeverity.warning, check, key, index, message, path, suggestion, null);
+    void fileError(String file, String check, String message, [String? suggestion]) =>
+        report(LintSeverity.error, check, null, null, message, const [], suggestion, file);
+    void fileWarning(String file, String check, String message) =>
+        report(LintSeverity.warning, check, null, null, message, const [], null, file);
 
     var profiles = const ProfileData([]);
     var channels = const <Channel>[];
@@ -129,7 +208,7 @@ class StoryLinter {
       clues = package.clues;
       profilesLoaded = true;
     } catch (e) {
-      error(Conversation.indexKey, null, "Can't load the story: $e");
+      error(LintChecks.load, Conversation.indexKey, null, "Can't load the story: $e");
     }
 
     final conversations = <Conversation>[];
@@ -139,7 +218,7 @@ class StoryLinter {
         conversations.add(await loader.loadConversation(key));
       } catch (e) {
         broken.add(key);
-        if (!(key == Conversation.indexKey && !profilesLoaded)) error(key, null, "Can't load: $e");
+        if (!(key == Conversation.indexKey && !profilesLoaded)) error(LintChecks.load, key, null, "Can't load: $e");
       }
     }
     final byKey = {for (final conversation in conversations) conversation.key: conversation};
@@ -163,7 +242,7 @@ class StoryLinter {
     ]) {
       final exists = assetExists;
       if (exists == null || name == null) return;
-      if (!exists(path(name))) error(key, index, "Missing $what file '${path(name)}'", at);
+      if (!exists(path(name))) error(LintChecks.asset, key, index, "Missing $what file '${path(name)}'", at);
     }
 
     // A voice clip or voice note passes with its shared file or with one for every story locale, the files the
@@ -189,26 +268,15 @@ class StoryLinter {
       for (final channel in channels) {
         final avatar = channel.avatar;
         if (avatar != null && assetExists != null && !assetExists!(config.avatar(avatar))) {
-          issues.add(
-            LintIssue(
-              LintSeverity.error,
-              null,
-              null,
-              "Missing avatar file '${config.avatar(avatar)}'",
-              fileName: "channels.json",
-            ),
-          );
+          fileError("channels.json", LintChecks.asset, "Missing avatar file '${config.avatar(avatar)}'");
         }
         for (final id in [...channel.members, ?channel.owner]) {
           if (id != ProfileInfo.playerId && !profilesById.containsKey(id)) {
-            issues.add(
-              LintIssue(
-                LintSeverity.error,
-                null,
-                null,
-                "Thread '${channel.id}' names unknown character '$id'",
-                fileName: "channels.json",
-              ),
+            fileError(
+              "channels.json",
+              LintChecks.character,
+              "Thread '${channel.id}' names unknown character '$id'",
+              closestName(id, profilesById.keys),
             );
           }
         }
@@ -216,38 +284,44 @@ class StoryLinter {
     }
 
     // Clues and their images.
-    void clueError(String message) =>
-        issues.add(LintIssue(LintSeverity.error, null, null, message, fileName: "clues.json"));
-    void clueWarning(String message) =>
-        issues.add(LintIssue(LintSeverity.warning, null, null, message, fileName: "clues.json"));
+    void clueError(String message) => fileError("clues.json", LintChecks.clue, message);
     final clueIds = <String>{};
     for (final clue in clues.clues) {
       if (!Clue.idPattern.hasMatch(clue.id)) clueError("Clue id '${clue.id}' can only use letters, digits and _");
       if (!clueIds.add(clue.id)) clueError("Duplicate clue id '${clue.id}'");
       final image = clue.image;
       if (image != null && assetExists != null && !assetExists!(config.media(image))) {
-        clueError("Missing clue image file '${config.media(image)}'");
+        fileError("clues.json", LintChecks.asset, "Missing clue image file '${config.media(image)}'");
       }
     }
+
+    void unknownCharacter(String key, int index, String id, List<Object> at) =>
+        error(LintChecks.character, key, index, "Unknown character '$id'", at, closestName(id, profilesById.keys));
 
     void character(String key, int index, ProfileInfo? info, [List<Object> at = const []]) {
       if (info == null || info.isPlayer || !profilesLoaded) return;
       final profile = profilesById[info.id];
       if (profile == null) {
-        error(key, index, "Unknown character '${info.id}'", at);
+        unknownCharacter(key, index, info.id, at);
       } else if (profile.sprites.isNotEmpty && (info.spriteIndex < 0 || info.spriteIndex >= profile.sprites.length)) {
-        error(key, index, "${profile.name} has no sprite ${info.spriteIndex} (${profile.sprites.length} sprites)", at);
+        error(
+          LintChecks.character,
+          key,
+          index,
+          "${profile.name} has no sprite ${info.spriteIndex} (${profile.sprites.length} sprites)",
+          at,
+        );
       }
     }
 
     void characterId(String key, int index, String? id, [List<Object> at = const []]) {
       if (id == null || id == ProfileInfo.playerId || !profilesLoaded) return;
-      if (!profilesById.containsKey(id)) error(key, index, "Unknown character '$id'", at);
+      if (!profilesById.containsKey(id)) unknownCharacter(key, index, id, at);
     }
 
     void writeTarget(String key, int index, String variable, [List<Object> at = const []]) {
       if (StoryState.isMeta(variable)) {
-        error(key, index, "'$variable' is read-only. Remember facts with the meta_set op", at);
+        error(LintChecks.memory, key, index, "'$variable' is read-only. Remember facts with the meta_set op", at);
       }
     }
 
@@ -266,7 +340,7 @@ class StoryLinter {
     void expression(String key, int index, String? source, [List<Object> at = const []]) {
       if (source == null || source.trim().isEmpty) return;
       final problem = ConditionEvaluator.syntaxError(source);
-      if (problem != null) error(key, index, "Bad expression: $problem", at);
+      if (problem != null) error(LintChecks.condition, key, index, "Bad expression: $problem", at);
       for (final variable in ConditionEvaluator.variablesOf(source)) {
         reads.putIfAbsent(variable, () => (key, index, at));
       }
@@ -277,7 +351,13 @@ class StoryLinter {
         final path = [...at, "effects", effectIndex];
         final remembers = effect.op == EffectOp.metaSet;
         if (!remembers && StoryState.isMeta(effect.variable)) {
-          error(key, index, "'${effect.variable}' is read-only. Remember facts with the meta_set op", path);
+          error(
+            LintChecks.memory,
+            key,
+            index,
+            "'${effect.variable}' is read-only. Remember facts with the meta_set op",
+            path,
+          );
         }
         // A remembered fact is read back as meta.flag.<name>.
         final variable = remembers ? "${StoryState.flagPrefix}${effect.variable}" : effect.variable;
@@ -299,7 +379,17 @@ class StoryLinter {
           final shown = TextMarkup.plain(raw.replaceAll(variablePattern, "").replaceAll("{{", ""));
           final unknown = _unknownTag.firstMatch(shown);
           if (unknown != null && warnedTags.add(unknown.group(0)!)) {
-            warn(key, index, "Unknown text tag '${unknown.group(0)}'", at);
+            final tag = unknown.group(0)!;
+            final name = RegExp("[a-z]+").firstMatch(tag)!.group(0)!;
+            final closest = closestName(name, TextMarkup.tagNames);
+            warn(
+              LintChecks.textTag,
+              key,
+              index,
+              "Unknown text tag '$tag'",
+              at,
+              closest == null ? null : tag.replaceFirst(name, closest),
+            );
           }
         }
 
@@ -317,13 +407,32 @@ class StoryLinter {
       final conversation = byKey[link.targetKey];
       // Already reported as a file that fails to load.
       if (broken.contains(link.targetKey)) return;
+      final label = link.targetLabel;
       if (conversation == null) {
-        error(link.from, link.itemIndex, "Target '${link.target}' doesn't exist", link.path);
+        // The written key: empty for `#label`, which always names an existing conversation.
+        final closest = closestName(link.targetKey, byKey.keys);
+        final keepsLabel = closest != null && (label == null || (idsByKey[closest]?.contains(label) ?? false));
+        error(
+          LintChecks.target,
+          link.from,
+          link.itemIndex,
+          "Target '${link.target}' doesn't exist",
+          link.path,
+          keepsLabel ? (label == null ? closest : "$closest#$label") : null,
+        );
         return;
       }
-      final label = link.targetLabel;
       if (label != null && !(idsByKey[link.targetKey]?.contains(label) ?? false)) {
-        error(link.from, link.itemIndex, "Target '${link.target}' has no item with id '$label'", link.path);
+        final closest = closestName(label, idsByKey[link.targetKey] ?? const {});
+        final written = link.target.substring(0, link.target.indexOf("#") + 1);
+        error(
+          LintChecks.target,
+          link.from,
+          link.itemIndex,
+          "Target '${link.target}' has no item with id '$label'",
+          link.path,
+          closest == null ? null : "$written$closest",
+        );
       }
     }
 
@@ -337,9 +446,16 @@ class StoryLinter {
         asset(key, null, scene.ring, config.music, "sound");
         if (scene.mode == SceneMode.chat) {
           if (scene.channelId == null) {
-            error(key, null, "CHAT scene without a channel_id");
+            error(LintChecks.chatThread, key, null, "CHAT scene without a channel_id");
           } else if (channels.isNotEmpty && !channelIds.contains(scene.channelId)) {
-            warn(key, null, "Chat thread '${scene.channelId}' isn't in channels.json");
+            warn(
+              LintChecks.chatThread,
+              key,
+              null,
+              "Chat thread '${scene.channelId}' isn't in channels.json",
+              const [],
+              closestName(scene.channelId!, channelIds),
+            );
           }
         }
       }
@@ -347,7 +463,7 @@ class StoryLinter {
       final ids = <String>{};
       for (final (index, item) in conversation.conversations.indexed) {
         final id = item.id;
-        if (id != null && !ids.add(id)) error(key, index, "Duplicate id '$id'");
+        if (id != null && !ids.add(id)) error(LintChecks.label, key, index, "Duplicate id '$id'");
         if (item is EndingItemType) endingIds.add(item.endingId);
         expression(key, index, item.condition);
         effects(key, index, item.effects);
@@ -373,18 +489,34 @@ class StoryLinter {
               sets.putIfAbsent(variable, () => (key, index, const []));
               questionVariables.add(variable);
             }
-            if (responses.isEmpty) error(key, index, "Evidence question without responses");
-            if (item.json.containsKey("choices")) error(key, index, "An evidence question takes no choices");
-            if (item.json.containsKey("default_choice")) {
-              error(key, index, "An evidence question takes no default_choice. Use a timeout outcome");
+            if (responses.isEmpty) error(LintChecks.evidence, key, index, "Evidence question without responses");
+            if (item.json.containsKey("choices")) {
+              error(LintChecks.evidence, key, index, "An evidence question takes no choices");
             }
-            if (retries < 0) error(key, index, "retries can't be negative");
+            if (item.json.containsKey("default_choice")) {
+              error(
+                LintChecks.evidence,
+                key,
+                index,
+                "An evidence question takes no default_choice. Use a timeout outcome",
+              );
+            }
+            if (retries < 0) error(LintChecks.evidence, key, index, "retries can't be negative");
             final answered = <String>{};
             for (final (responseIndex, response) in responses.indexed) {
               final at = ["responses", responseIndex];
-              if (!answered.add(response.clue)) error(key, index, "Two responses for clue '${response.clue}'", at);
+              if (!answered.add(response.clue)) {
+                error(LintChecks.evidence, key, index, "Two responses for clue '${response.clue}'", at);
+              }
               if (!clueIds.contains(response.clue)) {
-                error(key, index, "Clue '${response.clue}' isn't declared in clues.json", at);
+                error(
+                  LintChecks.clue,
+                  key,
+                  index,
+                  "Clue '${response.clue}' isn't declared in clues.json",
+                  at,
+                  closestName(response.clue, clueIds),
+                );
               }
               effects(key, index, response.effects, at);
             }
@@ -394,7 +526,17 @@ class StoryLinter {
             }
             questions.add((key, index, answered));
           case CustomItemType():
-            _checkCustom(key, index, item, customSteps, customStepsHint, error, warn);
+            _checkCustom(
+              key,
+              index,
+              item,
+              customSteps,
+              customStepsHint,
+              (key, index, message, [path = const [], suggestion]) =>
+                  error(LintChecks.customStep, key, index, message, path, suggestion),
+              (key, index, message, [path = const [], suggestion]) =>
+                  warn(LintChecks.customStep, key, index, message, path, suggestion),
+            );
             if (item.variable case final variable?) {
               writeTarget(key, index, variable);
               sets.putIfAbsent(variable, () => (key, index, const []));
@@ -419,9 +561,14 @@ class StoryLinter {
               sets.putIfAbsent(variable, () => (key, index, const []));
               questionVariables.add(variable);
             }
-            if (choices.isEmpty) error(key, index, "CHOICE without options");
+            if (choices.isEmpty) error(LintChecks.choice, key, index, "CHOICE without options");
             if (defaultChoice != null && (defaultChoice < 0 || defaultChoice >= choices.length)) {
-              error(key, index, "default_choice $defaultChoice isn't one of the ${choices.length} options");
+              error(
+                LintChecks.choice,
+                key,
+                index,
+                "default_choice $defaultChoice isn't one of the ${choices.length} options",
+              );
             }
             for (final (choiceIndex, choice) in choices.indexed) {
               final at = ["choices", choiceIndex];
@@ -465,7 +612,15 @@ class StoryLinter {
       }
 
       linksByKey[key]!.forEach(target);
-      _deadItems(conversation, (index) => warn(key, index, "Never reached: it follows a JUMP or RETURN"));
+      _deadItems(
+        conversation,
+        (index) => warn(
+          LintChecks.unreachableItem,
+          key,
+          index,
+          "Never reached: it follows a JUMP, RETURN or BRANCH with a fallback. Give it an id to jump to, or remove it",
+        ),
+      );
     }
 
     final scenes = _scenes(conversations);
@@ -478,6 +633,7 @@ class StoryLinter {
         scene,
         byKey,
         (index, what, fix, path) => warn(
+          LintChecks.doubleReply,
           key,
           index,
           "$what is sent as the player's message and a player line follows it, so the message shows twice. $fix",
@@ -489,10 +645,17 @@ class StoryLinter {
     final graph = StoryGraph(conversations);
     final reachable = graph.reachable;
     for (final conversation in conversations) {
-      if (!reachable.contains(conversation.key)) warn(conversation.key, null, "No target leads to this conversation");
+      if (!reachable.contains(conversation.key)) {
+        warn(LintChecks.unreachableConversation, conversation.key, null, "No target leads to this conversation");
+      }
     }
     _stops(graph, (key, index) {
-      warn(key, index, "The story can stop here: no ENDING, JUMP, RETURN or BRANCH fallback after this item");
+      warn(
+        LintChecks.storyStops,
+        key,
+        index,
+        "The story can stop here: no ENDING, JUMP, RETURN or BRANCH fallback after this item",
+      );
     });
 
     // In a story with clues, `clue_<x>` variables stand for clues. Declared ones are read by the board.
@@ -501,35 +664,59 @@ class StoryLinter {
     for (final MapEntry(key: variable, value: (key, index, at)) in [...reads.entries, ...sets.entries]) {
       final clue = Clue.idOf(variable);
       if (isClue(variable) && !clueIds.contains(clue) && undeclared.add(variable)) {
-        error(key, index, "Clue '$clue' isn't declared in clues.json (used as '$variable')", at);
+        final closest = closestName(clue!, clueIds);
+        error(
+          LintChecks.clue,
+          key,
+          index,
+          "Clue '$clue' isn't declared in clues.json (used as '$variable')",
+          at,
+          closest,
+        );
       }
     }
     for (final clue in clues.clues) {
       if (!awards.containsKey(clue.id)) {
-        clueWarning("Clue '${clue.id}' is never awarded: no effect sets '${clue.variable}'");
+        fileWarning(
+          "clues.json",
+          LintChecks.clue,
+          "Clue '${clue.id}' is never awarded: no effect sets '${clue.variable}'",
+        );
       }
     }
     _checkAnswers(conversations, questions, awards, (key, index) {
-      error(key, index, "No clue with a response can be found before this evidence question");
+      error(LintChecks.evidence, key, index, "No clue with a response can be found before this evidence question");
     });
 
+    final setFacts = sets.keys.where((variable) => variable.startsWith(StoryState.flagPrefix));
+    final setVariables = sets.keys.where((variable) => !StoryState.isMeta(variable) && !isClue(variable));
     for (final MapEntry(key: variable, value: (key, index, at)) in reads.entries) {
       if (isClue(variable)) continue;
       if (variable.startsWith(StoryState.endingPrefix)) {
         final ending = variable.substring(StoryState.endingPrefix.length);
         if (!endingIds.contains(ending)) {
-          warn(key, index, "No ENDING has ending_id '$ending' (read as '$variable')", at);
+          final closest = closestName(ending, endingIds);
+          warn(LintChecks.ending, key, index, "No ENDING has ending_id '$ending' (read as '$variable')", at, closest);
         }
       } else if (StoryState.isMeta(variable) && !variable.startsWith(StoryState.flagPrefix)) {
-        error(key, index, "Unknown memory variable '$variable'. Use meta.ending.<ending_id> or meta.flag.<name>", at);
-      } else if (!sets.containsKey(variable)) {
-        warn(
+        error(
+          LintChecks.memory,
           key,
           index,
-          variable.startsWith(StoryState.flagPrefix)
+          "Unknown memory variable '$variable'. Use meta.ending.<ending_id> or meta.flag.<name>",
+          at,
+        );
+      } else if (!sets.containsKey(variable)) {
+        final fact = variable.startsWith(StoryState.flagPrefix);
+        warn(
+          LintChecks.unsetVariable,
+          key,
+          index,
+          fact
               ? "Fact '$variable' is read but never remembered with meta_set"
               : "Variable '$variable' is read but never set",
           at,
+          closestName(variable, fact ? setFacts : setVariables),
         );
       }
     }
@@ -538,29 +725,34 @@ class StoryLinter {
           !_engineReads.contains(variable) &&
           !isClue(variable) &&
           !questionVariables.contains(variable)) {
-        warn(key, index, "Variable '$variable' is set but never read", at);
+        warn(LintChecks.unreadVariable, key, index, "Variable '$variable' is set but never read", at);
       }
     }
 
     await _checkCredits(
       endingIds,
-      (message) => issues.add(LintIssue(LintSeverity.error, null, null, message, fileName: "credits.json")),
+      (check, message, suggestion) => fileError("credits.json", check, message, suggestion),
     );
 
     return issues..sort(_order);
   }
 
   /// `credits.json` must load, and the endings it rolls after must exist.
-  Future<void> _checkCredits(Set<String> endingIds, void Function(String message) error) async {
+  Future<void> _checkCredits(
+    Set<String> endingIds,
+    void Function(String check, String message, String? suggestion) error,
+  ) async {
     final Credits? credits;
     try {
       credits = await loader.loadCredits();
     } catch (e) {
-      error("Can't load: $e");
+      error(LintChecks.load, "Can't load: $e", null);
       return;
     }
     for (final ending in credits?.rollAfter ?? const <String>{}) {
-      if (!endingIds.contains(ending)) error("roll_after: no ENDING has ending_id '$ending'");
+      if (!endingIds.contains(ending)) {
+        error(LintChecks.ending, "roll_after: no ENDING has ending_id '$ending'", closestName(ending, endingIds));
+      }
     }
   }
 
@@ -782,12 +974,14 @@ class StoryLinter {
     CustomItemType step,
     Set<String> registered,
     String? hint,
-    void Function(String? key, int? index, String message, [List<Object> path]) error,
-    void Function(String? key, int? index, String message, [List<Object> path]) warn,
+    void Function(String? key, int? index, String message, [List<Object> path, String? suggestion]) error,
+    void Function(String? key, int? index, String message, [List<Object> path, String? suggestion]) warn,
   ) {
     final name = step.name;
     if (!registered.contains(name)) {
-      error(key, index, "Custom step '$name' isn't registered${hint == null ? "" : ". $hint"}", const ["custom"]);
+      error(key, index, "Custom step '$name' isn't registered${hint == null ? "" : ". $hint"}", const [
+        "custom",
+      ], closestName(name, registered));
     }
     String shown(Object? value) => value is String ? '"$value"' : "$value";
 

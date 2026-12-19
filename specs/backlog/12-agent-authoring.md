@@ -4,9 +4,9 @@
 
 | | |
 | :--- | :--- |
-| **Status** | Approved. Rescoped 2026-12-15 after the baseline (§5) |
+| **Status** | In progress. v1 (10.1 to 10.5) built 2026-12-19. The benchmark run after v1 (§5) is still to do |
 | **Author** | Esa Firman |
-| **Last updated** | 2026-12-15 |
+| **Last updated** | 2026-12-19 |
 | **Type** | Lean PRD (product scope only) |
 | **Priority** | Should. No story milestone: it serves every story written in `.cerita` |
 | **Related features** | `.cerita` scripts (authoring toolkit §2), `cerita_tools lint`, `stats` and `coverage`, Story authoring toolkit (CE-02), Custom item types (CE-11), Route coverage (CE-09) |

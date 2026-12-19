@@ -90,13 +90,69 @@ Future<Diagnostics> lintCompiled(StoryProject project, Map<String, String> compi
   );
   for (final issue in await linter.lint()) {
     final span = _locate(project, issue);
-    // Script authors write clues.yaml / channels.yaml, which compile to .json.
-    final message = issue.message
-        .replaceAll("clues.json", ClueFile.fileName)
-        .replaceAll("channels.json", ChannelDef.fileName);
-    issue.isError ? diagnostics.error(span, message) : diagnostics.warning(span, message);
+    final message = scriptMessage(project, issue);
+    issue.isError
+        ? diagnostics.error(span, issue.check, message, suggestion: issue.suggestion)
+        : diagnostics.warning(span, issue.check, message, suggestion: issue.suggestion);
   }
   return diagnostics;
+}
+
+/// A core issue's message as a script author writes the story (spec §3.1): cerita_core names JSON fields and item
+/// types, and the script spells some of them differently. Without its suggestion, which [Diagnostics] adds back.
+String scriptMessage(StoryProject project, core.LintIssue issue) {
+  var message = issue.message;
+  // What is left may end with the period before the suggestion, and adding the suggestion back keeps it.
+  if (issue.suggestion case final suggestion?) {
+    message = message.substring(0, message.length - "Did you mean '$suggestion'?".length).trimRight();
+  }
+  message = switch (issue.check) {
+    core.LintChecks.chatThread when message.startsWith("CHAT scene") =>
+      "@scene CHAT needs channel=, a thread id from ${ChannelDef.fileName}",
+    core.LintChecks.label => message.replaceFirstMapped(
+      RegExp(r"^Duplicate id '(.*)'$"),
+      (match) => "Duplicate label=${match[1]}: another statement in this conversation has it. Rename one",
+    ),
+    core.LintChecks.target => message.replaceFirstMapped(
+      RegExp(r" has no item with id '([^']*)'"),
+      (match) => " has no statement with label=${match[1]}",
+    ),
+    core.LintChecks.memory || core.LintChecks.unsetVariable =>
+      message
+          .replaceFirst("Remember facts with the meta_set op", "Remember a fact with remember <name>")
+          .replaceFirst("never remembered with meta_set", "never remembered with a remember line"),
+    core.LintChecks.ending => message.replaceFirst("No ENDING has ending_id", "No ending has the id"),
+    core.LintChecks.unreachableItem =>
+      "Never reached: it follows a ->, return or branch with a fallback. Give it a label= to jump to, or remove it",
+    core.LintChecks.storyStops =>
+      "The story can stop here: no ending, ->, return or branch fallback after this statement",
+    core.LintChecks.doubleReply => _nameOption(
+      project,
+      issue,
+      message.replaceFirst("Mark the option silent", "Mark the option [silent]"),
+    ),
+    core.LintChecks.customStep =>
+      message.replaceAll("default_result ", "default=").replaceFirst("takes no samples", "takes no sample="),
+    core.LintChecks.evidence when message == "Evidence question without responses" =>
+      "An evidence question needs at least one '? <clue>' answer",
+    _ => message,
+  };
+  // Script authors write clues.yaml / channels.yaml, which compile to .json.
+  return message.replaceAll("clues.json", ClueFile.fileName).replaceAll("channels.json", ChannelDef.fileName);
+}
+
+/// "Option 2 ..." as "Option 'Ke kafe' ...", by the option's source text.
+String _nameOption(StoryProject project, core.LintIssue issue, String message) {
+  final index = issue.itemIndex;
+  final items = project.conversationsByKey[issue.conversationKey]?.items;
+  final item = index == null ? null : items?.elementAtOrNull(index);
+  if (item is! ChoiceItem) return message;
+  if (issue.path case ["choices", final int at, ...] when at < item.options.length) {
+    final text = item.options[at].texts["text"];
+    final source = text?.values[project.config.sourceLocale] ?? text?.values.values.firstOrNull;
+    if (source != null) return message.replaceFirst(RegExp(r"^Option \d+"), "Option '$source'");
+  }
+  return message;
 }
 
 /// Whether [path] (relative to the asset folder, or under `asset_prefix`) exists. The core linter also tries the

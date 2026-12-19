@@ -1,3 +1,4 @@
+import 'package:cerita_core/cerita_core.dart' show LintChecks, closestName;
 import 'dart:convert';
 
 import 'cast.dart';
@@ -50,7 +51,11 @@ class _Compiler {
     for (final conversation in project.conversations) {
       final previous = seen[conversation.key];
       if (previous != null) {
-        diagnostics.error(conversation.span, "Conversation '${conversation.key}' is also declared at ${previous.span}");
+        diagnostics.error(
+          conversation.span,
+          ScriptChecks.structure,
+          "Conversation '${conversation.key}' is also declared at ${previous.span}",
+        );
         continue;
       }
       seen[conversation.key] = conversation;
@@ -336,7 +341,14 @@ class _Compiler {
 
   String _member(String key, SourceSpan span) {
     final profile = project.cast[key];
-    if (profile == null) diagnostics.error(span, "Unknown character '$key'");
+    if (profile == null) {
+      diagnostics.error(
+        span,
+        LintChecks.character,
+        "Unknown character '$key'",
+        suggestion: closestName(key, project.cast.profiles.keys),
+      );
+    }
     return profile?.id ?? key;
   }
 }

@@ -385,7 +385,7 @@ ending caught GOOD label=caught
 
     final result = compileStory(story({"a.cerita": "@conversation index\nnora [offstage] [left]\n  en: Hi\n"}));
     expect(result.diagnostics.sorted().map((d) => d.format()), [
-      "a.cerita:2: error: An [offstage] line has no position",
+      "a.cerita:2: error: An [offstage] line has no position: remove [left] or [offstage]",
     ]);
   });
 
@@ -435,7 +435,7 @@ ending caught GOOD label=caught
 
     final result = compileStory(story({"a.cerita": "@conversation index\nchoice silent silent\n  en: Pick\n? A\n"}));
     expect(result.diagnostics.sorted().map((d) => d.format()), [
-      "a.cerita:2: error: `silent` is a keyword here, name the variable differently",
+      "a.cerita:2: error: `silent` is a keyword on choice, so it can't be the variable. Name the variable differently",
     ]);
   });
 
@@ -445,7 +445,9 @@ ending caught GOOD label=caught
     expect(core.Scene.fromJson(json["scene"] as Map<String, dynamic>).ring, "ring.mp3");
 
     final result = compileStory(story({"a.cerita": "@conversation index\n@scene VN ring=ring.mp3\nnora\n  en: Hi\n"}));
-    expect(result.diagnostics.sorted().map((d) => d.format()), ["a.cerita:2: error: ring is only for CALL scenes"]);
+    expect(result.diagnostics.sorted().map((d) => d.format()), [
+      "a.cerita:2: error: @scene ring= is only for CALL scenes, not VN",
+    ]);
   });
 
   test('fails without output on syntax errors and unknown speakers or expressions', () {
@@ -456,8 +458,8 @@ ending caught GOOD label=caught
     expect(result.files, isEmpty);
     expect(result.diagnostics.sorted().map((d) => d.format()), [
       "a.cerita:2: error: Unknown expression 'sad' for 'nora'. Known: open, smile",
-      "a.cerita:4: error: Unknown character 'bob'",
-      "a.cerita:6: error: Invalid duration 'soon'",
+      "a.cerita:4: error: Unknown character 'bob'. Characters are declared in profiles.yaml",
+      "a.cerita:6: error: Invalid wait duration 'soon'. Use e.g. 1500, 1500ms or 1.5s",
     ]);
   });
 }

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:args/command_runner.dart';
+import 'package:cerita_core/cerita_core.dart' show withSuggestion;
 import 'package:cerita_core/coverage.dart';
 import 'package:cerita_core/io.dart' show coverageExitCode, coverageOptions, writeRouteTests;
 import 'package:path/path.dart' as p;
@@ -11,6 +12,7 @@ import 'compiler.dart';
 import 'core_lint.dart';
 import 'diagnostics.dart';
 import 'linter.dart';
+import 'lookup.dart';
 import 'project.dart';
 import 'stats.dart';
 import 'tts_manifest.dart';
@@ -34,7 +36,8 @@ class CeritaCli {
       ..addCommand(_StatsCommand(this))
       ..addCommand(_TtsManifestCommand(this))
       ..addCommand(_AssetsCommand(this))
-      ..addCommand(_CoverageCommand(this));
+      ..addCommand(_CoverageCommand(this))
+      ..addCommand(_LookupCommand(this));
     try {
       return await runner.run(args) ?? exitOk;
     } on UsageException catch (e) {
@@ -190,7 +193,8 @@ class _LintCommand extends _StoryCommand {
         negatable: false,
         help: "Fail on warnings too, including missing translations and skipped asset checks.",
       )
-      ..addOption("assets", help: "Asset folder with bg/, sprites/, media/ and music/. Overrides cerita.yaml.");
+      ..addOption("assets", help: "Asset folder with bg/, sprites/, media/ and music/. Overrides cerita.yaml.")
+      ..addFlag("json", negatable: false, help: "Print the problems as JSON on stdout, with their check names.");
   }
 
   @override
@@ -198,7 +202,18 @@ class _LintCommand extends _StoryCommand {
     final root = storyDir();
     final project = load(root, assets: args.option("assets"));
     final diagnostics = await lintStory(project, release: args.flag("release"));
-    return report(root, diagnostics) ? exitProblems : exitOk;
+    if (!args.flag("json")) return report(root, diagnostics) ? exitProblems : exitOk;
+    final sorted = diagnostics.sorted();
+    int count(Severity severity) => sorted.where((diagnostic) => diagnostic.severity == severity).length;
+    out.write(
+      encodeJson({
+        "problems": [for (final diagnostic in sorted) diagnostic.toJson((file) => display(root, file))],
+        "errors": count(Severity.error),
+        "warnings": count(Severity.warning),
+        "notes": count(Severity.note),
+      }),
+    );
+    return count(Severity.error) > 0 ? exitProblems : exitOk;
   }
 }
 
@@ -328,6 +343,76 @@ class _AssetsCommand extends _StoryCommand {
     }
     out.writeln("${missing.length} missing");
     return exitOk;
+  }
+}
+
+class _LookupCommand extends _StoryCommand {
+  @override
+  final name = "lookup";
+  @override
+  final description = "Show where a conversation, label, speaker, variable or clue is defined and what uses it.";
+  @override
+  String get invocation => "cerita_tools lookup <story> <name> | --list <kind>";
+
+  _LookupCommand(super.cli) {
+    argParser
+      ..addOption(
+        "list",
+        help: "List every name of one kind. conversations is the story map.",
+        allowed: [for (final kind in NameKind.values) kind.plural],
+      )
+      ..addFlag("json", negatable: false, help: "Print JSON.");
+  }
+
+  @override
+  int run() {
+    final root = storyDir();
+    final list = args.option("list");
+    final query = args.rest.length > 1 ? args.rest[1] : null;
+    if ((list == null) == (query == null)) usageException("Give a name to look up, or --list <kind>");
+    if (args.rest.length > 2) usageException("Look up one name at a time");
+    // Lookup answers from what parsed, so it works while a script has errors.
+    final project = load(root, loadAssets: false);
+    final index = StoryIndex(project);
+    final locales = project.config.locales;
+    String show(String file) => display(root, file);
+    final json = args.flag("json");
+
+    if (list != null) {
+      final kind = NameKind.values.firstWhere((kind) => kind.plural == list);
+      final entries = index.all(kind);
+      out.write(
+        json
+            ? encodeJson({
+                "list": list,
+                "results": [for (final entry in entries) entry.toJson(show)],
+              })
+            : formatList(kind, entries, show, locales),
+      );
+      return exitOk;
+    }
+
+    final results = index.lookup(query!);
+    final suggestion = results.isEmpty ? index.suggest(query) : null;
+    if (json) {
+      out.write(
+        encodeJson({
+          "query": query,
+          "results": [for (final entry in results) entry.toJson(show)],
+          "suggestion": ?suggestion,
+        }),
+      );
+    } else {
+      out.write(results.map((entry) => formatEntry(entry, show, locales)).join("\n"));
+    }
+    if (results.isNotEmpty) return exitOk;
+    final kind = query.contains("#")
+        ? "label"
+        : query.contains(":")
+        ? "expression"
+        : "conversation, speaker, variable or clue";
+    err.writeln(withSuggestion("No $kind named '$query'", suggestion));
+    return exitProblems;
   }
 }
 
