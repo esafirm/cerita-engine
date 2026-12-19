@@ -58,7 +58,7 @@ missing from its VN scenes.
 
 - ❌ Lip sync to the audio's loudness or phonemes. The mouth moves while a clip plays, at a natural pace.
   audioplayers gives no level meter, and a pre-computed track per clip is a pipeline for later (§15).
-- ❌ Rigged animation (Live2D, Spine), idle breathing or body motion.
+- ❌ Rigged animation (Live2D, Spine) or body motion beyond the idle breath and sway (10.5).
 - ❌ Animated chat avatars or call portraits. VN stage only.
 - ❌ Making the frames for Seawall. That's an art task for its own pipeline, not engine work.
 
@@ -73,6 +73,7 @@ missing from its VN scenes.
 | D5 | Mouth pace | A lip flap as most VN engines do it (Ren'Py's lip flap, Naninovel's layered characters): the sprite's own mouth, then the `talk` frames in order and back. Each step includes a 70 ms fade. The closed step lasts 100 to 140 ms and each other step lasts 140 to 180 ms. One `talk` frame is enough | The first build picked a random frame every 100 ms, and a painted demo mouth looked wrong. Varying the holds softens the beat while keeping the order artists draw for. Real lip sync is a non-goal |
 | D6 | Reduced motion | Blinks and mouths keep moving | They are small and in place, like the fades that already stay. Reduced motion stops what moves across the screen: shake, pans, weather, wavy text |
 | D7 | Still pictures | Save slot thumbnails don't animate. Title screens that put the cast on a `Poi` do | A thumbnail is a record of the moment. A title screen is meant to feel alive |
+| D8 | Idle motion | A profile with `breathe: true` breathes and sways a little while standing: the sprite stretches up from the feet by 0.8% about every 4 seconds and leans 0.3° each way about every 7, each character at their own pace. Off by default, and off with reduced motion | Asked for after the first demo: a character that only blinks still looks pasted on. A transform needs no art. Opt-in because a robot or a statue shouldn't breathe, and a looping animation would change every existing story. Unlike a blink, the whole body moves, so reduced motion stops it |
 
 ## 8. Target users
 
@@ -117,6 +118,11 @@ The story author, who adds frames to the cast, and the player, who sees them.
 
 ### 10.4 Size check (Should)
 - A debug build reports a frame whose size isn't its sprite's (D1), once per file.
+
+### 10.5 Idle motion (Must)
+- `breathe: true` on a profile (JSON and `profiles.yaml`) makes the character breathe and sway on the VN stage as
+  D8. Their feet stay where they are. Any other value is a `profiles.yaml` error.
+- Without it, and with reduced motion, the character stands still. Save thumbnails stand still too.
 
 ## 11. Key flows
 

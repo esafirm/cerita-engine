@@ -15,6 +15,7 @@ miki:
   handle: "@miki_ghost"
   bio: Can anyone read this?
   avatar: assets/story/sprites/miki_avatar.png
+  breathe: true
   expressions:
     open:
       sprite: miki_open.png

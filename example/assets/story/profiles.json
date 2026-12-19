@@ -28,7 +28,8 @@
           "blink": ["miki_open_blink1.png", "miki_open_blink2.png"],
           "talk": ["miki_open_talk.png"]
         }
-      }
+      },
+      "breathe": true
     },
     {
       "id": "123ccc",

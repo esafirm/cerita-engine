@@ -1799,3 +1799,20 @@ before the branch is merged.
 - **2026-12-19** We keep the overlays mounted so frame changes only update opacity. Mouths fade over 70 ms
   and hold open a little longer. The timing varies to break up the steady beat. Blinks fade over 40 ms and
   reopen more slowly so the lids no longer snap between poses.
+
+## Idle motion for VN characters (CE-13)
+
+*2026-12-19. Presentation modes §2.1, data schema §2, PRD D8.*
+
+After the blink and lip flap demo, the user asked for a character that moves while still standing. A profile with
+`breathe: true` now breathes and sways on the VN stage: the sprite stretches up from the feet by 0.8% about every
+4 seconds and leans 0.3° each way about every 7, at a pace and phase of its own.
+
+- **A transform, not art.** It works on any sprite, with no frames to draw.
+- **Opt-in per character.** A robot or a statue shouldn't breathe. And an endless animation keeps a widget test from
+  settling, so turning it on for every character would have broken Seawall's full-game test and changed every
+  story at once. Wrong Number's Miki turns it on as the demo.
+- **Stops with reduced motion.** Unlike a blink or a mouth, the whole body moves, which is the kind of motion the
+  setting is for.
+- **Revisit if** the motion reads as too faint or too strong on a phone. The two amounts are constants on `_Idle`
+  in `poi.dart`, and a per-character amount is the next step if one size doesn't fit the cast.

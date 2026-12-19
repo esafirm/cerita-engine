@@ -8,6 +8,7 @@ import 'support.dart';
 
 /// Blink and talk frames on an expression (CE-13).
 void main() {
+  breatheTests();
   const script = {"a.cerita": "@conversation index\n@scene VN\nnora\n  en: Hi\nnora:smile\n  en: Ha\n"};
   const cast =
       "nora:\n"
@@ -68,16 +69,48 @@ void main() {
       assets: {"sprites/nora_open.png", "sprites/nora_smile.png", "sprites/nora_open_blink1.png"},
     );
     final frames = collectAssetRefs(project).where((ref) => ref.path.contains("_blink") || ref.path.contains("_talk"));
-    expect([for (final ref in frames) "${ref.kind} ${ref.path} ${ref.span.line}"], [
-      "sprite sprites/nora_open_blink1.png 4",
-      "sprite sprites/nora_open_blink2.png 4",
-      "sprite sprites/nora_open_talk.png 4",
-    ]);
+    expect(
+      [for (final ref in frames) "${ref.kind} ${ref.path} ${ref.span.line}"],
+      [
+        "sprite sprites/nora_open_blink1.png 4",
+        "sprite sprites/nora_open_blink2.png 4",
+        "sprite sprites/nora_open_talk.png 4",
+      ],
+    );
 
     final issues = (await lintStory(project)).sorted().map((d) => d.format()).where((d) => d.contains("frame"));
     expect(issues, [
       "profiles.yaml:4: error: Missing sprite frame file 'sprites/nora_open_blink2.png'",
       "profiles.yaml:4: error: Missing sprite frame file 'sprites/nora_open_talk.png'",
+    ]);
+  });
+}
+
+void breatheTests() {
+  const script = {"a.cerita": "@conversation index\n@scene VN\nnora\n  en: Hi\nbob\n  en: Yo\n"};
+  const bob = "bob:\n  name: Bob\n  expressions:\n    open: bob_open.png\n";
+
+  test('breathe reaches profiles.json only when true', () {
+    final result = compileStory(
+      story(script, profiles: "nora:\n  name: Nora\n  breathe: true\n  expressions:\n    open: nora_open.png\n$bob"),
+    );
+    expect(result.diagnostics.items, isEmpty);
+    final json = jsonDecode(result.files["profiles.json"]!) as Map<String, dynamic>;
+    final profiles = core.ProfileData.fromJson(json);
+    expect(profiles.byId("nora")?.breathe, isTrue);
+    expect(profiles.byId("bob")?.breathe, isFalse);
+    expect(((json["profiles"] as List)[1] as Map).containsKey("breathe"), isFalse);
+  });
+
+  test('breathe must be true or false', () {
+    final result = compileStory(
+      story(
+        script,
+        profiles: "nora:\n  name: Nora\n  breathe: yes please\n  expressions:\n    open: nora_open.png\n$bob",
+      ),
+    );
+    expect(result.diagnostics.sorted().map((d) => d.format()), [
+      "profiles.yaml:3: error: 'breathe' must be true or false",
     ]);
   });
 }

@@ -70,6 +70,7 @@ nora:
   avatar: assets/story/sprites/nora_avatar.png
   height: 165               # How tall, in a unit the whole cast shares. Sizes the sprites against each other
   head: { top: 0.01, chin: 0.21 }  # Top of the hair and chin on the sprites, as shares of their height
+  breathe: true             # Breathes and sways a little on the VN stage (CE-13). Default false
   expressions:
     open: nora_open.png       # Index 0, used when a script names no expression
     frown: nora_frown.png

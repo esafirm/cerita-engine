@@ -80,6 +80,11 @@ Activated when `scene.mode == "VN"` (default). Evolves `SimpleConversation`, `Po
       character, frames and all.
     - Reduced motion leaves blinks and mouths moving: they stay in place, like fades. Save slot thumbnails stay
       still. A title screen that draws the cast on a `Poi` with frames blinks.
+  - **Idle motion** (CE-13): a profile with `breathe: true` (data schema §2) breathes and sways while standing. The
+    sprite stretches up from the feet by 0.8% about every 4 seconds and leans 0.3° each way about every 7, each
+    character with their own pace (a tenth either way) and phase, so a cast never moves in step. The feet don't
+    move. It runs under the sprite transitions and expression changes, and stops with reduced motion, since the
+    whole body moves. Characters without it, and save thumbnails, stand still.
 - **Stage Direction (`STAGE` items)**:
   - Character and background `transition`s: `fade`, `dissolve`, `fade_black`, `slide_*`, `zoom`, `wipe_*`, `none`. Without one, the skin's default transition is used.
   - Camera: `shake` and `flash` play once; `zoom` scales the background and characters towards a slot.

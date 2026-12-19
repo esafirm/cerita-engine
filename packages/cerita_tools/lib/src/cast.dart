@@ -29,6 +29,9 @@ class CastProfile {
   final Map<String, SpriteFrames> frames;
   final Map<String, SourceSpan> frameSpans;
 
+  /// `breathe`: the character breathes and sways a little on the VN stage.
+  final bool breathe;
+
   /// `height`: how tall the character is, in any unit the whole cast shares. Sizes the sprites against each other.
   final num? height;
 
@@ -44,6 +47,7 @@ class CastProfile {
     required this.spriteSpans,
     this.frames = const {},
     this.frameSpans = const {},
+    this.breathe = false,
     this.name,
     this.handle,
     this.bio,
@@ -100,7 +104,7 @@ class Cast {
         diagnostics.error(span, "Profile '$key' must be a map");
         return;
       }
-      const known = {"id", "name", "handle", "bio", "avatar", "expressions", "height", "head"};
+      const known = {"id", "name", "handle", "bio", "avatar", "expressions", "height", "head", "breathe"};
       for (final field in node.nodes.keys.cast<YamlNode>()) {
         if (!known.contains(field.value)) {
           diagnostics.error(yamlSpan(file, field), "Unknown profile field '${field.value}'");
@@ -176,6 +180,14 @@ class Cast {
         return null;
       }
 
+      bool breathe() {
+        final breatheNode = node.nodes["breathe"];
+        if (breatheNode == null || breatheNode.value == null) return false;
+        if (breatheNode.value case final bool value) return value;
+        diagnostics.error(yamlSpan(file, breatheNode), "'breathe' must be true or false");
+        return false;
+      }
+
       final avatarNode = node.nodes["avatar"];
       profiles[key] = CastProfile(
         key: key,
@@ -191,6 +203,7 @@ class Cast {
         spriteSpans: spriteSpans,
         frames: frames,
         frameSpans: frameSpans,
+        breathe: breathe(),
         height: measure("height"),
         head: head(),
       );

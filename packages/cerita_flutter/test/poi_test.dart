@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:async';
 import 'dart:convert';
 
@@ -39,6 +40,7 @@ Future<void> _portrait(WidgetTester tester) async {
 
 void main() {
   frameTests();
+  idleTests();
   testWidgets('a moved character keeps its widget and slides to the new slot', (tester) async {
     await tester.pumpWidget(_wrap(Poi(actors: [_actor("nora", SpritePosition.left)])));
     final element = tester.element(find.byKey(const ValueKey("nora")));
@@ -565,5 +567,48 @@ void frameTests() {
       mouths.addAll(shown(tester).where((asset) => asset.contains("_t")));
     }
     expect(mouths, {"smile_t.png"});
+  });
+}
+
+/// Breathing and swaying while standing (CE-13).
+void idleTests() {
+  /// The top edge and the middle of the bottom edge of [id]'s sprite on screen, every 250 ms for 8 seconds.
+  Future<({List<double> tops, List<Offset> feet})> watch(WidgetTester tester, String id) async {
+    final sprite = find.descendant(of: find.byKey(ValueKey(id)), matching: find.byType(AnimatedScale));
+    final tops = <double>[];
+    final feet = <Offset>[];
+    for (var i = 0; i < 32; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      tops.add(tester.getTopLeft(sprite).dy);
+      feet.add((tester.getBottomLeft(sprite) + tester.getBottomRight(sprite)) / 2);
+    }
+    return (tops: tops, feet: feet);
+  }
+
+  double spread(Iterable<double> values) => values.reduce(max) - values.reduce(min);
+
+  PoiActor miki({bool breathe = true}) =>
+      PoiActor(id: "miki", sprite: "miki.png", position: SpritePosition.center, breathe: breathe);
+
+  testWidgets('a breathing character rises and falls from their feet, which stay put', (tester) async {
+    await _portrait(tester);
+    await tester.pumpWidget(_wrap(Poi(actors: [miki()])));
+    final seen = await watch(tester, "miki");
+    final height = tester.getSize(find.byType(OverflowBox)).height;
+    expect(spread(seen.tops), greaterThan(height * 0.004), reason: "a breath is about 0.8% of the height");
+    expect(spread(seen.tops), lessThan(height * 0.02));
+    expect(spread([for (final foot in seen.feet) foot.dy]), lessThan(0.5));
+    expect(spread([for (final foot in seen.feet) foot.dx]), lessThan(0.5));
+  });
+
+  testWidgets('characters stand still unless they breathe, and with reduced motion', (tester) async {
+    await _portrait(tester);
+    await tester.pumpWidget(_wrap(Poi(actors: [miki(breathe: false)])));
+    expect(spread((await watch(tester, "miki")).tops), 0);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(_wrap(Poi(actors: [miki()])));
+    expect(spread((await watch(tester, "miki")).tops), 0);
   });
 }

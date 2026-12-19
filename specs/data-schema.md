@@ -64,6 +64,7 @@ A profile with sprites can say how tall the character is, so the VN stage sizes 
 | :--- | :--- | :--- | :--- |
 | `height` | `num` | No | How tall the character is, in any unit the whole cast shares (cm, say). Left out, the stage takes them as tall as the tallest character. |
 | `head` | `{"top": num, "chin": num}`, shares from 0 to 1, top above chin | No | Where the head is on the sprites, measured once on one pose: the top of the hair and the bottom of the chin, as shares of the sprite height from its top edge. The stage takes the head as 1/6 of `height` and the top of the hair at `height`, which sets how big the art draws the character and where it stands. Left out, the sprites are taken as head to toe. |
+| `breathe` | `bool` | No | `true` makes the character breathe and sway a little while standing on the VN stage (presentation modes §2.1). Default `false`. |
 
 ### Blink and talk frames (`frames`)
 

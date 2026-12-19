@@ -29,10 +29,21 @@ class PoiActor {
   /// Blink and talk frames of [sprite], as asset paths (CE-13). Null keeps the sprite still.
   final SpriteFrames? frames;
 
-  const PoiActor({required this.id, required this.sprite, required this.position, this.height, this.head, this.frames});
+  /// Whether the character breathes and sways a little while standing ([Profile.breathe]).
+  final bool breathe;
+
+  const PoiActor({
+    required this.id,
+    required this.sprite,
+    required this.position,
+    this.height,
+    this.head,
+    this.frames,
+    this.breathe = false,
+  });
 
   /// [height] and [head] from [profile].
-  PoiActor.of(Profile profile, {required this.sprite, required this.position, this.frames})
+  PoiActor.of(Profile profile, {required this.sprite, required this.position, this.frames, this.breathe = false})
     : id = profile.id,
       height = profile.height,
       head = profile.head;
@@ -486,7 +497,13 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
     }
   }
 
-  Widget _sprite(_ActorEntry entry, String? speaker) => _SpriteSlot(
+  Widget _sprite(_ActorEntry entry, String? speaker) {
+    final slot = _slot(entry, speaker);
+    // Stays still with reduced motion: the whole body moves, unlike a blink.
+    return entry.actor.breathe && !reduceMotion ? _Idle(seed: entry.actor.id, child: slot) : slot;
+  }
+
+  Widget _slot(_ActorEntry entry, String? speaker) => _SpriteSlot(
     sprite: entry.actor.sprite,
     frames: entry.actor.frames,
     talking: !widget.instant && widget.talkingId == entry.actor.id,
@@ -830,5 +847,66 @@ class _AnimatedSpriteState extends State<_AnimatedSprite> {
       for (final eyes in widget.frames.blink.toSet()) _overlay(eyes, _eyes, _AnimatedSprite.blinkFade),
       for (final mouth in widget.frames.talk.toSet()) _overlay(mouth, _mouth, _AnimatedSprite.mouthFade),
     ],
+  );
+}
+
+/// A character standing on the stage who breathes and sways a little (CE-13): the sprite stretches up from the feet
+/// by a breath, and leans a touch from side to side on a slower clock. Each character has their own pace and phase,
+/// so a cast never moves in step. The feet stay where they are.
+class _Idle extends StatefulWidget {
+  /// One breath, give or take a tenth.
+  static const breath = Duration(milliseconds: 4000);
+
+  /// One sway from side to side and back, give or take a tenth.
+  static const sway = Duration(milliseconds: 7000);
+
+  /// How much taller the sprite is at the top of a breath.
+  static const breathScale = 0.008;
+
+  /// How far the sprite leans each way, in radians (about 0.3°).
+  static const swayAngle = 0.005;
+
+  final String seed;
+  final Widget child;
+
+  const _Idle({required this.seed, required this.child});
+
+  @override
+  State<_Idle> createState() => _IdleState();
+}
+
+class _IdleState extends State<_Idle> with SingleTickerProviderStateMixin {
+  late final Random _random = Random(widget.seed.hashCode);
+  late final double _breath = _vary(_Idle.breath);
+  late final double _sway = _vary(_Idle.sway);
+  late final double _phase = _random.nextDouble() * 2 * pi;
+
+  /// Seconds since the character came on stage, as the controller's value.
+  late final AnimationController _clock = AnimationController.unbounded(vsync: this)
+    ..repeat(min: 0, max: 3600, period: const Duration(seconds: 3600));
+
+  double _vary(Duration duration) => duration.inMilliseconds / 1000 * (0.9 + 0.2 * _random.nextDouble());
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _clock,
+    child: widget.child,
+    builder: (context, child) {
+      final t = _clock.value;
+      // 0 at the bottom of a breath, 1 at the top, eased by the cosine.
+      final breath = (1 - cos(2 * pi * t / _breath + _phase)) / 2;
+      final lean = sin(2 * pi * t / _sway + _phase) * _Idle.swayAngle;
+      return Transform(
+        alignment: Alignment.bottomCenter,
+        transform: Matrix4.rotationZ(lean)..scaleByDouble(1, 1 + breath * _Idle.breathScale, 1, 1),
+        child: child,
+      );
+    },
   );
 }
