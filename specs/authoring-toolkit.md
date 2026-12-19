@@ -70,7 +70,7 @@ nora:
   avatar: assets/story/sprites/nora_avatar.png
   height: 165               # How tall, in a unit the whole cast shares. Sizes the sprites against each other
   head: { top: 0.01, chin: 0.21 }  # Top of the hair and chin on the sprites, as shares of their height
-  breathe: true             # Breathes and sways a little on the VN stage (CE-13). Default false
+  motion: nora_motion.png   # Motion map: what moves while she stands on the VN stage (CE-13). Default: still
   expressions:
     open: nora_open.png       # Index 0, used when a script names no expression
     frown: nora_frown.png
@@ -86,6 +86,9 @@ A plain string value stays a plain string in every locale. A `{locale: text}` ma
 them on one sprite, in pixels divided by its height (data schema §2).
 An expression map takes only `sprite`, `blink` and `talk`, and needs `sprite`. A frame list can't be empty. The frames
 compile to the profile's `frames` (data schema §2), and `lint` reports a missing frame file at the expression's line.
+`motion` names a motion map in `sprites/`: the sprite with its hair painted red, its cloth green and its shoulders
+blue, then blurred (data schema §2). It compiles to the profile's `motion`, and `lint` reports a missing map at its
+line.
 The engine schema doesn't change: expression names exist only in the toolkit.
 
 ### 1.3 `channels.yaml`
@@ -501,7 +504,7 @@ and audio pipelines. It always exits with `0`: it's a report, and `lint` is the 
 | :--- | :--- | :--- |
 | `background` | `bg/` | `@scene bg=`, `stage background` |
 | `cg` | `bg/` | `media CG`, `stage cg` |
-| `sprite` | `sprites/` | `profiles.yaml` expressions, with their blink and talk frames |
+| `sprite` | `sprites/` | `profiles.yaml` expressions, with their blink and talk frames, and motion maps |
 | `avatar` | `sprites/` or under `asset_prefix` | `profiles.yaml`, `channels.yaml` avatars |
 | `image`, `video`, `voice_note` | `media/` | `media IMAGE`, `media VIDEO`, `media AUDIO` |
 | `clue` | `media/` | `clues.yaml` images |

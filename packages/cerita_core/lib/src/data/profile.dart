@@ -39,9 +39,10 @@ class Profile {
   /// story has none: the sprites stay still.
   final Map<String, SpriteFrames> frames;
 
-  /// Whether the character breathes and sways a little while they stand on the VN stage (`"breathe"`, CE-13). Off by
-  /// default: a robot or a statue shouldn't.
-  final bool breathe;
+  /// The motion map that says where the character moves while they stand on the VN stage (`"motion"`, CE-13): a
+  /// sprite file whose red marks hair, green marks cloth and blue marks the shoulders. Null keeps them still: a robot
+  /// or a statue shouldn't breathe.
+  final String? motion;
 
   /// The JSON it was read from, to show it in another language. Null when built in code.
   final Map<String, dynamic>? _json;
@@ -56,7 +57,7 @@ class Profile {
     this.height,
     this.head,
     this.frames = const {},
-    this.breathe = false,
+    this.motion,
   }) : _json = null;
 
   Profile._fromJson(Map<String, dynamic> json, Localizer localizer)
@@ -69,7 +70,7 @@ class Profile {
       height = (json["height"] as num?)?.toDouble(),
       head = SpriteHead.fromJson(json["head"]),
       frames = SpriteFrames.mapFromJson(json["frames"]),
-      breathe = json["breathe"] == true,
+      motion = json["motion"] as String?,
       _json = json;
 
   factory Profile.fromJson(Map<String, dynamic> json, {Localizer localizer = const Localizer()}) =>

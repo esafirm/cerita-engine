@@ -342,6 +342,17 @@ void main() {
         "error   profiles.json  Missing sprite frame file 'assets/story/sprites/nora_9_talk.png'",
       ]);
     });
+
+    test('a motion map exists (CE-13)', () async {
+      final issues = await _lint(
+        {
+          "index": _conversation([_text("a")]),
+        },
+        nora: {"motion": "nora_motion.png"},
+        assetExists: (path) => !path.contains("motion"),
+      );
+      expect(issues, ["error   profiles.json  Missing motion map file 'assets/story/sprites/nora_motion.png'"]);
+    });
   });
 
   test('the graph links conversations and renders Mermaid', () async {

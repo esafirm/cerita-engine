@@ -306,7 +306,7 @@ class _Compiler {
             },
           if (profile.height != null) "height": profile.height,
           if (profile.head case final head?) "head": {"top": head.top, "chin": head.chin},
-          if (profile.breathe) "breathe": true,
+          if (profile.motion != null) "motion": profile.motion,
         },
     ],
   };

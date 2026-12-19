@@ -1816,3 +1816,29 @@ After the blink and lip flap demo, the user asked for a character that moves whi
   setting is for.
 - **Revisit if** the motion reads as too faint or too strong on a phone. The two amounts are constants on `_Idle`
   in `poi.dart`, and a per-character amount is the next step if one size doesn't fit the cast.
+
+### 2026-12-19. A motion map says what moves
+
+`breathe: true` is gone. A profile now names a motion map, `motion: miki_motion.png`, and only what the map marks
+moves: the shoulders rise with each breath, and the hair and the skirt drift, while the head and the legs stay still.
+
+We tried two transforms of the whole sprite first: a tilt from the feet, then a bend in 16 horizontal strips that
+lifted the head and swayed it more than the waist. The user judged both on recordings and said that isn't how a
+standing person moves. What they wanted was the shoulders rising, and the hair and clothes drifting.
+
+- **A map, not layers.** Hair and a skirt that move on their own would usually be cut into layers, but the hair
+  hidden behind the jacket would then need painting. A map is one small, blurred image per character: red for hair,
+  green for cloth, blue for the shoulders. The artist paints it over the sprite in any image editor. The catch is
+  that what borders the hair moves a little with it, like the jacket edge beside it. At these amounts it reads as
+  cloth.
+- **A mesh, not strips.** Each image is drawn once as a 25 by 49 grid of triangles (`drawVertices`), and each corner
+  moves as far as the map says. That is one draw per image where the strips took 16. It needs no shader, so it works
+  on mobile and web alike.
+- **One map for every expression.** The expressions of a character share a body, so one map covers the sprites and
+  their frames, and they bend from one pose. A pose that differs a lot would need its own map. That waits until a
+  cast needs it.
+- **Amounts.** The shoulders rise 0.8% of the sprite height about every 4 seconds. The hair drifts up to 2.2% about
+  every 5 seconds and the hem 0.6% about every 6, with the tips trailing the roots like a wave. The user asked for
+  more hair and a bit more shoulder after the first recording, which had 1% and 0.6%.
+- **Opt-in still.** No map, an unreadable map and reduced motion all keep the character still, and `lint` reports a
+  missing map at its `profiles.yaml` line.

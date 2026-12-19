@@ -198,6 +198,7 @@ class StoryLinter {
           asset(null, null, frame, config.sprite, "sprite frame");
         }
       }
+      asset(null, null, profile.motion, config.sprite, "motion map");
       asset(null, null, profile.avatar, config.avatar, "avatar");
     }
 

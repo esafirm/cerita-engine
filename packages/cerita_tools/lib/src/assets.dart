@@ -58,6 +58,7 @@ List<AssetRef> collectAssetRefs(StoryProject project) {
         add("sprite", "sprites", frame, profile.frameSpans[sprite]!);
       }
     }
+    add("sprite", "sprites", profile.motion, profile.motionSpan ?? profile.span);
   }
   for (final channel in project.channels ?? const []) {
     final avatar = channel.avatar;

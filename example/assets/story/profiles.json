@@ -29,7 +29,7 @@
           "talk": ["miki_open_talk.png"]
         }
       },
-      "breathe": true
+      "motion": "miki_motion.png"
     },
     {
       "id": "123ccc",

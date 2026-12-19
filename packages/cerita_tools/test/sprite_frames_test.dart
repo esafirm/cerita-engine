@@ -8,7 +8,7 @@ import 'support.dart';
 
 /// Blink and talk frames on an expression (CE-13).
 void main() {
-  breatheTests();
+  motionTests();
   const script = {"a.cerita": "@conversation index\n@scene VN\nnora\n  en: Hi\nnora:smile\n  en: Ha\n"};
   const cast =
       "nora:\n"
@@ -86,31 +86,47 @@ void main() {
   });
 }
 
-void breatheTests() {
+void motionTests() {
   const script = {"a.cerita": "@conversation index\n@scene VN\nnora\n  en: Hi\nbob\n  en: Yo\n"};
   const bob = "bob:\n  name: Bob\n  expressions:\n    open: bob_open.png\n";
 
-  test('breathe reaches profiles.json only when true', () {
-    final result = compileStory(
-      story(script, profiles: "nora:\n  name: Nora\n  breathe: true\n  expressions:\n    open: nora_open.png\n$bob"),
+  test('a motion map reaches profiles.json and the asset list', () {
+    final project = story(
+      script,
+      profiles: "nora:\n  name: Nora\n  motion: nora_motion.png\n  expressions:\n    open: nora_open.png\n$bob",
     );
+    final result = compileStory(project);
     expect(result.diagnostics.items, isEmpty);
     final json = jsonDecode(result.files["profiles.json"]!) as Map<String, dynamic>;
     final profiles = core.ProfileData.fromJson(json);
-    expect(profiles.byId("nora")?.breathe, isTrue);
-    expect(profiles.byId("bob")?.breathe, isFalse);
-    expect(((json["profiles"] as List)[1] as Map).containsKey("breathe"), isFalse);
+    expect(profiles.byId("nora")?.motion, "nora_motion.png");
+    expect(profiles.byId("bob")?.motion, isNull);
+    expect(((json["profiles"] as List)[1] as Map).containsKey("motion"), isFalse);
+    expect(
+      [
+        for (final ref in collectAssetRefs(project))
+          if (ref.path.contains("motion")) "${ref.kind} ${ref.path} ${ref.span.line}",
+      ],
+      ["sprite sprites/nora_motion.png 3"],
+    );
   });
 
-  test('breathe must be true or false', () {
+  test('a missing motion map is reported at its line', () async {
+    final project = story(
+      script,
+      profiles: "nora:\n  name: Nora\n  motion: nora_motion.png\n  expressions:\n    open: nora_open.png\n$bob",
+      assets: {"sprites/nora_open.png", "sprites/bob_open.png"},
+    );
+    final issues = (await lintStory(project)).sorted().map((d) => d.format()).where((d) => d.contains("motion"));
+    expect(issues, ["profiles.yaml:3: error: Missing motion map file 'sprites/nora_motion.png'"]);
+  });
+
+  test('motion must name a file', () {
     final result = compileStory(
-      story(
-        script,
-        profiles: "nora:\n  name: Nora\n  breathe: yes please\n  expressions:\n    open: nora_open.png\n$bob",
-      ),
+      story(script, profiles: "nora:\n  name: Nora\n  motion: true\n  expressions:\n    open: nora_open.png\n$bob"),
     );
     expect(result.diagnostics.sorted().map((d) => d.format()), [
-      "profiles.yaml:3: error: 'breathe' must be true or false",
+      "profiles.yaml:3: error: 'motion' must name a motion map file",
     ]);
   });
 }

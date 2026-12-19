@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../common/motion.dart';
 import '../skin/story_skin.dart';
 import 'cg_layer.dart';
+import 'sprite_warp.dart';
 import 'stage_transitions.dart';
 import 'weather_layer.dart';
 
@@ -29,8 +30,9 @@ class PoiActor {
   /// Blink and talk frames of [sprite], as asset paths (CE-13). Null keeps the sprite still.
   final SpriteFrames? frames;
 
-  /// Whether the character breathes and sways a little while standing ([Profile.breathe]).
-  final bool breathe;
+  /// The asset of the [MotionMap] that says where the character moves while standing ([Profile.motion]). Null keeps
+  /// them still.
+  final String? motion;
 
   const PoiActor({
     required this.id,
@@ -39,11 +41,11 @@ class PoiActor {
     this.height,
     this.head,
     this.frames,
-    this.breathe = false,
+    this.motion,
   });
 
   /// [height] and [head] from [profile].
-  PoiActor.of(Profile profile, {required this.sprite, required this.position, this.frames, this.breathe = false})
+  PoiActor.of(Profile profile, {required this.sprite, required this.position, this.frames, this.motion})
     : id = profile.id,
       height = profile.height,
       head = profile.head;
@@ -500,7 +502,8 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
   Widget _sprite(_ActorEntry entry, String? speaker) {
     final slot = _slot(entry, speaker);
     // Stays still with reduced motion: the whole body moves, unlike a blink.
-    return entry.actor.breathe && !reduceMotion ? _Idle(seed: entry.actor.id, child: slot) : slot;
+    final motion = entry.actor.motion;
+    return motion != null && !reduceMotion ? _Idle(seed: entry.actor.id, map: motion, child: slot) : slot;
   }
 
   Widget _slot(_ActorEntry entry, String? speaker) => _SpriteSlot(
@@ -638,7 +641,7 @@ class _SpriteSlotState extends State<_SpriteSlot> {
                   child: child,
                 ),
           child: frames == null || frames.isEmpty
-              ? _spriteImage(_shown, widget.imageCacheHeight)
+              ? _spriteImage(context, _shown, widget.imageCacheHeight)
               : _AnimatedSprite(
                   sprite: _shown,
                   frames: frames,
@@ -654,18 +657,24 @@ class _SpriteSlotState extends State<_SpriteSlot> {
 
 /// A sprite or one of its frames, as tall as the slot. Frames are drawn on the sprite's canvas (CE-13), so one
 /// drawn over its sprite at this size lines up with it.
-Widget _spriteImage(String asset, int? cacheHeight) => Image.asset(
-  asset,
-  excludeFromSemantics: true,
-  fit: BoxFit.contain,
-  alignment: Alignment.bottomCenter,
-  gaplessPlayback: true,
-  cacheHeight: cacheHeight,
-  // As tall as the slot, however small the image file is.
-  height: double.infinity,
-  // A missing sprite should not break the scene, and a missing frame shows the sprite under it.
-  errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-);
+Widget _spriteImage(BuildContext context, String asset, int? cacheHeight) {
+  final image = Image.asset(
+    asset,
+    excludeFromSemantics: true,
+    fit: BoxFit.contain,
+    alignment: Alignment.bottomCenter,
+    gaplessPlayback: true,
+    cacheHeight: cacheHeight,
+    // As tall as the slot, however small the image file is.
+    height: double.infinity,
+    // A missing sprite should not break the scene, and a missing frame shows the sprite under it.
+    errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+  );
+  final idle = context.dependOnInheritedWidgetOfExactType<_IdleScope>();
+  return idle == null
+      ? image
+      : idle.state.bend(ResizeImage.resizeIfNeeded(null, cacheHeight, AssetImage(asset)), image);
+}
 
 /// A sprite that blinks and talks with its frames (CE-13, presentation modes §2.1). The eyes frame and the mouth
 /// frame are drawn over the sprite, each on its own clock, so the character can blink mid-sentence.
@@ -835,7 +844,7 @@ class _AnimatedSpriteState extends State<_AnimatedSprite> {
 
   Widget _overlay(String asset, ValueNotifier<String?> current, Duration fade) => ValueListenableBuilder<String?>(
     valueListenable: current,
-    child: _spriteImage(asset, widget.imageCacheHeight),
+    child: _spriteImage(context, asset, widget.imageCacheHeight),
     builder: (_, active, child) => AnimatedOpacity(opacity: active == asset ? 1 : 0, duration: fade, child: child),
   );
 
@@ -843,33 +852,46 @@ class _AnimatedSpriteState extends State<_AnimatedSprite> {
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.bottomCenter,
     children: [
-      _spriteImage(widget.sprite, widget.imageCacheHeight),
+      _spriteImage(context, widget.sprite, widget.imageCacheHeight),
       for (final eyes in widget.frames.blink.toSet()) _overlay(eyes, _eyes, _AnimatedSprite.blinkFade),
       for (final mouth in widget.frames.talk.toSet()) _overlay(mouth, _mouth, _AnimatedSprite.mouthFade),
     ],
   );
 }
 
-/// A character standing on the stage who breathes and sways a little (CE-13): the sprite stretches up from the feet
-/// by a breath, and leans a touch from side to side on a slower clock. Each character has their own pace and phase,
-/// so a cast never moves in step. The feet stay where they are.
+/// A character standing on the stage who breathes, with hair and clothes that drift (CE-13). Their [MotionMap]
+/// says which parts move. Each image of the character, the sprite and its blink and talk frames, is bent from one
+/// [SpritePose] so they stay lined up. Each character has their own seeded pace and phase, so a cast never moves in
+/// step.
 class _Idle extends StatefulWidget {
   /// One breath, give or take a tenth.
   static const breath = Duration(milliseconds: 4000);
 
-  /// One sway from side to side and back, give or take a tenth.
-  static const sway = Duration(milliseconds: 7000);
+  /// How far the shoulders rise at the top of a breath, as a fraction of the sprite's height.
+  static const breathRise = 0.008;
 
-  /// How much taller the sprite is at the top of a breath.
-  static const breathScale = 0.008;
+  /// One drift of the hair from side to side and back, give or take a tenth.
+  static const hair = Duration(milliseconds: 5000);
 
-  /// How far the sprite leans each way, in radians (about 0.3°).
-  static const swayAngle = 0.005;
+  /// How far the hair tips drift, as a fraction of the sprite's height.
+  static const hairDrift = 0.022;
+
+  /// One drift of the cloth from side to side and back, give or take a tenth.
+  static const cloth = Duration(milliseconds: 6000);
+
+  /// How far the hem drifts, as a fraction of the sprite's height.
+  static const clothDrift = 0.006;
+
+  /// How far behind the top the bottom of the sprite drifts, in radians: the tips follow the roots.
+  static const lag = 3.0;
 
   final String seed;
+
+  /// The [MotionMap] asset.
+  final String map;
   final Widget child;
 
-  const _Idle({required this.seed, required this.child});
+  const _Idle({required this.seed, required this.map, required this.child});
 
   @override
   State<_Idle> createState() => _IdleState();
@@ -878,35 +900,78 @@ class _Idle extends StatefulWidget {
 class _IdleState extends State<_Idle> with SingleTickerProviderStateMixin {
   late final Random _random = Random(widget.seed.hashCode);
   late final double _breath = _vary(_Idle.breath);
-  late final double _sway = _vary(_Idle.sway);
+  late final double _hair = _vary(_Idle.hair);
+  late final double _cloth = _vary(_Idle.cloth);
   late final double _phase = _random.nextDouble() * 2 * pi;
+  final ValueNotifier<SpritePose> pose = ValueNotifier(const SpritePose());
+  MotionMap? map;
+  String? _loading;
 
   /// Seconds since the character came on stage, as the controller's value.
   late final AnimationController _clock = AnimationController.unbounded(vsync: this)
+    ..addListener(_move)
     ..repeat(min: 0, max: 3600, period: const Duration(seconds: 3600));
 
   double _vary(Duration duration) => duration.inMilliseconds / 1000 * (0.9 + 0.2 * _random.nextDouble());
 
+  void _move() {
+    final t = _clock.value;
+    pose.value = SpritePose(
+      // 0 at the bottom of a breath, 1 at the top, eased by the cosine.
+      breath: (1 - cos(2 * pi * t / _breath + _phase)) / 2 * _Idle.breathRise,
+      hair: _Idle.hairDrift,
+      hairPhase: 2 * pi * t / _hair + _phase,
+      hairLag: _Idle.lag,
+      cloth: _Idle.clothDrift,
+      clothPhase: 2 * pi * t / _cloth + _phase * 2,
+      clothLag: _Idle.lag,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_Idle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _load();
+  }
+
+  void _load() {
+    final asset = widget.map;
+    if (asset == _loading) return;
+    _loading = asset;
+    MotionMap.load(DefaultAssetBundle.of(context), asset).then((loaded) {
+      if (mounted && _loading == asset) setState(() => map = loaded);
+    });
+  }
+
   @override
   void dispose() {
     _clock.dispose();
+    pose.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _clock,
-    child: widget.child,
-    builder: (context, child) {
-      final t = _clock.value;
-      // 0 at the bottom of a breath, 1 at the top, eased by the cosine.
-      final breath = (1 - cos(2 * pi * t / _breath + _phase)) / 2;
-      final lean = sin(2 * pi * t / _sway + _phase) * _Idle.swayAngle;
-      return Transform(
-        alignment: Alignment.bottomCenter,
-        transform: Matrix4.rotationZ(lean)..scaleByDouble(1, 1 + breath * _Idle.breathScale, 1, 1),
-        child: child,
-      );
-    },
-  );
+  Widget build(BuildContext context) {
+    // Starts the clock.
+    _clock;
+    return _IdleScope(state: this, map: map, child: widget.child);
+  }
+
+  /// [asset] bent by this character's pose, or as it is until the map is read.
+  Widget bend(ImageProvider asset, Widget still) =>
+      map == null ? still : WarpedImage(image: asset, map: map!, pose: pose);
+}
+
+class _IdleScope extends InheritedWidget {
+  final _IdleState state;
+  final MotionMap? map;
+  const _IdleScope({required this.state, required this.map, required super.child});
+  @override
+  bool updateShouldNotify(_IdleScope oldWidget) => state != oldWidget.state || map != oldWidget.map;
 }

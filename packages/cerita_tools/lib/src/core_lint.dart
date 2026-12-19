@@ -164,6 +164,7 @@ SourceSpan _locateProfile(Cast cast, String message) {
       if (file == sprite || frames.files.contains(file)) return profile.frameSpans[sprite]!;
     }
     if (file != null && profile.avatar?.split("/").last == file) return profile.avatarSpan ?? profile.span;
+    if (file != null && profile.motion == file) return profile.motionSpan ?? profile.span;
   }
   return const SourceSpan(Cast.fileName, 1);
 }
