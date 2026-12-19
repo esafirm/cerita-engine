@@ -143,8 +143,25 @@ class _VnStageState extends State<VnStage> {
     for (final MapEntry(key: position, value: info) in controller.stage.sprites.entries)
       if (controller.profileById(info.id) case final profile?)
         if (profile.getSprite(info) case final sprite?)
-          PoiActor.of(profile, sprite: config.sprite(sprite), position: position),
+          PoiActor.of(
+            profile,
+            sprite: config.sprite(sprite),
+            position: position,
+            frames: profile.framesOf(sprite)?.map(config.sprite),
+            motion: profile.motion == null ? null : config.sprite(profile.motion!),
+          ),
   ];
+
+  /// Whose mouth moves (CE-13, presentation modes §2.1): the character whose voice is playing. A line that won't be
+  /// heard, with no voice or with it turned off, moves its speaker's mouth while it types out instead.
+  String? _talking(String? voiced, ItemType? item) {
+    if (voiced != null) return voiced;
+    if (item is! TextItemType || identical(_typedItem, item)) return null;
+    final speaker = item.getProfileInfo()?.id;
+    final settings = controller.settings.value;
+    final heard = item.voice != null && settings.voiceVolume * (settings.voiceVolumes[speaker] ?? 1) > 0;
+    return heard ? null : speaker;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -221,19 +238,24 @@ class _VnStageState extends State<VnStage> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              Poi(
-                background: stage.background == null ? null : config.bg(stage.background!),
-                actors: _actors(),
-                speakerId: item is NarrationItemType ? null : stage.speakerId,
-                direction: controller.direction,
-                zoom: stage.zoom,
-                zoomFocus: stage.zoomFocus,
-                weather: stage.weather,
-                cg: stage.cg == null ? null : config.bg(stage.cg!),
-                cgZoom: stage.cgZoom,
-                cgFocus: stage.cgFocus,
-                instant: instant,
-                cast: PoiCast.ofProfiles(controller.profiles),
+              // Rebuilt on its own while a voice starts and stops, so the mouth follows it (CE-13).
+              ValueListenableBuilder<String?>(
+                valueListenable: controller.audio.voiceSpeaker,
+                builder: (context, voiced, _) => Poi(
+                  background: stage.background == null ? null : config.bg(stage.background!),
+                  actors: _actors(),
+                  speakerId: item is NarrationItemType ? null : stage.speakerId,
+                  direction: controller.direction,
+                  zoom: stage.zoom,
+                  zoomFocus: stage.zoomFocus,
+                  weather: stage.weather,
+                  cg: stage.cg == null ? null : config.bg(stage.cg!),
+                  cgZoom: stage.cgZoom,
+                  cgFocus: stage.cgFocus,
+                  instant: instant,
+                  cast: PoiCast.ofProfiles(controller.profiles),
+                  talkingId: instant ? null : _talking(voiced, item),
+                ),
               ),
               if (item is MediaItemType) _MediaOverlay(item: item, setup: widget.setup, controller: controller),
               // Offstage rather than removed, so the line doesn't type out again when it comes back.

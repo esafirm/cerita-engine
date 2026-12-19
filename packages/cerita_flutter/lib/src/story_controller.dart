@@ -575,7 +575,7 @@ class StoryController extends ChangeNotifier with EngineListener {
     final voice = item.voice;
     if (voice == null) return;
     final path = assets.resolveNow(config.music(voice), localizer.activeLocale);
-    await audio.playVoice(path, character: _characterVolume(item));
+    await audio.playVoice(path, character: _characterVolume(item), speaker: item.getProfileInfo()?.id);
   }
 
   double _characterVolume(ItemType item) => settings.value.voiceVolumes[item.getProfileInfo()?.id] ?? 1;
@@ -935,7 +935,7 @@ class StoryController extends ChangeNotifier with EngineListener {
     await audio.stopVoice();
     if (item is TextItemType && item.voice != null && !skipMode) {
       final voice = assets.resolveNow(config.music(item.voice!), localizer.activeLocale);
-      audio.playVoice(voice, character: _characterVolume(item));
+      audio.playVoice(voice, character: _characterVolume(item), speaker: item.getProfileInfo()?.id);
     }
 
     direction = item is StageItemType ? item : null;

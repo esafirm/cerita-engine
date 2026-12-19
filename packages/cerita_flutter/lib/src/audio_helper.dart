@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// Audio channels for a story: looping BGM and ambience, overlapping SFX and voice-over.
@@ -42,6 +43,12 @@ class AudioHelper with WidgetsBindingObserver {
   /// Character volume of the voice line playing, on top of [voiceVolume].
   double _voiceCharacter = 1;
 
+  final _voiceSpeaker = ValueNotifier<String?>(null);
+
+  /// The profile id of the character whose voice line is playing and can be heard, so the VN stage moves their
+  /// mouth (CE-13). Null when no voice plays, when it is muted, or when the line has no speaker.
+  ValueListenable<String?> get voiceSpeaker => _voiceSpeaker;
+
   /// Volume for voice notes and videos, which use their own players.
   double get voiceVolume => _voiceVolume;
 
@@ -65,6 +72,7 @@ class AudioHelper with WidgetsBindingObserver {
   }
 
   void _unduckVoice() {
+    if (!_disposed) _voiceSpeaker.value = null;
     if (!_voiceDucked) return;
     _voiceDucked = false;
     unduck();
@@ -83,6 +91,8 @@ class AudioHelper with WidgetsBindingObserver {
     }
     _ring.setVolume(sound);
     _voice.setVolume(voice * _voiceCharacter);
+    // A voice turned off mid-line stops moving the mouth. Turned back on, the next line moves it again.
+    if (voice * _voiceCharacter <= 0) _voiceSpeaker.value = null;
   }
 
   void addObserver() {
@@ -94,6 +104,7 @@ class AudioHelper with WidgetsBindingObserver {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _voiceComplete.cancel();
+    _voiceSpeaker.dispose();
     _bgmChannel.cancel();
     _ambienceChannel.cancel();
     for (final player in [_bgm, _ambience, ..._sfx, _voice, _ring]) {
@@ -121,8 +132,9 @@ class AudioHelper with WidgetsBindingObserver {
     return _safePlay(player, path, _soundVolume);
   }
 
-  /// Plays a voice line at the voice volume times [character], the speaker's own volume.
-  Future<void> playVoice(String path, {double character = 1}) async {
+  /// Plays a voice line at the voice volume times [character], the speaker's own volume. [speaker] is the profile
+  /// id of who says it, reported by [voiceSpeaker] while it plays.
+  Future<void> playVoice(String path, {double character = 1, String? speaker}) async {
     if (_disposed) return;
     final generation = ++_voiceGeneration;
     await _stopVoiceInternal();
@@ -134,6 +146,10 @@ class AudioHelper with WidgetsBindingObserver {
     }
     final ok = await _safePlay(_voice, path, _voiceVolume * character);
     if (!ok && generation == _voiceGeneration) _unduckVoice();
+    // A clip short enough to end before play() returns has already finished: no mouth then.
+    if (ok && generation == _voiceGeneration && _voiceVolume * character > 0 && _voice.state == PlayerState.playing) {
+      _voiceSpeaker.value = speaker;
+    }
   }
 
   Future<void> _stopVoiceInternal() async {
@@ -179,6 +195,7 @@ class AudioHelper with WidgetsBindingObserver {
     _duckCount = 0;
     _voiceDucked = false;
     _ringing = false;
+    _voiceSpeaker.value = null;
     await Future.wait([
       _bgmChannel.stopNow(),
       _ambienceChannel.stopNow(),
@@ -199,6 +216,7 @@ class AudioHelper with WidgetsBindingObserver {
       _bgm.pause();
       _ambience.pause();
       _voice.pause();
+      _voiceSpeaker.value = null;
       _ring.pause();
     }
   }

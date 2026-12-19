@@ -260,6 +260,16 @@ class StoryLinter {
       for (final sprite in profile.sprites) {
         asset(null, null, sprite, config.sprite, "sprite");
       }
+      // Blink and talk frames (CE-13): files like sprites, keyed by one of the profile's sprites.
+      for (final MapEntry(key: sprite, value: frames) in profile.frames.entries) {
+        if (!profile.sprites.contains(sprite)) {
+          fileError("profiles.json", LintChecks.asset, "Frames for '$sprite' name no sprite of ${profile.name}");
+        }
+        for (final frame in frames.files) {
+          asset(null, null, frame, config.sprite, "sprite frame");
+        }
+      }
+      asset(null, null, profile.motion, config.sprite, "motion map");
       asset(null, null, profile.avatar, config.avatar, "avatar");
     }
 

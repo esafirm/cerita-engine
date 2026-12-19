@@ -1816,3 +1816,80 @@ After v1, Claude Code and Codex each passed all 10 tasks on the first attempt, u
   specification help, so they stay.
 - **No run needed a fix round, so the new messages weren't tested on agents.** `messages_test.dart` holds them to
   the rules instead. The harder task set on Seawall (PRD §16) would test them, and it is still open.
+
+## Animated sprites (CE-13)
+
+*2026-12-19. Data schema §2, presentation modes §2.1, authoring toolkit §1.2.*
+
+The Animated sprites idea went from `BACKLOG.md` to a built feature in one pass, on its own branch and worktree.
+The PRD was written and built without a review round, so its decisions are Claude's calls and are open to change
+before the branch is merged.
+
+- **Frames are overlays on the sprite's canvas**, not replacement frames and not cropped patches. Eyes and mouth
+  can move at once without a frame for every pair, and an artist exports them as layers with no offsets to get
+  wrong.
+- **`frames` is a map keyed by sprite file**, next to `sprites`, so `sprites` stays a plain list and nothing that
+  reads it changes. In `profiles.yaml` an expression becomes a map only when it has frames.
+- **The mouth follows the voice, and typing only when there's no voice to hear.** `AudioHelper.voiceSpeaker` says
+  whose clip is playing and audible. A muted clip falls back to typing, so a mouth never moves in silence while the
+  player could expect sound.
+- **Reduced motion keeps blinks and mouths.** They move in place, like the fades that already stay.
+- **No `animate` flag on `Poi`.** Save thumbnails and title screens build actors without frames, so they stay still
+  by default. A title screen that wants a blinking cast passes the frames.
+- **The mouth flaps like other VN engines'.** The first build picked a random mouth every 100 ms among several talk
+  frames. The user judged it not good on the screenshots and asked to do what most VN engines do, so the mouth now
+  steps through the sprite's own mouth and the talk frames in order and back, and one talk frame is
+  enough. Ren'Py's lip flap recipe and Naninovel's layered characters work this way.
+- **The demo art is made by a script**, not drawn. Miki's blink frames paint skin over her eyes with a lid line.
+  Her one talk frame is her own mouth stretched down 1.45 times with the top lip in place and the inside shaded,
+  after a hand-painted round mouth looked out of style. It shows the feature, and it would not pass as finished art.
+- **Cost:** a full-canvas overlay decodes as big as its sprite. With three characters on stage and three frames
+  each, the stage holds twelve sprite-sized images instead of three.
+- **Revisit if** a device runs short of memory with Seawall-sized sprites (cropped overlays then), or if mouths
+  moving through pauses in a clip look wrong (a mouth track per clip from the voice tool, PRD v2).
+- **2026-12-19** We keep the overlays mounted so frame changes only update opacity. Mouths fade over 70 ms
+  and hold open a little longer. The timing varies to break up the steady beat. Blinks fade over 40 ms and
+  reopen more slowly so the lids no longer snap between poses.
+
+## Idle motion for VN characters (CE-13)
+
+*2026-12-19. Presentation modes §2.1, data schema §2, PRD D8.*
+
+After the blink and lip flap demo, the user asked for a character that moves while still standing. A profile with
+`breathe: true` now breathes and sways on the VN stage: the sprite stretches up from the feet by 0.8% about every
+4 seconds and leans 0.3° each way about every 7, at a pace and phase of its own.
+
+- **A transform, not art.** It works on any sprite, with no frames to draw.
+- **Opt-in per character.** A robot or a statue shouldn't breathe. And an endless animation keeps a widget test from
+  settling, so turning it on for every character would have broken Seawall's full-game test and changed every
+  story at once. Wrong Number's Miki turns it on as the demo.
+- **Stops with reduced motion.** Unlike a blink or a mouth, the whole body moves, which is the kind of motion the
+  setting is for.
+- **Revisit if** the motion reads as too faint or too strong on a phone. The two amounts are constants on `_Idle`
+  in `poi.dart`, and a per-character amount is the next step if one size doesn't fit the cast.
+
+### 2026-12-19. A motion map says what moves
+
+`breathe: true` is gone. A profile now names a motion map, `motion: miki_motion.png`, and only what the map marks
+moves: the shoulders rise with each breath, and the hair and the skirt drift, while the head and the legs stay still.
+
+We tried two transforms of the whole sprite first: a tilt from the feet, then a bend in 16 horizontal strips that
+lifted the head and swayed it more than the waist. The user judged both on recordings and said that isn't how a
+standing person moves. What they wanted was the shoulders rising, and the hair and clothes drifting.
+
+- **A map, not layers.** Hair and a skirt that move on their own would usually be cut into layers, but the hair
+  hidden behind the jacket would then need painting. A map is one small, blurred image per character: red for hair,
+  green for cloth, blue for the shoulders. The artist paints it over the sprite in any image editor. The catch is
+  that what borders the hair moves a little with it, like the jacket edge beside it. At these amounts it reads as
+  cloth.
+- **A mesh, not strips.** Each image is drawn once as a 25 by 49 grid of triangles (`drawVertices`), and each corner
+  moves as far as the map says. That is one draw per image where the strips took 16. It needs no shader, so it works
+  on mobile and web alike.
+- **One map for every expression.** The expressions of a character share a body, so one map covers the sprites and
+  their frames, and they bend from one pose. A pose that differs a lot would need its own map. That waits until a
+  cast needs it.
+- **Amounts.** The shoulders rise 0.8% of the sprite height about every 4 seconds. The hair drifts up to 2.2% about
+  every 5 seconds and the hem 0.6% about every 6, with the tips trailing the roots like a wave. The user asked for
+  more hair and a bit more shoulder after the first recording, which had 1% and 0.6%.
+- **Opt-in still.** No map, an unreadable map and reduced motion all keep the character still, and `lint` reports a
+  missing map at its `profiles.yaml` line.

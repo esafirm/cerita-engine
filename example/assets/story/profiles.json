@@ -22,7 +22,14 @@
         "miki_open.png",
         "miki_frown.png",
         "miki_smile.png"
-      ]
+      ],
+      "frames": {
+        "miki_open.png": {
+          "blink": ["miki_open_blink1.png", "miki_open_blink2.png"],
+          "talk": ["miki_open_talk.png"]
+        }
+      },
+      "motion": "miki_motion.png"
     },
     {
       "id": "123ccc",

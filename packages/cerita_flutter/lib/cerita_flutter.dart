@@ -44,6 +44,7 @@ export 'src/vn/cg_layer.dart';
 export 'src/vn/dialogue_box.dart';
 export 'src/vn/nvl_page.dart';
 export 'src/vn/poi.dart';
+export 'src/vn/sprite_warp.dart' show MotionMap;
 export 'src/vn/stage_transitions.dart';
 export 'src/vn/vn_stage.dart';
 export 'src/vn/weather_layer.dart';

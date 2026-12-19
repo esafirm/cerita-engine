@@ -1,7 +1,10 @@
+import 'dart:math';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:cerita_flutter/cerita_flutter.dart';
+import 'package:cerita_flutter/src/vn/sprite_warp.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -38,6 +41,8 @@ Future<void> _portrait(WidgetTester tester) async {
 }
 
 void main() {
+  frameTests();
+  idleTests();
   testWidgets('a moved character keeps its widget and slides to the new slot', (tester) async {
     await tester.pumpWidget(_wrap(Poi(actors: [_actor("nora", SpritePosition.left)])));
     final element = tester.element(find.byKey(const ValueKey("nora")));
@@ -466,4 +471,214 @@ class _SlowBundle extends CachingAssetBundle {
     await (_waiting[key] ??= Completer()).future;
     return ByteData.sublistView(_pixel);
   }
+}
+
+/// Blink and talk frames (CE-13).
+void frameTests() {
+  const frames = SpriteFrames(blink: ["nora_b1.png", "nora_b2.png"], talk: ["nora_t1.png", "nora_t2.png"]);
+  PoiActor nora({SpriteFrames? with_ = frames}) =>
+      PoiActor(id: "nora", sprite: "nora.png", position: SpritePosition.center, frames: with_);
+  List<String> shown(WidgetTester tester) => [
+    for (final layer in tester.widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity)))
+      if (layer.opacity == 1 && layer.child is Image) ((layer.child as Image).image as AssetImage).assetName,
+  ];
+
+  testWidgets('a character with blink frames blinks now and then, frames forward and back', (tester) async {
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()])));
+    final seen = <String>[];
+    final changes = <int>[];
+    // Two to six seconds between blinks: 13 seconds holds at least two.
+    for (var i = 0; i < 13000 ~/ 10; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      final eyes = shown(tester).where((asset) => asset.contains("_b")).join(",");
+      if (seen.isEmpty || seen.last != eyes) {
+        seen.add(eyes);
+        changes.add(i * 10);
+      }
+    }
+    expect(seen.first, "", reason: "the eyes start open");
+    expect(changes[2] - changes[1], 50);
+    expect(changes[4] - changes[2], 150);
+    expect(seen.join(" "), contains("nora_b1.png nora_b2.png nora_b1.png "));
+    final blinks = [
+      for (var i = 1; i < seen.length; i++)
+        if (seen[i - 1].isEmpty && seen[i] == "nora_b1.png") i,
+    ];
+    expect(blinks.length, greaterThanOrEqualTo(2));
+    expect(shown(tester).where((asset) => asset.contains("_t")), isEmpty, reason: "nobody talks");
+  });
+
+  testWidgets('the talking character flaps through the talk frames in order and back, then closes', (tester) async {
+    String mouth() => shown(tester).where((asset) => asset.contains("_t")).join();
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "nora")));
+    await tester.pump();
+    final first = find.image(const AssetImage("nora_t1.png"));
+    final image = tester.widget<Image>(first);
+    await tester.pump(const Duration(milliseconds: 35));
+    expect(
+      tester
+          .widget<FadeTransition>(find.ancestor(of: first, matching: find.byType(FadeTransition)).first)
+          .opacity
+          .value,
+      closeTo(0.5, 0.01),
+    );
+    final mouths = [mouth()];
+    for (var i = 0; i < 90 && mouths.length < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      if (mouths.last != mouth()) mouths.add(mouth());
+      expect(tester.widget<Image>(first), same(image));
+    }
+    expect(mouths, ["nora_t1.png", "nora_t2.png", "nora_t1.png", "", "nora_t1.png", "nora_t2.png"]);
+
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "miki")));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(shown(tester).where((asset) => asset.contains("_t")), isEmpty);
+  });
+
+  testWidgets('skipped lines and characters without frames stay still', (tester) async {
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "nora", instant: true)));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(shown(tester), isEmpty);
+    expect(find.byType(Image), findsNWidgets(5));
+
+    await tester.pumpWidget(_wrap(Poi(actors: [nora(with_: null)], talkingId: "nora")));
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.image(const AssetImage("nora.png")), findsOneWidget);
+  });
+
+  testWidgets('an expression change takes its own frames', (tester) async {
+    const smile = SpriteFrames(talk: ["smile_t.png"]);
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "nora")));
+    await tester.pumpWidget(
+      _wrap(
+        Poi(
+          actors: [PoiActor(id: "nora", sprite: "smile.png", position: SpritePosition.center, frames: smile)],
+          talkingId: "nora",
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 50),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 2),
+    );
+    final mouths = <String>{};
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+      mouths.addAll(shown(tester).where((asset) => asset.contains("_t")));
+    }
+    expect(mouths, {"smile_t.png"});
+  });
+}
+
+/// Breathing and swaying while standing (CE-13).
+/// Serves one motion map, made in [idleTests].
+class _MapBundle extends CachingAssetBundle {
+  final ByteData png;
+  _MapBundle(this.png);
+
+  @override
+  Future<ByteData> load(String key) async => key == "miki_motion.png" ? png : throw FlutterError("No asset $key");
+}
+
+void idleTests() {
+  /// A motion map on the mesh's grid: a still head, then hair over the shoulders, then cloth to the bottom.
+  Future<AssetBundle> bundle(WidgetTester tester) async => (await tester.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..drawRect(const Rect.fromLTWH(0, 0, 25, 12), Paint()..color = const Color(0xFF000000))
+      ..drawRect(const Rect.fromLTWH(0, 12, 25, 13), Paint()..color = const Color(0xFFFF00FF))
+      ..drawRect(const Rect.fromLTWH(0, 25, 25, 24), Paint()..color = const Color(0xFF00FF00));
+    final image = await recorder.endRecording().toImage(MotionMap.columns, MotionMap.rows);
+    final bundle = _MapBundle((await image.toByteData(format: ui.ImageByteFormat.png))!);
+    // Read outside the test's fake clock, where the stage can't read it.
+    await MotionMap.load(bundle, "miki_motion.png");
+    return bundle;
+  }))!;
+
+  PoiActor miki({bool motion = true, SpriteFrames? frames}) => PoiActor(
+    id: "miki",
+    sprite: "miki.png",
+    position: SpritePosition.center,
+    frames: frames,
+    motion: motion ? "miki_motion.png" : null,
+  );
+
+  /// How far the head, the hair and the cloth in the middle of the sprite have moved, every 250 ms for 8 seconds.
+  Future<List<({Offset head, Offset hair, Offset cloth})>> watch(WidgetTester tester) async => [
+    for (var i = 0; i < 32; i++)
+      await tester.pump(const Duration(milliseconds: 250)).then((_) {
+        final warped = tester.widgetList<WarpedImage>(find.byType(WarpedImage)).firstOrNull;
+        Offset at(int row) => warped?.map.shift(warped.pose.value, MotionMap.columns ~/ 2, row) ?? Offset.zero;
+        return (head: at(5), hair: at(18), cloth: at(40));
+      }),
+  ];
+
+  double spread(Iterable<double> values) => values.reduce(max) - values.reduce(min);
+
+  /// Shows [actors] on a stage that reads its motion maps from [assets].
+  Future<void> show(WidgetTester tester, AssetBundle assets, List<PoiActor> actors) async {
+    await tester.pumpWidget(
+      DefaultAssetBundle(
+        bundle: assets,
+        child: _wrap(Poi(actors: actors)),
+      ),
+    );
+    // A map read outside the fake clock tells the stage on the real one.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pump();
+  }
+
+  testWidgets('hair and cloth drift and the shoulders rise where the map says, and the head stays still', (
+    tester,
+  ) async {
+    await _portrait(tester);
+    final assets = await bundle(tester);
+    await show(tester, assets, [miki()]);
+    final seen = await watch(tester);
+    expect(find.byType(WarpedImage), findsOneWidget);
+    expect(
+      spread([
+        for (final s in seen) ...[s.head.dx, s.head.dy],
+      ]),
+      0,
+    );
+    expect(spread([for (final s in seen) s.hair.dx]), greaterThan(0.01), reason: "hair drifts about 2% of the height");
+    expect(spread([for (final s in seen) s.hair.dy]), greaterThan(0.004), reason: "a breath is about 0.8%");
+    expect([for (final s in seen) s.hair.dy], everyElement(lessThanOrEqualTo(0)), reason: "the shoulders rise");
+    expect(spread([for (final s in seen) s.cloth.dx]), greaterThan(0.005));
+    expect(spread([for (final s in seen) s.cloth.dy]), 0);
+  });
+
+  testWidgets('the sprite and its frames bend alike', (tester) async {
+    await _portrait(tester);
+    final assets = await bundle(tester);
+    final frames = const SpriteFrames(blink: ["blink.png"], talk: ["talk.png"]);
+    await show(tester, assets, [miki(frames: frames)]);
+    final warped = tester.widgetList<WarpedImage>(find.byType(WarpedImage)).toList();
+    expect(warped, hasLength(3));
+    expect(warped.map((w) => w.pose).toSet(), hasLength(1));
+  });
+
+  testWidgets('characters stand still without a map, with an unreadable one, and with reduced motion', (tester) async {
+    await _portrait(tester);
+    final assets = await bundle(tester);
+    await show(tester, assets, [miki(motion: false)]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(WarpedImage), findsNothing);
+
+    expect(await tester.runAsync(() => MotionMap.load(assets, "broken.png")), isNull);
+    await show(tester, assets, [
+      PoiActor(id: "miki", sprite: "miki.png", position: SpritePosition.center, motion: "broken.png"),
+    ]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(WarpedImage), findsNothing);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await show(tester, assets, [miki()]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(WarpedImage), findsNothing);
+  });
 }

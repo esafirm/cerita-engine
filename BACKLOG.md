@@ -15,12 +15,13 @@ Most of the engine was checked on an Android emulator (see "Device checks" in th
 
 [CE-09 Route coverage](specs/backlog/09-route-coverage.md), [CE-10 Story observer](specs/backlog/10-story-observer.md), [CE-11 Custom item types](specs/backlog/11-custom-item-types.md) and [CE-12 Authoring with agents](specs/backlog/12-agent-authoring.md) are done. The CE-09 and CE-10 PRDs each list a v2: coverage in the developer panel and more than one route per ending (CE-09), and coverage merged with playtest logs (CE-10). CE-12 leaves a harder task set on Seawall open (PRD §16), and builds the agent guide (10.6) only if that set shows the need.
 
+[CE-13 Animated sprites](specs/backlog/13-animated-sprites.md) is done in the engine: blink and talk frames per expression, with Wrong Number's Miki as the demo. Seawall has no frames yet. Its art is the open question in the PRD.
+
 ## Ideas
 
 Bigger features worth doing, not scheduled yet.
 
 - **More phone apps.** An email inbox, a social feed or notes next to the messenger, so a hybrid story can put a clue in a post or a mail. Seawall's plot already turns on an email, told through chat and narration.
-- **Animated sprites.** Eye blinks and mouth flaps from layered frames, with the mouth moving while a voice clip plays. Much cheaper than Live2D or Spine.
 - **Editor support for `.cerita`.** Colors, live lint problems and go to definition in an editor, through the standard language protocol. Parked while scripts are mostly written by agents (CE-12). It can reuse CE-12's lookup.
 - **Downloadable episodes.** Story packs fetched after install, so new chapters ship without an app update. Needs a remote source for the asset loader, pack versions that old saves can still load, and an integrity check. Seawall sells Day 3 onwards but bundles every day.
 

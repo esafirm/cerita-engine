@@ -28,13 +28,14 @@ void main() {
     Map<String, dynamic> index, {
     PlayerSettings settings = const PlayerSettings(),
     bool settle = true,
+    List<Map<String, dynamic>>? profiles,
   }) async {
     final storage = InMemoryStoryStorage();
     await storage.saveSettings(settings);
     final audio = SilentAudio();
     final setup = StorySetup(
       config: const LoaderConfig(),
-      loader: FakeEngineLoader({"index": index}),
+      loader: FakeEngineLoader({"index": index}, profiles: profiles),
       storage: storage,
       audio: () => audio,
     );
@@ -245,6 +246,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.current?.getText(), "two");
     expect(audio.calls, ["bgm assets/story/music/night.mp3 3000", "ambience null 0"]);
+  });
+
+  group('animated sprites (CE-13)', () {
+    const cast = [
+      {
+        "id": "nora",
+        "name": "Nora",
+        "sprites": ["nora.png"],
+        "frames": {
+          "nora.png": {
+            "blink": ["nora_blink.png"],
+            "talk": ["nora_talk.png"],
+          },
+        },
+      },
+    ];
+    String? talking(WidgetTester tester) => tester.widget<Poi>(find.byType(Poi).last).talkingId;
+
+    testWidgets('the mouth moves while the voice plays', (tester) async {
+      final (_, audio) = await pumpStory(
+        tester,
+        _story([_text("Hey", voice: "nora_01.mp3"), _text("Hi")]),
+        settings: const PlayerSettings(textMsPerChar: 0),
+        profiles: cast,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(audio.speaking.value, "nora");
+      expect(talking(tester), "nora");
+      expect(tester.widget<Poi>(find.byType(Poi).last).actors.single.frames?.talk, [
+        "assets/story/sprites/nora_talk.png",
+      ]);
+
+      // The clip ends while the line is still up.
+      audio.speaking.value = null;
+      await tester.pump();
+      expect(talking(tester), isNull);
+    });
+
+    testWidgets('a line without a voice moves the mouth while it types out', (tester) async {
+      await pumpStory(
+        tester,
+        _story([_text("A line long enough to take a while to type out"), _text("Hi")]),
+        settings: const PlayerSettings(textMsPerChar: 40),
+        profiles: cast,
+        settle: false,
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(talking(tester), "nora");
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      expect(talking(tester), isNull);
+    });
   });
 
   testWidgets('voices play at the speaker volume and replay from the backlog', (tester) async {
