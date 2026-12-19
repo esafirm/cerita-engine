@@ -9,6 +9,9 @@ class TranscriptEntry {
   final SceneMode mode;
   final String? channelId;
 
+  /// Phone apps: whose phone, see [Scene.owner].
+  final String? owner;
+
   /// Interpolated item JSON, localized fields still per locale. Null for player replies.
   final Map<String, dynamic>? item;
 
@@ -23,6 +26,7 @@ class TranscriptEntry {
     required this.conversationKey,
     required this.mode,
     this.channelId,
+    this.owner,
     this.item,
     this.playerText,
     this.clueId,
@@ -40,6 +44,7 @@ class TranscriptEntry {
       conversationKey: json["conversation_key"] as String,
       mode: SceneMode.fromKey(json["mode"] as String?),
       channelId: json["channel_id"] as String?,
+      owner: json["owner"] as String?,
       item: json["item"] == null ? null : Map<String, dynamic>.from(json["item"] as Map),
       playerText: LocalizedText.fromJson(json["player_text"]),
       clueId: json["clue"] as String?,
@@ -50,6 +55,7 @@ class TranscriptEntry {
     "conversation_key": conversationKey,
     "mode": mode.key,
     if (channelId != null) "channel_id": channelId,
+    "owner": ?owner,
     if (item != null) "item": item,
     if (playerText != null) "player_text": playerText!.toJson(),
     if (clueId != null) "clue": clueId,

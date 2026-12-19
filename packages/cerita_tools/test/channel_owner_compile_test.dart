@@ -46,4 +46,15 @@ void main() {
     final warnings = (await lintStory(project)).items.map((d) => d.message);
     expect(warnings, isNot(contains("Character 'sekar' is never used")));
   });
+
+  test("a phone's owner and an opened profile count as using the character", () async {
+    final project = story({
+      "a.cerita": "@conversation index\n@scene FEED owner=sekar\nopen profile tasya\n",
+    }, profiles: _cast);
+    final warnings = (await lintStory(project)).items.map((d) => d.message);
+    expect(warnings, isNot(contains(matches("Character .* is never used"))));
+    final index = StoryIndex(project);
+    expect([for (final use in index.lookup("sekar").single.uses) "${use.span.line} ${use.role}"], ["2 owner"]);
+    expect([for (final use in index.lookup("tasya").single.uses) "${use.span.line} ${use.role}"], ["3 open"]);
+  });
 }

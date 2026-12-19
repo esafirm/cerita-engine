@@ -157,6 +157,9 @@ StoryStats storyStats(StoryProject project, {String? locale, num? wpm}) {
         extra = (item.typingMs ?? 0) / 1000;
       case MediaItem():
         extra = pacing.mediaSeconds + (item.typingMs ?? 0) / 1000;
+      case PhoneItem(:final image):
+        // Read in the app, and a photo takes a look like a chat photo.
+        if (image != null) extra = pacing.mediaSeconds.toDouble();
       case ChoiceItem():
         for (final option in item.options) {
           count += words(option.texts["text"]);

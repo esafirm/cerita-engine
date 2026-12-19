@@ -136,7 +136,6 @@ clues:
     description:
       id: 'Bos Bima ke Didit, Bima di-CC: "Sekar A. pegang salinan AMDAL asli + rekaman orang dinas. Mohon ditangani dengan bijak." Bocorannya dari Bima.'
       en: 'Bima''s boss to Didit, Bima copied in: "Sekar A. has a copy of the original AMDAL + a recording of someone from the office. Please handle it wisely." The leak was Bima.'
-    image: photo_bima_email.webp
     key: true
     chapter: { id: Hari 5, en: Day 5 }
   pier_wait:

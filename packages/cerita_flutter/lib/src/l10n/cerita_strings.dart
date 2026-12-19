@@ -228,11 +228,77 @@ abstract class CeritaStrings {
 
   /// The player's line after presenting a clue, in the backlog and the NVL page.
   String presented(String title);
+
+  // Phone apps (CE-14).
+  /// The in-game menu entry that reopens the apps.
+  String get phone;
+  String get mail;
+  String get feed;
+  String get notes;
+
+  /// The app's name in its header and in the Phone menu.
+  String appName(SceneMode mode) => switch (mode) {
+    SceneMode.mail => mail,
+    SceneMode.feed => feed,
+    SceneMode.notes => notes,
+    _ => chat,
+  };
+
+  /// Under the app's name when it's on another character's phone.
+  String phoneOf(String name);
+  String get mailTo;
+  String get mailCc;
+  String replySubject(String subject) => subject.startsWith("Re: ") ? subject : "Re: $subject";
+  String get unread;
+  String get posts;
+  String get nothingHereYet;
+
+  /// A count as the language groups its digits: 1,284 or 1.284.
+  String count(int value);
+  String likes(int count);
+  String comments(int count);
+
+  /// Groups [value]'s digits with [separator].
+  static String grouped(int value, String separator) {
+    final digits = value.abs().toString();
+    final out = StringBuffer(value < 0 ? "-" : "");
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(separator);
+      out.write(digits[i]);
+    }
+    return out.toString();
+  }
 }
 
 class EnglishCeritaStrings extends CeritaStrings {
   const EnglishCeritaStrings();
 
+  @override
+  String get phone => "Phone";
+  @override
+  String get mail => "Mail";
+  @override
+  String get feed => "Feed";
+  @override
+  String get notes => "Notes";
+  @override
+  String phoneOf(String name) => "$name's phone";
+  @override
+  String get mailTo => "to";
+  @override
+  String get mailCc => "cc";
+  @override
+  String get unread => "Unread";
+  @override
+  String get posts => "Posts";
+  @override
+  String get nothingHereYet => "Nothing here yet.";
+  @override
+  String count(int value) => CeritaStrings.grouped(value, ",");
+  @override
+  String likes(int count) => count == 1 ? "1 like" : "${this.count(count)} likes";
+  @override
+  String comments(int count) => count == 1 ? "1 comment" : "${this.count(count)} comments";
   @override
   String get languageName => "English";
   @override
@@ -513,6 +579,32 @@ class EnglishCeritaStrings extends CeritaStrings {
 class IndonesianCeritaStrings extends CeritaStrings {
   const IndonesianCeritaStrings();
 
+  @override
+  String get phone => "Ponsel";
+  @override
+  String get mail => "Email";
+  @override
+  String get feed => "Beranda";
+  @override
+  String get notes => "Catatan";
+  @override
+  String phoneOf(String name) => "Ponsel $name";
+  @override
+  String get mailTo => "kepada";
+  @override
+  String get mailCc => "cc";
+  @override
+  String get unread => "Belum dibaca";
+  @override
+  String get posts => "Postingan";
+  @override
+  String get nothingHereYet => "Belum ada apa-apa.";
+  @override
+  String count(int value) => CeritaStrings.grouped(value, ".");
+  @override
+  String likes(int count) => "${this.count(count)} suka";
+  @override
+  String comments(int count) => "${this.count(count)} komentar";
   @override
   String get languageName => "Bahasa Indonesia";
   @override

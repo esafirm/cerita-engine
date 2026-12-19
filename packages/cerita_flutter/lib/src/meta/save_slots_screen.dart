@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/cerita_strings.dart';
 import '../l10n/story_language.dart';
+import '../phone/phone_screen.dart';
 import '../story_setup.dart';
 import '../vn/poi.dart';
 
@@ -184,6 +185,7 @@ class SaveThumbnail extends StatelessWidget {
           null => Icons.bookmark_outline,
           _ when mode == SceneMode.chat => Icons.chat_bubble_outline,
           _ when mode == SceneMode.call => Icons.call_outlined,
+          _ when mode.isApp => PhoneScreen.iconOf(mode),
           _ => Icons.auto_stories_outlined,
         }, color: scheme.outline),
       );

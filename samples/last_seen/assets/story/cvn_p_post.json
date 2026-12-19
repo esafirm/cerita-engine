@@ -1,0 +1,55 @@
+{
+  "conversation_id": "cvn_p_post",
+  "chapter": {
+    "id": "Prolog",
+    "en": "Prologue"
+  },
+  "title": {
+    "id": "Pesan Terakhir",
+    "en": "The Last Message"
+  },
+  "scene": {
+    "mode": "FEED",
+    "day": 0,
+    "time": "02:22",
+    "music": "bgm_low_tide.mp3"
+  },
+  "conversations": [
+    {
+      "type": "POST",
+      "post": "ep12_teaser",
+      "profile": "suara_pesisir",
+      "text": {
+        "id": "Segera. Yang ini beda. Doain gue.",
+        "en": "Coming soon. This one's different. Pray for me."
+      },
+      "time": {
+        "id": "6 hari lalu",
+        "en": "6 days ago"
+      },
+      "image": "photo_ep12_teaser.webp",
+      "unlock_id": "photo_ep12_teaser",
+      "image_title": {
+        "id": "Teaser Episode 12",
+        "en": "Episode 12 teaser"
+      },
+      "likes": 1284,
+      "comments": 96
+    },
+    {
+      "type": "OPEN",
+      "post": "ep12_teaser",
+      "effects": [
+        {
+          "variable": "clue_ep12_teaser",
+          "op": "set",
+          "value": true
+        }
+      ]
+    },
+    {
+      "type": "JUMP",
+      "target": "p_sekar"
+    }
+  ]
+}

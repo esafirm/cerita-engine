@@ -600,21 +600,7 @@ bima:panicked
 narration
   id: Dia ngeluarin HP-nya, ngetik sesuatu, dan HP gue geter. Email. Diteruskan.
   en: He takes out his phone, types something, and my phone buzzes. An email. Forwarded.
-media IMAGE photo_bima_email.webp unlock=photo_bima_email
-  id: "Pak Didit, info dari Bima (tim kami): Sekar A. pegang salinan AMDAL asli + rekaman orang dinas. Mohon ditangani dengan bijak."
-  en: "Pak Didit, info from Bima (on our team): Sekar A. has a copy of the original AMDAL + a recording of someone from the office. Please handle it wisely."
-set
-  clue bima_email
-  remember knows_bima_email
-dinda:crying
-  id: "Ditangani dengan bijak."
-  en: "Handle it wisely."
-bima:ashamed
-  id: Senin sore Sekar nanya ke gue jadwal kapal ke Pulau Pari. Gue kira buat liputan. Gue nggak nanya. Gue nggak pernah nanya apa-apa ke dia.
-  en: Monday afternoon Sekar asked me about the ferry times to Pulau Pari. I thought it was for a story. I didn't ask. I never asked her anything.
-set
-  set bima_confessed true
--> d5n_night
+-> d5n_email
 
 # Dinda stops a wrong accusation once, if she trusts Raka enough to argue. Otherwise, or the second time, Raka names Tasya.
 branch label=leak_tasya
@@ -635,6 +621,45 @@ bima:irritated label=leak_vague
 narration
   id: Dia balik ke mobilnya. Lampu belakangnya merah, terus belok, terus hilang. Kayak semua orang di cerita ini.
   en: He walks back to his car. Its tail lights are red, then they turn, then they're gone. Like everyone in this story.
+-> d5n_night
+
+
+# Bima forwards the email to Raka's inbox (CE-14).
+@conversation d5n_email chapter="Hari 5" chapter.en="Day 5" title="Orang Dekatnya" title.en="Someone Close to Her"
+@scene MAIL day=5 time=18:52 music=bgm_unease.mp3
+
+mail rudy_forward by=bima sfx=sfx_msg_receive.mp3
+  subject id: Fwd: FYI - podcast SA
+  subject en: Fwd: FYI - SA podcast
+  to id: Raka
+  to en: Raka
+  time id: 18:52
+  time en: 18:52
+  id: ---------- Pesan terusan ----------\nDari: R. Hartono\nKepada: Aditya N.\nCc: Bima S.\nTanggal: Rab, 21.14\nSubjek: FYI - podcast SA\n\nPak Didit, info dari Bima (tim kami): Sekar A. pegang salinan AMDAL asli + rekaman orang dinas. Mohon ditangani dengan bijak.\n\nSalam,\nRudy
+  en: ---------- Forwarded message ----------\nFrom: R. Hartono\nTo: Aditya N.\nCc: Bima S.\nDate: Wed, 21:14\nSubject: FYI - SA podcast\n\nPak Didit, info from Bima (on our team): Sekar A. has a copy of the original AMDAL + a recording of someone from the office. Please handle it wisely.\n\nRegards,\nRudy
+open mail rudy_forward
+  clue bima_email
+  remember knows_bima_email
+
+-> d5n_confession
+
+
+@conversation d5n_confession chapter="Hari 5" chapter.en="Day 5" title="Orang Dekatnya" title.en="Someone Close to Her"
+@scene VN bg=bg_sekar_house_gate_night.webp music=bgm_unease.mp3 ambience=amb_room_night.mp3 day=5 time=18:55
+
+stage
+  show raka:neutral left
+  show dinda:crying center
+  show bima:ashamed right
+
+dinda:crying
+  id: "Ditangani dengan bijak."
+  en: "Handle it wisely."
+bima:ashamed
+  id: Senin sore Sekar nanya ke gue jadwal kapal ke Pulau Pari. Gue kira buat liputan. Gue nggak nanya. Gue nggak pernah nanya apa-apa ke dia.
+  en: Monday afternoon Sekar asked me about the ferry times to Pulau Pari. I thought it was for a story. I didn't ask. I never asked her anything.
+set
+  set bima_confessed true
 -> d5n_night
 
 

@@ -93,6 +93,9 @@ List<AssetRef> collectAssetRefs(StoryProject project) {
           };
           add(kind, folder, item.uri, item.span);
           add("sfx", "music", item.sfx, item.span);
+        case PhoneItem():
+          add("image", "media", item.image, item.span);
+          add("sfx", "music", item.sfx, item.span);
         case StageItem():
           for (final action in item.actions) {
             final file = action.fields["file"];

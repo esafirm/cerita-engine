@@ -464,36 +464,35 @@ narration [if REPORT_DIDIT == 'keep']
 
 
 @conversation d4_notebook chapter="Hari 4" chapter.en="Day 4" title="Catatan" title.en="Notes"
-@scene CHAT channel=sekar_notes day=4 time=11:15 music=bgm_unsent.mp3 status=none
+@scene NOTES owner=sekar day=4 time=11:15 music=bgm_unsent.mp3
 
 narration
   id: Akun cloud-nya kebuka di percobaan ketiga. Isinya foto-foto liputan, ratusan. Dan satu aplikasi catatan yang Sekar pake kayak chat sama dirinya sendiri.
   en: Her cloud account opens on the third try. Hundreds of reporting photos. And a notes app that Sekar used like a chat with herself.
 
-timestamp
-  id: Tiga minggu lalu
-  en: Three weeks ago
-sekar
+note ep12
+  title id: ep 12. laut siapa
+  title en: ep 12. whose sea
+  time id: Tiga minggu lalu
+  time en: Three weeks ago
   id: patok baru di depan angke. 14 titik. nggak ada papan
   en: new stakes off angke. 14 of them. no sign
-sekar
+note ep12
   id: izinnya keluar 2019. survei lingkungannya tanggal berapa??
   en: the permit came out in 2019. when was the environmental survey??
 
-timestamp
-  id: Dua minggu lalu
-  en: Two weeks ago
-sekar
+note ep12
+  time id: Dua minggu lalu
+  time en: Two weeks ago
   id: narsum mau ngomong. tapi cuma di laut. katanya darat banyak kuping
   en: the source will talk. but only out at sea. says the land has too many ears
-sekar
+note ep12
   id: rekaman udah 2x backup. satu di laptop. satu yang gue bawa ke mana2
   en: recording backed up twice. one on the laptop. one i carry everywhere
 
-timestamp
-  id: Senin lalu
-  en: Last Monday
-media IMAGE photo_notebook_page.webp by=sekar unlock=photo_notebook_page [if clue_sekar_notebook == true]
+note ep12 image=photo_notebook_page.webp unlock=photo_notebook_page [if clue_sekar_notebook == true]
+  time id: Senin lalu
+  time en: Last Monday
   id: buat jaga2 kalau halamannya gue sobek
   en: just in case i tear the page out
   clue notebook_page

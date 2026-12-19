@@ -153,7 +153,8 @@ Each conversation file represents a scene, chat session, or story chapter.
 
 | Field | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `mode` | `"VN"` \| `"CHAT"` \| `"CALL"` | No (defaults to `"VN"`) | Active presentation mode for this conversation. |
+| `mode` | `"VN"` \| `"CHAT"` \| `"CALL"` \| `"MAIL"` \| `"FEED"` \| `"NOTES"` | No (defaults to `"VN"`) | Active presentation mode for this conversation. `MAIL`, `FEED` and `NOTES` are the phone apps (CE-14, presentation modes §1.3). |
+| `owner` | `String` | No | Phone apps only. The profile whose phone the app is on, like a chat thread's `owner` (§2). Left out, it's the player's. |
 | `background` | `String` | No | Background image filename in `bgDir`. |
 | `music` | `String` | No | Looping BGM filename in `musicDir`. |
 | `ambience` | `String` | No | Looping background sound (rain, crowd, café) in `musicDir`, played under the music. |
@@ -581,6 +582,52 @@ Use `CUSTOM` for what `CHOICE` and `INPUT` can't show. A plain code prompt is an
 `"keyboard": "digits"`. A lock screen with a wallpaper, a clock and a keypad that shakes on a wrong code is a
 `CUSTOM` step.
 
+### 4.14 Phone app items (`MAIL`, `POST`, `COMMENT`, `NOTE`, `OPEN`, CE-14)
+
+What the phone apps show (presentation modes §1.3). They belong in `MAIL`, `FEED` and `NOTES` scenes, and land in
+the app of the scene's mode, on the scene's `owner`'s phone. Each mail, post and note has an id of its own, unique
+in the story, that later items name.
+
+```json
+{ "type": "MAIL", "mail": "rudy_forward", "profile": "bima", "from": "Bima Sakti",
+  "to": { "id": "saya", "en": "me" }, "subject": { "id": "Fwd: FYI", "en": "Fwd: FYI" },
+  "text": { "id": "…", "en": "…" }, "time": "21:40", "sfx": "sfx_mail.mp3" }
+{ "type": "POST", "post": "ep12_teaser", "profile": "suara_pesisir", "text": "…",
+  "time": { "id": "3 hari lalu", "en": "3 days ago" }, "image": "photo_ep12_teaser.webp",
+  "unlock_id": "photo_ep12_teaser", "likes": 1284, "comments": 96 }
+{ "type": "COMMENT", "post": "ep12_teaser", "profile": "dinda", "text": "…" }
+{ "type": "NOTE", "note": "sekar_notes", "title": "…", "time": "…", "text": "…" }
+{ "type": "OPEN", "mail": "rudy_forward" }
+```
+
+| Item | Field | Type | Required | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `MAIL` | `mail` | `String` | Yes | The mail's id. |
+| | `profile` | `String` | No | The sender's profile, for the avatar, and the sender's name without `from`. |
+| | `from` | text | Without `profile` | The sender as the mail shows it. |
+| | `to`, `cc` | text | No | The recipients as the mail shows them. |
+| | `subject` | text | Yes | |
+| | `text` | text | Yes | The body. [Text tags](#6-text-tags) work, `\n` breaks a line. |
+| `POST` | `post` | `String` | Yes | The post's id. |
+| | `profile` | `String` | Yes | The account that posts: a profile, with its `name`, `handle`, `avatar` and `bio` (§2). |
+| | `text` | text | Yes | |
+| | `likes`, `comments` | `int` | No | The counts as shown. The comment count is at least the comments shown. |
+| `COMMENT` | `post` | `String` | Yes | The post it's under. |
+| | `profile` | `String` | Yes | Who comments. |
+| | `text` | text | Yes | |
+| `NOTE` | `note` | `String` | Yes | The note's id. Every `NOTE` with it adds one entry, and opens the note. |
+| | `title` | text | On the note's first entry | The note's title. A later entry can change it. |
+| | `text` | text | Yes | The entry. |
+| `OPEN` | `mail`, `post`, `note` or `profile` | `String` | One of them | Opens that mail, post or note, delivered earlier, or that account's profile. An opened mail is read. |
+| `MAIL`, `POST`, `COMMENT`, `NOTE` | `time` | text | No | When, as the app shows it: `"21:40"`, "3 days ago", or a note entry's date. `HH:MM` shows like the chat header's time. |
+| `MAIL`, `POST`, `NOTE` | `image` | `String` | No | A photo in `mediaDir`: the mail's attachment, the post's photo, the entry's photo. |
+| | `unlock_id`, `image_title` | `String`, text | No | The photo's Gallery entry and its name there, like `MEDIA` (§4.3). |
+| `MAIL`, `POST`, `COMMENT`, `NOTE` | `sfx` | `String` | No | A sound when it arrives. |
+
+A choice, input or evidence answer in an app scene is the phone owner's reply: a mail "Re:" the opened mail, a
+comment under the opened post (or the newest), or an entry of the opened note (presentation modes §1.3). `TEXT`,
+`NARRATION` and `MEDIA` items work in app scenes as lines over the app.
+
 ---
 
 ## 5. Targets & Labels
@@ -661,6 +708,9 @@ A plain string is the same text in every language, so single-language stories ne
 | `WAIT` | `notification_text` |
 | `ENDING` | `title`, `summary` |
 | `CUSTOM` | `text`, each entry of `labels`, and the `reply` of each outcome and of the `fallback` |
+| `MAIL` | `from`, `to`, `cc`, `subject`, `text`, `time`, `image_title` |
+| `POST`, `NOTE` | `title` (`NOTE`), `text`, `time`, `image_title` |
+| `COMMENT` | `text`, `time` |
 | `profiles.json` | `name`, `bio` |
 | `channels.json` | `name`, `status` |
 | `clues.json` | each clue's `title`, `description`, `chapter` |
@@ -668,7 +718,8 @@ A plain string is the same text in every language, so single-language stories ne
 Logic fields never take a locale object: `id`, `condition`, `effects`, `variable`, `target`, `value`,
 `profile`, `uri`, `voice`, `sfx`, `music`, `background`, `unlock_id`, `ending_id`, `handle`, `scene.time`, an
 `INPUT`'s `keyboard`, `min_length` and `max_length`, a clue's `id` and `image`, and a `CUSTOM` step's `custom`,
-`params` (with everything in it), outcome `value`s, `samples` and `default_result`.
+`params` (with everything in it), outcome `value`s, `samples` and `default_result`, and a phone app item's
+`mail`, `post`, `note`, `image`, `likes` and `comments`.
 
 ### 7.2 Fallback
 

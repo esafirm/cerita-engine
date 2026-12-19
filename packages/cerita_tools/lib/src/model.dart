@@ -415,6 +415,9 @@ class SceneNode {
   /// `status=none`: no status in the chat header for this scene.
   bool hideStatus = false;
 
+  /// `owner=`: phone apps, whose phone.
+  String? owner;
+
   SceneNode(this.span, this.mode);
 }
 
@@ -464,3 +467,41 @@ const statementKeywords = {
   "evidence",
   "custom",
 };
+
+/// A phone app item (CE-14): `mail` (`MAIL`), `post` (`POST`), `comment` (`COMMENT`) or `note` (`NOTE`). [id] is
+/// the mail, post or note id, and the post a comment is under.
+class PhoneItem extends ItemNode {
+  @override
+  final String type;
+  final String id;
+  ProfileRef? by;
+  String? image;
+  String? unlock;
+  String? sfx;
+  int? likes;
+  int? comments;
+
+  PhoneItem(super.span, this.type, this.id);
+
+  /// The JSON field [id] goes in: `mail`, `post` or `note`.
+  String get idField => switch (type) {
+    "MAIL" => "mail",
+    "NOTE" => "note",
+    _ => "post",
+  };
+
+  /// The statement keyword it was written with.
+  String get keyword => type.toLowerCase();
+}
+
+/// `open mail|post|note|profile <id>` (`OPEN`, CE-14).
+class OpenItem extends ItemNode {
+  /// `mail`, `post`, `note` or `profile`.
+  final String kind;
+  final String target;
+
+  OpenItem(super.span, this.kind, this.target);
+
+  @override
+  String get type => "OPEN";
+}

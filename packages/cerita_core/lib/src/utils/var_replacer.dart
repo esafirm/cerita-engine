@@ -22,7 +22,10 @@ extension VariableReplacer on String {
 /// Logic fields (`condition`, `variable`, `target`, `uri`, `effects`) are left untouched.
 /// Values in `text`, which can have text tags, are inserted with their tags escaped.
 Map<String, dynamic> interpolateItemJson(Map<String, dynamic> json, Map<String, dynamic> dataMap) {
-  const textKeys = {"text", "caption", "transcript", "title", "summary", "notification_text", "default_value"};
+  const textKeys = {
+    "text", "caption", "transcript", "title", "summary", "notification_text", "default_value", //
+    "subject", "from", "to", "cc", "image_title",
+  };
 
   String fill(String key, String text) => text.replaceWithVars(dataMap, escapeTags: key == "text");
 

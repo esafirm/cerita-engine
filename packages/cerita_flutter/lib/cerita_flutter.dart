@@ -34,6 +34,8 @@ export 'src/meta/playtest_log_tiles.dart';
 export 'src/meta/route_flowchart.dart';
 export 'src/meta/save_slots_screen.dart';
 export 'src/meta/settings_screen.dart';
+export 'src/phone/phone_app_view.dart';
+export 'src/phone/phone_screen.dart';
 export 'src/player_prefs.dart';
 export 'src/shared_prefs_story_storage.dart';
 export 'src/skin/story_skin.dart';

@@ -25,7 +25,7 @@ class AnimeVnSkin extends StorySkin {
       opacity: fadeThrough,
       child: switch (mode) {
         // The phone rises into view.
-        SceneMode.chat => SlideTransition(
+        SceneMode.chat || SceneMode.mail || SceneMode.feed || SceneMode.notes => SlideTransition(
           position: Tween(begin: const Offset(0, 0.12), end: Offset.zero).animate(fadeThrough),
           child: child,
         ),

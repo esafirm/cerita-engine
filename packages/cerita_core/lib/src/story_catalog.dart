@@ -1,6 +1,7 @@
 import 'data/conversation.dart';
 import 'data/items/ending.dart';
 import 'data/items/media.dart';
+import 'data/items/phone.dart';
 import 'data/items/stage.dart';
 import 'data/items/text.dart';
 import 'loader.dart';
@@ -17,7 +18,7 @@ class StoryCatalog {
     return StoryCatalog(await Future.wait([for (final key in keys) loader.loadConversation(key)]));
   }
 
-  /// Gallery entries: `MEDIA` items and `cg` stage actions with an unlock id, the first of each id in file order.
+  /// Gallery entries: `MEDIA` items, `cg` stage actions and phone app photos with an unlock id, the first of each id in file order.
   List<CatalogEntry<MediaItemType>> get media => _media
       .fold(
         <String, CatalogEntry<MediaItemType>>{},
@@ -60,6 +61,7 @@ class StoryCatalog {
       for (final item in conversation.conversations) {
         final found = switch (item) {
           MediaItemType() => [item],
+          PhoneItemType() => [?item.galleryItem()],
           StageItemType(:final actions) => [for (final action in actions.whereType<CgAction>()) ?action.galleryItem()],
           _ => const <MediaItemType>[],
         };

@@ -11,7 +11,7 @@ final _targetPattern = RegExp(r"^[A-Za-z0-9_]*(#[A-Za-z0-9_-]+)?$");
 /// Variable names, including `persistent.*` and `meta.*` (engine-and-state §2).
 final variablePattern = RegExp(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)*$");
 final _attrKeyPattern = RegExp(r"^([a-z_]+)(?:\.([a-z]{2,3}(?:-[A-Za-z0-9]+)?))?$");
-final _textLinePattern = RegExp(r"^(?:([a-z]+) )?([a-z]{2,3}(?:-[A-Za-z0-9]+)?):(?:[ \t](.*))?$");
+final _textLinePattern = RegExp(r"^(?:([a-z][a-z_]*) )?([a-z]{2,3}(?:-[A-Za-z0-9]+)?):(?:[ \t](.*))?$");
 final _durationPattern = RegExp(r"^(\d+(?:\.\d+)?)(ms|s)?$");
 final _numberPattern = RegExp(r"^-?\d+(\.\d+)?$");
 final _effectLinePattern = RegExp(r"^([+-][A-Za-z_]|set\s|toggle\s|remember\s|clue\s)");
@@ -24,7 +24,9 @@ final _clueEffectPattern = RegExp(r"^clue\s+(\S+)$");
 final _singleEffectPattern = RegExp(r"^(toggle|remember)\s+(\S+)$");
 final _unescapePattern = RegExp(r"\\([n|\\])");
 
-const _modes = {"VN", "CHAT", "CALL"};
+const _modes = {"VN", "CHAT", "CALL", "MAIL", "FEED", "NOTES"};
+const _appModes = {"MAIL", "FEED", "NOTES"};
+const _openKinds = {"mail", "post", "note", "profile"};
 const _mediaTypes = {"IMAGE", "AUDIO", "VIDEO", "CG"};
 const _positions = ["far_left", "left", "center", "right", "far_right"];
 const _textboxStyles = {"adv", "nvl"};
@@ -44,7 +46,7 @@ const _jsonFields = {"notification": "notification_text"};
 /// every statement keyword the parser knows.
 const _forms = {
   "@conversation": "@conversation <key> [checkpoint]",
-  "@scene": "@scene VN|CHAT|CALL",
+  "@scene": "@scene VN|CHAT|CALL|MAIL|FEED|NOTES",
   "->": "-> <target>",
   "call": "call <target>",
   "return": "return",
@@ -61,6 +63,11 @@ const _forms = {
   "ending": "ending <id> TRUE|GOOD|NORMAL|BAD|SECRET",
   "evidence": "evidence [<VARIABLE>]",
   "custom": "custom <name> [<VARIABLE>]",
+  "mail": "mail <id>",
+  "post": "post <id>",
+  "comment": "comment <post>",
+  "note": "note <id>",
+  "open": "open mail|post|note|profile <id>",
 };
 
 const _variableRule = "Use letters, digits and _, starting with a letter or _, with dots for persistent.<name>";
@@ -73,6 +80,8 @@ String _describeHolder(TextHolder holder) => switch (holder) {
   ItemNode(:final type) when type == "CHOICE" => "choice",
   InputItem() => "input",
   CustomItem() => "custom",
+  PhoneItem(:final keyword) => keyword,
+  OpenItem() => "open",
   MediaItem(:final mediaType) => "media $mediaType",
   WaitItem() => "wait",
   EndingItem() => "ending",
@@ -220,6 +229,8 @@ class ScriptParser {
       "ending" => _ending(st),
       "evidence" => _evidenceItem(st),
       "custom" => _customItem(st),
+      "mail" || "post" || "comment" || "note" => _phoneItem(st, word),
+      "open" => _openItem(st),
       _ => _speakerLine(st, word),
     };
     if (item == null) return;
@@ -281,7 +292,7 @@ class ScriptParser {
     if (conversation.items.isNotEmpty) return _error(st.span, "@scene must come before the first statement");
     final mode = st.next();
     if (mode == null || !_modes.contains(mode)) {
-      return _error(st.span, "@scene needs a mode: VN, CHAT or CALL");
+      return _error(st.span, "@scene needs a mode: VN, CHAT, CALL, MAIL, FEED or NOTES");
     }
     final scene = SceneNode(st.span, mode)
       ..background = st.take("bg")
@@ -290,6 +301,7 @@ class ScriptParser {
       ..ring = st.take("ring")
       ..textbox = st.choose("textbox", _textboxStyles)
       ..channel = st.take("channel")
+      ..owner = st.take("owner")
       ..time = st.take("time");
     final hangUp = st.take("hangup");
     if (hangUp != null) scene.hangUp = _target(hangUp, st.span, "hangup");
@@ -305,6 +317,9 @@ class ScriptParser {
     if (day != null) {
       scene.day = int.tryParse(day);
       if (scene.day == null) _error(st.span, "@scene day= must be a whole number, not '$day'");
+    }
+    if (scene.owner != null && !_appModes.contains(mode)) {
+      _error(st.span, "@scene owner= is only for phone app scenes (MAIL, FEED or NOTES), not $mode");
     }
     for (final (set, name) in [
       (scene.ring != null, "ring"),
@@ -346,6 +361,61 @@ class ScriptParser {
 
   ItemNode _narration(_Statement st, String word) =>
       NarrationItem(st.span, word == "narration" ? null : word)..sfx = st.take("sfx");
+
+  /// `mail <id>`, `post <id>`, `comment <post>` and `note <id>` (spec §2.2, CE-14).
+  ItemNode? _phoneItem(_Statement st, String word) {
+    final id = st.next();
+    if (id == null || !_keyPattern.hasMatch(id)) {
+      _error(
+        st.span,
+        id == null
+            ? "$word needs ${word == "comment" ? "the id of the post it's under" : "an id"}, e.g. ${_forms[word]}"
+            : "Invalid $word id '$id': use letters, digits and _",
+      );
+      return null;
+    }
+    final item = PhoneItem(st.span, word.toUpperCase(), id)
+      ..by = st.profile("by")
+      ..sfx = st.take("sfx");
+    if (word != "comment") {
+      item
+        ..image = st.take("image")
+        ..unlock = st.take("unlock");
+    }
+    if (word == "post") {
+      item
+        ..likes = _count(st, "likes")
+        ..comments = _count(st, "comments");
+    }
+    return item;
+  }
+
+  int? _count(_Statement st, String key) {
+    final raw = st.take(key);
+    if (raw == null) return null;
+    final count = int.tryParse(raw);
+    if (count == null || count < 0) _error(st.span, "post $key= must be a whole number from 0, not '$raw'");
+    return count;
+  }
+
+  /// `open mail|post|note|profile <id>` (spec §2.2, CE-14).
+  ItemNode? _openItem(_Statement st) {
+    final kind = st.next();
+    if (kind == null || !_openKinds.contains(kind)) {
+      if (kind == null) {
+        _error(st.span, "open needs what it opens: ${_forms["open"]}");
+      } else {
+        _unknown(st.span, "thing to open", kind, _openKinds);
+      }
+      return null;
+    }
+    final target = st.next();
+    if (target == null || !_keyPattern.hasMatch(target)) {
+      _error(st.span, target == null ? "open $kind needs an id" : "Invalid $kind id '$target'");
+      return null;
+    }
+    return OpenItem(st.span, kind, target);
+  }
 
   ItemNode? _media(_Statement st) {
     final mediaType = st.next();
@@ -760,6 +830,9 @@ class ScriptParser {
     final value = unescapeText((match.group(3) ?? "").trim());
     // A custom step takes any label name next to its text (spec §2.2, CE-11).
     final label = holder is CustomItem && field != "tts";
+    if (label && field.contains("_")) {
+      return _error(span, "A custom step's label name is lowercase letters, not '$field'");
+    }
     if (field == "tts" && !allowed.contains(field)) {
       return _error(
         span,
@@ -801,8 +874,12 @@ class ScriptParser {
     MediaItem() => ("caption", const {"title", "caption", "transcript"}),
     WaitItem() => ("notification", const {"notification"}),
     EndingItem() => ("title", const {"title", "summary"}),
+    PhoneItem(type: "MAIL") => ("text", const {"text", "from", "to", "cc", "subject", "time", "image_title"}),
+    PhoneItem(type: "POST") => ("text", const {"text", "time", "image_title"}),
+    PhoneItem(type: "COMMENT") => ("text", const {"text", "time"}),
+    PhoneItem() => ("text", const {"text", "title", "time", "image_title"}),
     CustomOutcomeNode() => ("reply", const {"reply"}),
-    BranchItem() || JumpItem() || ReturnItem() || SetItem() || StageItem() => ("text", const <String>{}),
+    BranchItem() || JumpItem() || ReturnItem() || SetItem() || StageItem() || OpenItem() => ("text", const <String>{}),
     _ => ("text", const {"text"}),
   };
 
@@ -1049,6 +1126,9 @@ class ScriptParser {
       ChoiceItem() => item.texts["text"] == null ? "a choice needs a prompt" : null,
       InputItem() => item.texts["text"] == null ? "an input needs a prompt" : null,
       EndingItem() => item.texts["title"] == null ? "an ending needs a title" : null,
+      PhoneItem(type: "MAIL") when item.texts["subject"] == null =>
+        "a mail needs a subject, e.g. 'subject ${config.sourceLocale}: ...', and a body",
+      PhoneItem(:final keyword) => item.texts["text"] == null ? "a $keyword needs text" : null,
       _ => null,
     };
     for (final item in conversation.items) {

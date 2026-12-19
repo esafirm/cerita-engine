@@ -123,7 +123,9 @@ void main() {
       }
 
       for (final key in await loader.listConversationKeys()) {
-        for (final item in (await loader.loadConversation(key)).conversations) {
+        final conversation = await loader.loadConversation(key);
+        count(conversation.scene.owner);
+        for (final item in conversation.conversations) {
           count(item.getProfileInfo()?.id);
           if (item is! core.StageItemType) continue;
           for (final action in item.actions) {

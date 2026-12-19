@@ -12,6 +12,7 @@ import 'flow.dart';
 import 'input.dart';
 import 'media.dart';
 import 'narration.dart';
+import 'phone.dart';
 import 'stage.dart';
 import 'text.dart';
 import 'wait.dart';
@@ -38,6 +39,11 @@ abstract class ItemType {
       },
       InputItemType.type => InputItemType.fromJson(json, localizer: localizer),
       CustomItemType.type => CustomItemType.fromJson(json, localizer: localizer),
+      MailItemType.type => MailItemType.fromJson(json, localizer: localizer),
+      PostItemType.type => PostItemType.fromJson(json, localizer: localizer),
+      CommentItemType.type => CommentItemType.fromJson(json, localizer: localizer),
+      NoteItemType.type => NoteItemType.fromJson(json, localizer: localizer),
+      OpenItemType.type => OpenItemType.fromJson(json),
       BranchItemType.type => BranchItemType.fromJson(json),
       WaitItemType.type => WaitItemType.fromJson(json, localizer: localizer),
       EndingItemType.type => EndingItemType.fromJson(json, localizer: localizer),

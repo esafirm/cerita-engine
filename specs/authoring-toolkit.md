@@ -181,7 +181,7 @@ Every engine item ([data schema §4](data-schema.md#4-conversation-item-types-co
 | Statement | Compiles to | Attributes and modifiers |
 | :--- | :--- | :--- |
 | `@conversation <key>` | A conversation file: `index.json` for `index`, else `cvn_<key>.json` | `id=` (`conversation_id`, default `cvn_<key>`), `chapter=`, `title=`, `checkpoint` |
-| `@scene <VN\|CHAT\|CALL>` | Its `scene`. Leave it out for a conversation that keeps the current scene, like a shared `CALL` target | `bg=`, `music=`, `ambience=`, `ring=` (`CALL` only: the call rings in with this sound until answered), `hangup=` (`CALL` only: where the story goes when the player hangs up or declines, a target like `->`), `stay=` and `stay.en=` (`CALL` only, without `hangup=`: what the player's character thinks when they try to end it), `textbox=adv\|nvl`, `channel=`, `day=`, `time=`, `status=` (`status=none` hides the chat status) |
+| `@scene <VN\|CHAT\|CALL\|MAIL\|FEED\|NOTES>` | Its `scene`. Leave it out for a conversation that keeps the current scene, like a shared `CALL` target | `bg=`, `music=`, `ambience=`, `ring=` (`CALL` only: the call rings in with this sound until answered), `hangup=` (`CALL` only: where the story goes when the player hangs up or declines, a target like `->`), `stay=` and `stay.en=` (`CALL` only, without `hangup=`: what the player's character thinks when they try to end it), `textbox=adv\|nvl`, `channel=`, `owner=` (phone apps: whose phone), `day=`, `time=`, `status=` (`status=none` hides the chat status) |
 | `<speaker>[:<expression>]` | `TEXT` | `[far_left]` `[left]` `[center]` `[right]` `[far_right]`, `[offstage]`, `typing=`, `sfx=`, `voice=` |
 | `narration` / `system` / `timestamp` | `NARRATION` (no style / `system` / `timestamp`) | `sfx=` |
 | `media <IMAGE\|AUDIO\|VIDEO\|CG> <file>` | `MEDIA` | `by=`, `unlock=`, `typing=`, `sfx=` |
@@ -290,6 +290,45 @@ custom lock_screen PASSCODE digits=4 default="2019" sample="0000" label=napkin
 - A step without a variable takes no `?` lines, `default=` or `sample=`. The core linter reports the rest of the
   rules (authoring tools §1.1).
 
+
+#### Phone apps
+
+`@scene MAIL`, `@scene FEED` and `@scene NOTES` (CE-14, [data schema §4.14](data-schema.md#414-phone-app-items-mail-post-comment-note-open-ce-14))
+open the inbox, the feed and notes. `owner=<speaker>` puts the app on that character's phone.
+
+```text
+@conversation d5n_email chapter="Hari 5" chapter.en="Day 5" title=Email title.en=Email
+@scene MAIL day=5 time=21:42
+
+mail rudy_forward by=bima sfx=sfx_msg_receive.mp3
+  subject id: Fwd: FYI - podcast SA
+  subject en: Fwd: FYI - SA podcast
+  to id: saya
+  to en: me
+  time id: 21.40
+  time en: 21:40
+  id: ---------- Pesan terusan ----------\n…
+  en: ---------- Forwarded message ----------\n…
+open mail rudy_forward
+  clue bima_email
+```
+
+| Statement | Compiles to | Attributes and modifiers |
+| :--- | :--- | :--- |
+| `mail <id>` | `MAIL` | `by=` (`profile`, the sender), `image=`, `unlock=`, `sfx=` |
+| `post <id>` | `POST` | `by=` (the account, required), `image=`, `unlock=`, `likes=`, `comments=`, `sfx=` |
+| `comment <post>` | `COMMENT` | `by=` (required), `sfx=` |
+| `note <id>` | `NOTE` | `image=`, `unlock=`, `sfx=` |
+| `open mail\|post\|note\|profile <id>` | `OPEN` | |
+
+- Text: `<locale>:` is the body or the post, comment or entry. `from`, `to`, `cc`, `subject` (mails), `title`
+  (notes), `time` and `image_title` are other fields, e.g. `subject en: Fwd: FYI`.
+- A mail without `by=` needs `from <locale>:`. A note's first entry needs a `title`.
+- Each mail, post and note id is unique in the story, and `comment` and `open` name one that is delivered
+  somewhere in it. `open profile` names a profile.
+- These statements only go in their own app's scene: `mail` in `MAIL`, `post` and `comment` in `FEED`, `note` in
+  `NOTES`, and `open` in the app it opens (`profile` in `FEED`). Lint reports one anywhere else.
+
 ### 2.3 Text
 
 Text goes in the statement's body, one line per locale:
@@ -315,6 +354,9 @@ nora:smile
 | `media` | `caption` (`transcript` for `AUDIO`) | `title`, `caption`, `transcript`, `tts` (`AUDIO`) |
 | `wait` | `notification` (`notification_text`) | |
 | `ending` | `title` | `summary` |
+| `mail` | `text` (the body) | `from`, `to`, `cc`, `subject`, `time`, `image_title` |
+| `post`, `comment` | `text` | `time`, `image_title` (`post`) |
+| `note` | `text` (the entry) | `title`, `time`, `image_title` |
 
 `tts <locale>:` (spoken-text override) and `delivery:` (how a line should sound, not localized) only go into
 the voice manifest (§3.4). They never reach the story JSON.

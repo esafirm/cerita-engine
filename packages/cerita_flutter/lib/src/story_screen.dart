@@ -15,6 +15,8 @@ import 'meta/endings_screen.dart';
 import 'meta/gallery_screen.dart';
 import 'meta/save_slots_screen.dart';
 import 'meta/settings_screen.dart';
+import 'phone/phone_app_view.dart';
+import 'phone/phone_screen.dart';
 import 'scene_switcher.dart';
 import 'skin/chapter_card_overlay.dart';
 import 'story_controller.dart';
@@ -187,6 +189,13 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                   children: [for (final action in actions) Expanded(child: action)],
                 ),
                 const SizedBox(height: 8),
+                // Once the story has opened an app (presentation modes §1.4).
+                if (_controller.history.any((entry) => entry.mode.isApp))
+                  ListTile(
+                    leading: const Icon(Icons.smartphone_outlined),
+                    title: Text(strings.phone),
+                    onTap: () => close(() => PhoneScreen.open(context, _controller, widget.setup)),
+                  ),
                 ListTile(
                   leading: const Icon(Icons.tune),
                   title: Text(strings.settings),
@@ -289,6 +298,13 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
             onGallery: _openGallery,
           ),
           SceneMode.call => CallView(controller: controller, setup: widget.setup, onMenu: _openMenu),
+          SceneMode.mail || SceneMode.feed || SceneMode.notes => PhoneAppView(
+            controller: controller,
+            setup: widget.setup,
+            app: (mode: mode, owner: controller.scene.owner),
+            onMenu: _openMenu,
+            onGallery: _openGallery,
+          ),
         };
         final ending = controller.current;
 
@@ -306,6 +322,7 @@ class _StoryScreenState extends State<StoryScreen> with WidgetsBindingObserver {
                   mode: mode,
                   scene: (
                     channelId: controller.scene.channelId,
+                    owner: controller.scene.owner,
                     // A new VN conversation is a new scene. Chat and call threads continue across conversations.
                     conversationKey: mode == SceneMode.vn ? controller.conversation?.key : null,
                   ),

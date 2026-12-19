@@ -1,0 +1,60 @@
+{
+  "conversation_id": "cvn_d5n_email",
+  "chapter": {
+    "id": "Hari 5",
+    "en": "Day 5"
+  },
+  "title": {
+    "id": "Orang Dekatnya",
+    "en": "Someone Close to Her"
+  },
+  "scene": {
+    "mode": "MAIL",
+    "day": 5,
+    "time": "18:52",
+    "music": "bgm_unease.mp3"
+  },
+  "conversations": [
+    {
+      "type": "MAIL",
+      "mail": "rudy_forward",
+      "profile": "bima:0",
+      "to": {
+        "id": "Raka",
+        "en": "Raka"
+      },
+      "subject": {
+        "id": "Fwd: FYI - podcast SA",
+        "en": "Fwd: FYI - SA podcast"
+      },
+      "text": {
+        "id": "---------- Pesan terusan ----------\nDari: R. Hartono\nKepada: Aditya N.\nCc: Bima S.\nTanggal: Rab, 21.14\nSubjek: FYI - podcast SA\n\nPak Didit, info dari Bima (tim kami): Sekar A. pegang salinan AMDAL asli + rekaman orang dinas. Mohon ditangani dengan bijak.\n\nSalam,\nRudy",
+        "en": "---------- Forwarded message ----------\nFrom: R. Hartono\nTo: Aditya N.\nCc: Bima S.\nDate: Wed, 21:14\nSubject: FYI - SA podcast\n\nPak Didit, info from Bima (on our team): Sekar A. has a copy of the original AMDAL + a recording of someone from the office. Please handle it wisely.\n\nRegards,\nRudy"
+      },
+      "time": {
+        "id": "18:52",
+        "en": "18:52"
+      },
+      "sfx": "sfx_msg_receive.mp3"
+    },
+    {
+      "type": "OPEN",
+      "mail": "rudy_forward",
+      "effects": [
+        {
+          "variable": "clue_bima_email",
+          "op": "set",
+          "value": true
+        },
+        {
+          "variable": "knows_bima_email",
+          "op": "meta_set"
+        }
+      ]
+    },
+    {
+      "type": "JUMP",
+      "target": "d5n_confession"
+    }
+  ]
+}

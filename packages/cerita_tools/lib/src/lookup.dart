@@ -12,7 +12,12 @@ enum NameKind {
   speaker,
   expression,
   variable,
-  clue;
+  clue,
+
+  /// Phone app items (CE-14).
+  mail,
+  post,
+  note;
 
   /// The `--list` word for this kind.
   String get plural => "${name}s";
@@ -101,6 +106,7 @@ class StoryIndex {
     return [
       for (final kind in const [NameKind.conversation, NameKind.speaker, NameKind.variable]) ?_entries[kind]![query],
       ?_entries[NameKind.clue]![clue],
+      for (final kind in const [NameKind.mail, NameKind.post, NameKind.note]) ?_entries[kind]![query],
     ];
   }
 
@@ -115,7 +121,15 @@ class StoryIndex {
     }
     if (query.contains(":")) return core.closestName(query, _entries[NameKind.expression]!.keys);
     return core.closestName(query, [
-      for (final kind in const [NameKind.conversation, NameKind.speaker, NameKind.variable, NameKind.clue])
+      for (final kind in const [
+        NameKind.conversation,
+        NameKind.speaker,
+        NameKind.variable,
+        NameKind.clue,
+        NameKind.mail,
+        NameKind.post,
+        NameKind.note,
+      ])
         ..._entries[kind]!.keys,
     ]);
   }
@@ -159,6 +173,7 @@ class StoryIndex {
         ..["checkpoint"] = conversation.checkpoint ? true : null;
       final labels = <Map<String, Object?>>[];
       for (final item in conversation.items) {
+        if (item case PhoneItem(type: != "COMMENT")) _phoneDefinition(item);
         final label = item.label;
         if (label == null) continue;
         _entry(NameKind.label, "${conversation.key}#$label", item.span);
@@ -188,6 +203,9 @@ class StoryIndex {
     }
 
     target(conversation.scene?.hangUp, "hangup");
+    if (conversation.scene case SceneNode(:final owner?, :final span)) {
+      _speakerUse(owner, null, span, "owner", idOnly: true);
+    }
     for (final item in conversation.items) {
       _read(item.condition, item.span);
       _effects(item.effects);
@@ -197,6 +215,15 @@ class StoryIndex {
           _speakerUse(speaker.speaker, speaker.expression, speaker.span, "line");
         case MediaItem(:final by):
           _by(by);
+        case PhoneItem(:final by, :final id, :final type):
+          _by(by);
+          if (type == "COMMENT") _entries[NameKind.post]![id]?.uses.add(NameUse(item.span, "comment"));
+        case OpenItem(:final kind, :final target):
+          if (kind == "profile") {
+            _speakerUse(target, null, item.span, "open", idOnly: true);
+          } else {
+            _entries[_kindOf(kind.toUpperCase())]![target]?.uses.add(NameUse(item.span, "open"));
+          }
         case JumpItem(target: final ref, :final isCall):
           target(ref, isCall ? "call" : "jump");
         case BranchItem(:final routes, :final fallback):
@@ -247,6 +274,27 @@ class StoryIndex {
           break;
       }
     }
+  }
+
+  static NameKind _kindOf(String type) => switch (type) {
+    "MAIL" => NameKind.mail,
+    "NOTE" => NameKind.note,
+    _ => NameKind.post,
+  };
+
+  /// The first `mail`, `post` or `note` with an id defines it. A later note entry is a use.
+  void _phoneDefinition(PhoneItem item) {
+    final kind = _kindOf(item.type);
+    final known = _entries[kind]!.containsKey(item.id);
+    final entry = _entry(kind, item.id, item.span);
+    if (known) {
+      entry.uses.add(NameUse(item.span, "entry"));
+      return;
+    }
+    entry.details["subject"] = item.texts["subject"];
+    entry.details["title"] = item.texts["title"];
+    if (item.by case final by?) entry.details["by"] = by.speaker;
+    entry.details.removeWhere((key, value) => value == null);
   }
 
   void _by(ProfileRef? ref) {
@@ -386,6 +434,11 @@ String formatList(NameKind kind, List<NameEntry> entries, String Function(String
       ],
       NameKind.variable => ["set ${count(entry, "set")}, read ${count(entry, "read")}"],
       NameKind.clue => [at(entry.span), text(details["title"]), "awarded ${count(entry, "award")}"],
+      NameKind.mail || NameKind.post || NameKind.note => [
+        at(entry.span),
+        text(details["subject"] ?? details["title"]),
+        "${entry.uses.length} ${entry.uses.length == 1 ? "use" : "uses"}",
+      ],
     };
     out.writeln([entry.name.padRight(width), ...columns.where((column) => column.isNotEmpty)].join("  ").trimRight());
   }

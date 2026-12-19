@@ -44,6 +44,45 @@ Activated when `scene.mode == "CHAT"`. Emulates a modern mobile messaging applic
   - **End call** and **Decline**: with the scene's `hangup` target (data schema §3) the call ends ("Call ended") and the story goes on there after a moment. Without it the call can't be ended: the player's character says why in a narration card over the buttons (the scene's `stay` line, or "Not now. I need to hear this."), and the call goes on ringing or talking. The card goes after about 3 seconds.
 - **Choices, inputs and evidence** take the place of the call buttons while they are open.
 
+### 1.3 Phone apps (`MAIL`, `FEED` and `NOTES` scenes, CE-14)
+Three apps next to the messenger: an **inbox**, a **feed** and **notes**. The story opens one the way it opens a
+chat (data schema §3), and the app shows what the story delivers into it (data schema §4.14). Each app is a list
+and one opened item, drawn by `PhoneAppView`.
+
+- **Header**: the app's name ("Mail", "Feed", "Notes"), and under it whose phone it is when the scene has an
+  `owner` ("Sekar's phone"). An opened item has a back arrow to the list. The scene's time shows like a chat's.
+  Action buttons for **Gallery**, **Case Board** and the menu, like a chat.
+- **Inbox**: mails newest first, each with its sender, subject, time and the start of its body. A mail the story
+  hasn't opened yet is unread: bold, with a dot. An opened mail shows its subject, then the sender with avatar and
+  time, the recipients (to and cc), the body and its photo. The player's replies follow it as their own mails,
+  "Re:" its subject. With no mail opened, they answer the newest one.
+- **Feed**: posts newest first, each with the account's avatar, name, handle and time, the text, the photo, and
+  the like and comment counts as written (the comment count is at least the comments shown). Tapping a post opens
+  it with its comments under it. Tapping an account opens its profile: avatar, name, handle, bio and its posts so
+  far. The player's replies are comments by the phone's owner under the opened post, or the newest one.
+- **Notes**: notes by title, newest change first, with the date of their last entry. An opened note shows its
+  title, then each entry under its date, with its photo. The player's replies are entries of the opened note.
+- **What the story opens**: the story opens a mail, a post, a note or a profile (`OPEN`). A note entry opens its
+  note. The player can go back to the list and open anything already delivered, which doesn't change the story.
+  A newly opened item scrolls to the top, a new note entry into view.
+- **Photos** open full screen like a chat photo (`ImageViewerPage`).
+- **Pacing**: mails, posts, comments and note entries move on at the chat pacing, a mail or a post with the media
+  pause. A line in an app (`TEXT`, `NARRATION`, a `MEDIA` caption) shows over the tray as a caption card with the
+  speaker's name, and waits for a tap like a VN line, since the next line takes its place. The end of a scene waits
+  for a tap (§7.1).
+- **Prompts**: choices, inputs, evidence questions and custom steps open in the tray, as in a chat. Without one
+  the tray shows **Tap to continue** when the story waits.
+- **Someone else's phone**: with an `owner`, the app is that character's, and their replies are written as them.
+- **History**: everything the app shows comes from the transcript, so saves, load, rollback and a language switch
+  bring it back as it was. An app's content is per app and per phone across scenes: Raka's inbox on Day 7 still
+  has Day 5's mail.
+
+### 1.4 Phone in the menu (CE-14)
+Once the story has opened an app, the in-game menu has a **Phone** entry. It lists the apps used so far, each on
+its phone ("Mail", "Notes · Sekar's phone"), and opens each read-only with everything delivered so far: the same
+`PhoneAppView` without the tray. It reads the transcript, so a new game has none, and a load shows what that save
+had. The story waits while it's open, like the Case Board.
+
 ---
 
 ## 2. Visual Novel (VN) Stage Mode
@@ -334,8 +373,8 @@ most 88%, and its body scrolls from there. The developer tools take the full 88%
 whole screen below the status bar (`fullScreen`), in the same frame (`StorySheet.frame`).
 
 - **In-game menu**: the main actions as a row of big buttons (`StorySheetAction`): Save, Load, Case Board (with
-  its new-clue count) and Backlog. Settings, Gallery, Endings, Story variables and Developer follow as a list,
-  and Back to title is set apart at the end.
+  its new-clue count) and Backlog. Phone (once the story has opened an app, §1.4), Settings, Gallery, Endings, Story
+  variables and Developer follow as a list, and Back to title is set apart at the end.
 - **Backlog**: the transcript, newest line at the bottom. A short backlog starts at the top of a 40% sheet.
 - **Clue detail**: the clue's title in the header, then the key-clue marker, its image and its description.
   An expand mark on the image says a tap opens it full screen.

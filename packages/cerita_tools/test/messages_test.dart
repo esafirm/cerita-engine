@@ -255,6 +255,16 @@ final _examples = [
     () => _index("narration\n  en: And then?\n"),
     "a.cerita:2: warning: The story can stop here: no ending, ->, return or branch fallback after this statement",
   ),
+  _Example(
+    LintChecks.phoneApp,
+    "opening a mistyped mail",
+    () => story({
+      "a.cerita":
+          "@conversation index\n@scene MAIL\nmail forward by=nora\n  subject en: Fwd\n  en: Read this\n"
+          "open mail froward\nending done GOOD\n  en: Done\n",
+    }),
+    "a.cerita:6: error: No mail has id 'froward'. Did you mean 'forward'?",
+  ),
 ];
 
 void main() {

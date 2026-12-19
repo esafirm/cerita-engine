@@ -323,6 +323,26 @@ class StoryController extends ChangeNotifier with EngineListener {
   bool isOutgoing(Profile? profile) =>
       profile != null && (profile.isPlayer || (scene.mode == SceneMode.chat && profile.id == channel?.owner));
 
+  /// A chat thread or a phone app: the scene goes on by itself, and its end waits for a tap (presentation modes
+  /// §7.1).
+  bool get _threadMode => scene.mode == SceneMode.chat || scene.mode.isApp;
+
+  /// Whether the current item moves on by itself at the chat pacing: everything in a chat, and what an app shows
+  /// in a phone app. A line in an app waits for a tap, since the next line takes its place (presentation modes
+  /// §1.3).
+  bool get _movesOnItself =>
+      scene.mode == SceneMode.chat || (scene.mode.isApp && (current is PhoneItemType || current is OpenItemType));
+
+  /// The app the current scene shows (CE-14), as the transcript leaves it.
+  PhoneApp? get phoneApp => scene.mode.isApp ? phoneAppOf((mode: scene.mode, owner: scene.owner)) : null;
+
+  /// The app [key] as the transcript leaves it, empty when the story hasn't put anything in it.
+  PhoneApp phoneAppOf(PhoneAppKey key) =>
+      PhoneApp.of(key, history, itemOf: itemOf, replyOf: playerTextOf) ?? PhoneApp(key, const []);
+
+  /// Every app the story has opened, for the Phone entry in the menu (presentation modes §1.4).
+  List<PhoneApp> get phoneApps => PhoneApp.fromHistory(history, itemOf: itemOf, replyOf: playerTextOf);
+
   Profile? profileOf(ItemType item) => engine.getProfile(item);
 
   Profile? profileById(String id) => engine.getProfileById(id);
@@ -540,7 +560,7 @@ class StoryController extends ChangeNotifier with EngineListener {
       currentProfile = engine.getProfile(item);
       _lineTyped = !_typesOut(item);
       phase = item is EndingItemType ? StoryPhase.ending : StoryPhase.showing;
-      if (scene.mode == SceneMode.chat && phase == StoryPhase.showing) await _holdsAtSceneEnd(_epoch);
+      if (_threadMode && phase == StoryPhase.showing) await _holdsAtSceneEnd(_epoch);
       _notify();
       _scheduleAutoAdvance();
     }
@@ -781,7 +801,9 @@ class StoryController extends ChangeNotifier with EngineListener {
     ItemType? item;
     var ended = false;
     try {
-      if (result?.text != null && scene.mode == SceneMode.chat) audio.playSfx(config.music("sfx_msg_send.mp3"));
+      if (result?.text != null && (scene.mode == SceneMode.chat || scene.mode.isApp)) {
+        audio.playSfx(config.music("sfx_msg_send.mp3"));
+      }
       item = await engine.nextOrPause(
         prevResult: result,
         stopAtScene: (scene) => !skipMode && scene.mode == SceneMode.call && scene.ring != null,
@@ -869,7 +891,7 @@ class StoryController extends ChangeNotifier with EngineListener {
       return;
     }
     // A thread moves on by itself.
-    if (scene.mode == SceneMode.chat && phase == StoryPhase.showing && await _holdsAtSceneEnd(epoch)) _notify();
+    if (_threadMode && phase == StoryPhase.showing && await _holdsAtSceneEnd(epoch)) _notify();
     _scheduleAutoAdvance();
   }
 
@@ -886,6 +908,7 @@ class StoryController extends ChangeNotifier with EngineListener {
         next == null ||
         nextScene.mode != scene.mode ||
         nextScene.channelId != scene.channelId ||
+        nextScene.owner != scene.owner ||
         scene.mode == SceneMode.vn ||
         (next.chapterText != null && next.chapterText != conversation?.chapterText);
     return sceneEndHeld;
@@ -929,6 +952,7 @@ class StoryController extends ChangeNotifier with EngineListener {
 
     final sfx = switch (item) {
       TextItemType(:final sfx) || NarrationItemType(:final sfx) || MediaItemType(:final sfx) => sfx,
+      PhoneItemType(:final sfx) => sfx,
       _ => null,
     };
     if (sfx != null) audio.playSfx(config.music(sfx));
@@ -1132,9 +1156,11 @@ class StoryController extends ChangeNotifier with EngineListener {
     if (phase != StoryPhase.showing) return;
     if (_callPaused) return;
     if (storyHeld) return;
-    if (scene.mode == SceneMode.chat && !skipMode && !sceneEndHeld) {
+    if (_movesOnItself && !skipMode && !sceneEndHeld) {
       if (_pacingHeld) return;
-      final pause = current is MediaItemType ? _chatMediaPauseMs : _chatPauseMs;
+      final pause = current is MediaItemType || current is MailItemType || current is PostItemType
+          ? _chatMediaPauseMs
+          : _chatPauseMs;
       _autoTimer = Timer(Duration(milliseconds: pause), advance);
       return;
     }

@@ -12,6 +12,7 @@ import '../data/items/flow.dart';
 import '../data/items/input.dart';
 import '../data/items/media.dart';
 import '../data/items/narration.dart';
+import '../data/items/phone.dart';
 import '../data/items/profile_info.dart';
 import '../data/items/stage.dart';
 import '../data/items/text.dart';
@@ -57,10 +58,20 @@ abstract final class LintChecks {
   static const unreachableItem = "unreachable-item";
   static const unreachableConversation = "unreachable-conversation";
   static const storyStops = "story-stops";
+  static const phoneApp = "phone-app";
 
   static const all = {
     load, asset, character, target, label, condition, textTag, unsetVariable, unreadVariable, memory, ending, //
-    choice, chatThread, clue, evidence, customStep, doubleReply, unreachableItem, unreachableConversation, storyStops,
+    choice,
+    chatThread,
+    clue,
+    evidence,
+    customStep,
+    doubleReply,
+    unreachableItem,
+    unreachableConversation,
+    storyStops, //
+    phoneApp,
   };
 }
 
@@ -145,7 +156,10 @@ class StoryLinter {
   });
 
   /// Text fields that take `{{VAR}}` and text tags.
-  static const _textKeys = {"text", "caption", "transcript", "title", "summary", "notification_text", "default_value"};
+  static const _textKeys = {
+    "text", "caption", "transcript", "title", "summary", "notification_text", "default_value", //
+    "subject", "from", "to", "cc", "image_title",
+  };
 
   /// Variables the engine reads by itself: the player's name.
   static const _engineReads = {"NAME"};
@@ -455,6 +469,20 @@ class StoryLinter {
         asset(key, null, scene.music, config.music, "music");
         asset(key, null, scene.ambience, config.music, "ambience");
         asset(key, null, scene.ring, config.music, "sound");
+        if (scene.owner case final owner?) {
+          if (!scene.mode.isApp) {
+            error(LintChecks.phoneApp, key, null, "Only a phone app scene (MAIL, FEED or NOTES) takes an owner");
+          } else if (profilesLoaded && owner != ProfileInfo.playerId && !profilesById.containsKey(owner)) {
+            error(
+              LintChecks.character,
+              key,
+              null,
+              "Unknown character '$owner' as the scene's owner",
+              const [],
+              closestName(owner, profilesById.keys),
+            );
+          }
+        }
         if (scene.mode == SceneMode.chat) {
           if (scene.channelId == null) {
             error(LintChecks.chatThread, key, null, "CHAT scene without a channel_id");
@@ -487,6 +515,9 @@ class StoryLinter {
             voice(key, index, item.voice, config.music, "voice");
           case NarrationItemType(:final sfx):
             asset(key, index, sfx, config.music, "sound");
+          case PhoneItemType(:final sfx, :final image):
+            asset(key, index, sfx, config.music, "sound");
+            asset(key, index, image, config.media, "media");
           case MediaItemType(:final sfx, :final mediaType):
             asset(key, index, sfx, config.music, "sound");
             if (mediaType == MediaType.audio) {
@@ -635,6 +666,14 @@ class StoryLinter {
     }
 
     final scenes = _scenes(conversations);
+    _phoneApps(
+      conversations,
+      scenes,
+      (key, index, message, [suggestion]) => error(LintChecks.phoneApp, key, index, message, const [], suggestion),
+      (key, index, message) => warn(LintChecks.phoneApp, key, index, message),
+      profilesLoaded ? profilesById.keys.toSet() : null,
+    );
+
     for (final conversation in conversations) {
       final key = conversation.key;
       final scene = scenes[key];
@@ -907,6 +946,87 @@ class StoryLinter {
       }
     }
     return {for (final MapEntry(:key, :value) in possible.entries) key: value.length == 1 ? value.single : null};
+  }
+
+  /// Phone app items (CE-14, data schema §4.14): each goes in its own app's scene, mail and post ids are unique,
+  /// `COMMENT` and `OPEN` name something delivered somewhere in the story, a mail has a sender, and a note's first
+  /// entry has a title. [profileIds] is null when the profiles didn't load.
+  static void _phoneApps(
+    List<Conversation> conversations,
+    Map<String, _SceneKey?> scenes,
+    void Function(String key, int index, String message, [String? suggestion]) error,
+    void Function(String key, int index, String message) warn,
+    Set<String>? profileIds,
+  ) {
+    final delivered = {for (final kind in PhoneTarget.values) kind: <String>{}};
+    final firstAt = <String, String>{};
+    for (final conversation in conversations) {
+      for (final item in conversation.conversations) {
+        final (kind, id) = switch (item) {
+          MailItemType(:final mailId) => (PhoneTarget.mail, mailId),
+          PostItemType(:final postId) => (PhoneTarget.post, postId),
+          NoteItemType(:final noteId) => (PhoneTarget.note, noteId),
+          _ => (null, null),
+        };
+        if (kind != null) delivered[kind]!.add(id!);
+      }
+    }
+    final titled = <String>{};
+    for (final conversation in conversations) {
+      final key = conversation.key;
+      final mode = scenes[key]?.$1;
+      for (final (index, item) in conversation.conversations.indexed) {
+        final (needs, what) = switch (item) {
+          MailItemType() => (SceneMode.mail, "A mail"),
+          PostItemType() => (SceneMode.feed, "A post"),
+          CommentItemType() => (SceneMode.feed, "A comment"),
+          NoteItemType() => (SceneMode.notes, "A note"),
+          OpenItemType(kind: PhoneTarget.mail) => (SceneMode.mail, "Opening a mail"),
+          OpenItemType(kind: PhoneTarget.post || PhoneTarget.profile) => (SceneMode.feed, "Opening a post or profile"),
+          OpenItemType(kind: PhoneTarget.note) => (SceneMode.notes, "Opening a note"),
+          _ => (null, null),
+        };
+        if (needs == null) continue;
+        if (mode != null && mode != needs) {
+          error(key, index, "$what only goes in a ${needs.key} scene, not in a ${mode.key} scene");
+        }
+        switch (item) {
+          case MailItemType(:final mailId) || PostItemType(postId: final mailId):
+            final where = "$key#$index";
+            final first = firstAt.putIfAbsent("${item.getType()}:$mailId", () => where);
+            if (first != where) {
+              error(key, index, "${item.getType()} id '$mailId' is used twice. The first one is at $first");
+            }
+            if (item is MailItemType && item.from == null && item.getProfileInfo() == null) {
+              error(key, index, "A mail needs a sender: by=<speaker> or a from text");
+            }
+            if (item is PostItemType && item.getProfileInfo() == null) {
+              error(key, index, "A post needs the account that posts it: by=<speaker>");
+            }
+          case CommentItemType(:final postId):
+            if (item.getProfileInfo() == null) error(key, index, "A comment needs who wrote it: by=<speaker>");
+            if (!delivered[PhoneTarget.post]!.contains(postId)) {
+              error(key, index, "No post has id '$postId'", closestName(postId, delivered[PhoneTarget.post]!));
+            }
+          case NoteItemType(:final noteId, :final title):
+            if (titled.add(noteId) && title == null) {
+              warn(key, index, "The first entry of note '$noteId' has no title, so the notes list shows none");
+            }
+          case OpenItemType(:final kind, :final target):
+            final known = kind == PhoneTarget.profile ? profileIds?.union({ProfileInfo.playerId}) : delivered[kind]!;
+            if (known != null && !known.contains(target)) {
+              error(
+                key,
+                index,
+                kind == PhoneTarget.profile ? "Unknown character '$target'" : "No ${kind.name} has id '$target'",
+                closestName(target, known),
+              );
+            }
+          default:
+            break;
+        }
+      }
+    }
   }
 
   /// In a chat, a picked option is sent as the player's message. Reports options after which the first item the

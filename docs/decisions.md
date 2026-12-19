@@ -1910,3 +1910,42 @@ can now name its own map, and the profile's map serves every expression without 
   clock runs only while the pose on stage has a map, so a story with no maps, like Seawall, still settles in tests.
 - **The demo keeps one map.** Miki's three expressions share a pose, so one map is right for her. Tests cover the
   per-pose case instead of a made-up second map.
+
+## CE-14 is phone apps, opened by the story
+
+*2026-12-19. PRD [CE-14](../specs/backlog/14-phone-apps.md).*
+
+"More phone apps" moved from Ideas to a PRD. Seawall fakes three: Bima's email and Sekar's last post are pictures
+of a screen, in Indonesian only, and her notes app is a chat thread. The author chose:
+
+- **All three apps in v1:** email inbox, social feed and notes. They share one shape, a list and one opened
+  item, and Seawall has a use for each.
+- **The story opens an app,** like a chat or a call, and the in-game menu reopens what was shown. Free browsing
+  from a home screen changes how a story flows, so it waits for a story that needs it.
+- **Seawall moves its three stand-ins into the apps** as the proof, the way CE-10 needed a real app.
+
+CE-13 is taken by animated sprites on its own branch, so phone apps are CE-14.
+
+## CE-14 design and build
+
+*2026-12-19. PRD [CE-14](../specs/backlog/14-phone-apps.md), design in [presentation modes](../specs/presentation-modes.md#13-phone-apps-mail-feed-and-notes-scenes-ce-14).*
+
+The author approved the PRD with the recommended answers: the gallery drops the email screenshot, the story opens
+the feed for the prologue post, and unread marks carry over between scenes. Calls made while building it:
+
+- **App state is rebuilt from the transcript.** Save, load, rollback and a language switch then work with no new
+  save data. The transcript gained `owner` so Sekar's notes stay apart from Raka's apps.
+- **A line in an app waits for a tap.** Narration and plain text show as a card over the tray. Mail and posts
+  move on by themselves at the media pause. Reading a forwarded email on a timer felt rushed.
+- **Phone is a list row in the menu, not a big button.** Five big buttons don't fit at 360 wide with large text.
+- **The teaser art is cropped from the old screenshot.** The feed draws the post around it now. The Indonesian
+  title stays on the art in both locales, as a podcast cover would.
+- **Notes titles are short and lowercase** ("ep 12. whose sea"), the way Sekar writes.
+- **The notebook photo entry only shows when the clue was found.** Its "Last Monday" header goes with it, so
+  the false branch has no empty entry.
+- **A `.cerita` text field may hold `_`,** so `image_title id:` parses. A custom step label still can't, so a
+  typo in a field name isn't read as a label.
+- **`photo_bima_email` is gone.** The email is real text now. `specs/last-seen-m3.md` still lists it, as the M3
+  production list it was.
+- **With nothing opened, a reply answers the newest item.** The feed already put it under the newest post. A
+  review found a choice in the inbox before any `open mail` showed nowhere, so mail does the same now.

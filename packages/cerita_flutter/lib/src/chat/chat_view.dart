@@ -127,7 +127,7 @@ class ChatView extends StatelessWidget {
           Expanded(
             // The thread moves on by itself (see StoryController's chat pacing). Only the end of a scene waits for a
             // tap, here or on the tray's button.
-            child: _PacingGate(
+            child: PacingGate(
               controller: controller,
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
@@ -156,7 +156,7 @@ class ChatView extends StatelessWidget {
               ),
             ),
           ),
-          _InteractionTray(controller: controller, setup: setup),
+          InteractionTray(controller: controller, setup: setup),
         ],
       ),
     );
@@ -184,11 +184,14 @@ class ChatView extends StatelessWidget {
   }
 }
 
-class _InteractionTray extends StatelessWidget {
+/// The bottom of a chat or a phone app: choices, inputs, evidence questions and custom steps, and Tap to continue
+/// at the end of a scene. [idle] replaces the inactive composer when nothing waits.
+class InteractionTray extends StatelessWidget {
   final StoryController controller;
   final StorySetup setup;
+  final Widget? idle;
 
-  const _InteractionTray({required this.controller, required this.setup});
+  const InteractionTray({super.key, required this.controller, required this.setup, this.idle});
 
   @override
   Widget build(BuildContext context) {
@@ -240,6 +243,7 @@ class _InteractionTray extends StatelessWidget {
           label: Text(StoryLanguage.of(context).strings.tapToContinue),
         ),
       ),
+      _ when idle != null => idle!,
       // Nothing to answer yet: an inactive composer, like a real messenger.
       _ => Row(
         children: [
@@ -275,17 +279,17 @@ class _InteractionTray extends StatelessWidget {
 }
 
 /// Pauses the thread's pacing while a chapter card covers it.
-class _PacingGate extends StatefulWidget {
+class PacingGate extends StatefulWidget {
   final StoryController controller;
   final Widget child;
 
-  const _PacingGate({required this.controller, required this.child});
+  const PacingGate({super.key, required this.controller, required this.child});
 
   @override
-  State<_PacingGate> createState() => _PacingGateState();
+  State<PacingGate> createState() => _PacingGateState();
 }
 
-class _PacingGateState extends State<_PacingGate> {
+class _PacingGateState extends State<PacingGate> {
   bool _holding = false;
 
   void _setHolding(bool held) {
@@ -301,7 +305,7 @@ class _PacingGateState extends State<_PacingGate> {
   }
 
   @override
-  void didUpdateWidget(_PacingGate oldWidget) {
+  void didUpdateWidget(PacingGate oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller && _holding) {
       oldWidget.controller.holdPacing(false);

@@ -141,3 +141,10 @@ dawn:
 # Pak Karta speaks from his bed off stage (Day 5, Harbor route). No sprite.
 karta:
   name: Pak Karta
+
+# Sekar's podcast account, which posts in the feed (CE-14).
+suara_pesisir:
+  name: Suara Pesisir
+  handle: "@suarapesisir"
+  bio: { id: "Podcast dari pesisir utara Jakarta. Oleh Sekar A.", en: "A podcast from Jakarta's north coast. By Sekar A." }
+  avatar: assets/story/sprites/suara_pesisir_avatar.webp

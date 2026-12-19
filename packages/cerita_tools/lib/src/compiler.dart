@@ -116,6 +116,7 @@ class _Compiler {
     if (scene != null) {
       final sceneJson = <String, Object?>{"mode": scene.mode};
       _put(sceneJson, "channel_id", scene.channel);
+      _put(sceneJson, "owner", scene.owner);
       _put(sceneJson, "day", scene.day);
       _put(sceneJson, "time", scene.time);
       if (scene.hideStatus) {
@@ -212,6 +213,24 @@ class _Compiler {
         if (item.samples.isNotEmpty) json["samples"] = item.samples;
         _put(json, "default_result", item.defaultResult);
         _put(json, "profile", _profile(item.by));
+      case PhoneItem():
+        json[item.idField] = item.id;
+        _put(json, "profile", _profile(item.by));
+        for (final field in const ["from", "to", "cc"]) {
+          _put(json, field, _text(item.texts[field]));
+        }
+        if (item.type == "MAIL") _put(json, "subject", _required(item.texts["subject"]));
+        _put(json, "title", _text(item.texts["title"]));
+        _put(json, "text", _required(item.texts["text"]));
+        _put(json, "time", _text(item.texts["time"]));
+        _put(json, "image", item.image);
+        _put(json, "unlock_id", item.unlock);
+        _put(json, "image_title", _text(item.texts["image_title"]));
+        _put(json, "likes", item.likes);
+        _put(json, "comments", item.comments);
+        _put(json, "sfx", item.sfx);
+      case OpenItem():
+        json[item.kind] = item.target;
       case WaitItem():
         json["duration_ms"] = item.durationMs;
         _put(json, "notification_text", _text(item.texts["notification_text"]));

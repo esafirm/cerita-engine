@@ -134,6 +134,7 @@ class _ScriptLinter {
       if (channel.owner case final owner?) used.putIfAbsent(owner, () => {});
     }
     for (final conversation in project.conversations) {
+      if (conversation.scene?.owner case final owner?) used.putIfAbsent(owner, () => {});
       for (final item in conversation.items) {
         switch (item) {
           case LineItem():
@@ -146,6 +147,10 @@ class _ScriptLinter {
             use(item.by);
           case CustomItem():
             use(item.by);
+          case PhoneItem():
+            use(item.by, idOnly: true);
+          case OpenItem(kind: "profile", :final target):
+            used.putIfAbsent(target, () => {});
           case StageItem():
             for (final action in item.actions) {
               final profile = action.fields["profile"];
@@ -346,5 +351,6 @@ String _describe(ItemNode item) => switch (item) {
   MediaItem(:final mediaType) => "the media $mediaType",
   WaitItem() => "the wait",
   EndingItem(:final endingId) => "the ending '$endingId'",
+  PhoneItem(:final keyword, :final id) => "the $keyword '$id'",
   _ => "the ${item.type.toLowerCase()}",
 };

@@ -1,0 +1,71 @@
+{
+  "conversation_id": "cvn_d5n_confession",
+  "chapter": {
+    "id": "Hari 5",
+    "en": "Day 5"
+  },
+  "title": {
+    "id": "Orang Dekatnya",
+    "en": "Someone Close to Her"
+  },
+  "scene": {
+    "mode": "VN",
+    "day": 5,
+    "time": "18:55",
+    "background": "bg_sekar_house_gate_night.webp",
+    "music": "bgm_unease.mp3",
+    "ambience": "amb_room_night.mp3"
+  },
+  "conversations": [
+    {
+      "type": "STAGE",
+      "actions": [
+        {
+          "action": "show",
+          "profile": "raka:0",
+          "position": "left"
+        },
+        {
+          "action": "show",
+          "profile": "dinda:2",
+          "position": "center"
+        },
+        {
+          "action": "show",
+          "profile": "bima:4",
+          "position": "right"
+        }
+      ]
+    },
+    {
+      "type": "TEXT",
+      "text": {
+        "id": "\"Ditangani dengan bijak.\"",
+        "en": "\"Handle it wisely.\""
+      },
+      "profile": "dinda:2"
+    },
+    {
+      "type": "TEXT",
+      "text": {
+        "id": "Senin sore Sekar nanya ke gue jadwal kapal ke Pulau Pari. Gue kira buat liputan. Gue nggak nanya. Gue nggak pernah nanya apa-apa ke dia.",
+        "en": "Monday afternoon Sekar asked me about the ferry times to Pulau Pari. I thought it was for a story. I didn't ask. I never asked her anything."
+      },
+      "profile": "bima:4"
+    },
+    {
+      "type": "SET",
+      "effects": [
+        {
+          "variable": "bima_confessed",
+          "op": "set",
+          "value": true
+        }
+      ]
+    },
+    {
+      "type": "JUMP",
+      "target": "d5n_night"
+    }
+  ]
+}

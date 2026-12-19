@@ -35,7 +35,11 @@ class BacklogSheet extends StatelessWidget {
     final lines = controller.history.indexed.where((line) {
       final (_, entry) = line;
       final item = controller.itemOf(entry);
-      return entry.isPlayer || item is TextItemType || item is NarrationItemType || item is MediaItemType;
+      return entry.isPlayer ||
+          item is TextItemType ||
+          item is NarrationItemType ||
+          item is MediaItemType ||
+          item is PhoneItemType;
     }).toList();
     final theme = Theme.of(context);
     final strings = StoryLanguage.of(context).strings;
@@ -59,6 +63,11 @@ class BacklogSheet extends StatelessWidget {
             controller.playerTextOf(entry) ??
             switch (item) {
               MediaItemType(:final mediaType, :final caption) => "[${mediaType.key}] ${caption ?? ""}",
+              // What an app showed, under the app's name (CE-14).
+              MailItemType(:final subject, :final text, :final from) =>
+                "[${strings.mail}] ${from == null ? "" : "$from: "}$subject\n$text",
+              NoteItemType(:final title, :final text) => "[${strings.notes}] ${title == null ? "" : "$title\n"}$text",
+              PhoneItemType() => "[${strings.feed}] ${item.getText() ?? ""}",
               _ => item?.getText() ?? "",
             };
         final line = Column(

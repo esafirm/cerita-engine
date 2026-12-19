@@ -17,6 +17,7 @@ import 'data/items/flow.dart';
 import 'data/items/input.dart';
 import 'data/items/media.dart';
 import 'data/items/narration.dart';
+import 'data/items/phone.dart';
 import 'data/items/stage.dart';
 import 'data/items/text.dart';
 import 'data/items/profile_info.dart';
@@ -685,6 +686,7 @@ class RealFsseEngine extends FsseEngine {
         conversationKey: last.conversationKey,
         mode: last.mode,
         channelId: last.channelId,
+        owner: last.owner,
         item: item.toJson(),
       );
     }
@@ -1282,6 +1284,7 @@ class RealFsseEngine extends FsseEngine {
             conversationKey: conversation.key,
             mode: _scene!.mode,
             channelId: _scene!.channelId,
+            owner: _scene!.owner,
             item: prepared.toJson(),
           ),
         );
@@ -1328,6 +1331,7 @@ class RealFsseEngine extends FsseEngine {
   Future<void> _registerUnlocks(ItemType item) async {
     final unlocks = [
       if (item is MediaItemType) item,
+      if (item is PhoneItemType) ?item.galleryItem(localizer: localizer),
       if (item is StageItemType)
         for (final action in item.actions.whereType<CgAction>()) ?action.galleryItem(localizer: localizer),
     ];
@@ -1386,6 +1390,7 @@ class RealFsseEngine extends FsseEngine {
           conversationKey: currentConversation!.key,
           mode: scene.mode,
           channelId: scene.channelId,
+          owner: scene.owner,
           playerText: playerText,
         ),
       );
@@ -1451,6 +1456,7 @@ class RealFsseEngine extends FsseEngine {
             conversationKey: conversation.key,
             mode: _scene!.mode,
             channelId: _scene!.channelId,
+            owner: _scene!.owner,
             playerText: clue.title,
             clueId: clue.id,
           ),
@@ -1541,6 +1547,7 @@ class RealFsseEngine extends FsseEngine {
           conversationKey: conversation.key,
           mode: _scene!.mode,
           channelId: _scene!.channelId,
+          owner: _scene!.owner,
           playerText: reply,
         ),
       );

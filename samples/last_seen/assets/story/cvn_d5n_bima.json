@@ -192,58 +192,8 @@
       }
     },
     {
-      "type": "MEDIA",
-      "media_type": "IMAGE",
-      "uri": "photo_bima_email.webp",
-      "caption": {
-        "id": "\"Pak Didit, info dari Bima (tim kami): Sekar A. pegang salinan AMDAL asli + rekaman orang dinas. Mohon ditangani dengan bijak.\"",
-        "en": "\"Pak Didit, info from Bima (on our team): Sekar A. has a copy of the original AMDAL + a recording of someone from the office. Please handle it wisely.\""
-      },
-      "unlock_id": "photo_bima_email"
-    },
-    {
-      "type": "SET",
-      "effects": [
-        {
-          "variable": "clue_bima_email",
-          "op": "set",
-          "value": true
-        },
-        {
-          "variable": "knows_bima_email",
-          "op": "meta_set"
-        }
-      ]
-    },
-    {
-      "type": "TEXT",
-      "text": {
-        "id": "\"Ditangani dengan bijak.\"",
-        "en": "\"Handle it wisely.\""
-      },
-      "profile": "dinda:2"
-    },
-    {
-      "type": "TEXT",
-      "text": {
-        "id": "Senin sore Sekar nanya ke gue jadwal kapal ke Pulau Pari. Gue kira buat liputan. Gue nggak nanya. Gue nggak pernah nanya apa-apa ke dia.",
-        "en": "Monday afternoon Sekar asked me about the ferry times to Pulau Pari. I thought it was for a story. I didn't ask. I never asked her anything."
-      },
-      "profile": "bima:4"
-    },
-    {
-      "type": "SET",
-      "effects": [
-        {
-          "variable": "bima_confessed",
-          "op": "set",
-          "value": true
-        }
-      ]
-    },
-    {
       "type": "JUMP",
-      "target": "d5n_night"
+      "target": "d5n_email"
     },
     {
       "type": "BRANCH",

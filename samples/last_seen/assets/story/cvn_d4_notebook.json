@@ -9,11 +9,10 @@
     "en": "Notes"
   },
   "scene": {
-    "mode": "CHAT",
-    "channel_id": "sekar_notes",
+    "mode": "NOTES",
+    "owner": "sekar",
     "day": 4,
     "time": "11:15",
-    "status": null,
     "music": "bgm_unsent.mp3"
   },
   "conversations": [
@@ -25,71 +24,62 @@
       }
     },
     {
-      "type": "NARRATION",
-      "style": "timestamp",
+      "type": "NOTE",
+      "note": "ep12",
+      "title": {
+        "id": "ep 12. laut siapa",
+        "en": "ep 12. whose sea"
+      },
       "text": {
+        "id": "patok baru di depan angke. 14 titik. nggak ada papan",
+        "en": "new stakes off angke. 14 of them. no sign"
+      },
+      "time": {
         "id": "Tiga minggu lalu",
         "en": "Three weeks ago"
       }
     },
     {
-      "type": "TEXT",
-      "text": {
-        "id": "patok baru di depan angke. 14 titik. nggak ada papan",
-        "en": "new stakes off angke. 14 of them. no sign"
-      },
-      "profile": "sekar:0"
-    },
-    {
-      "type": "TEXT",
+      "type": "NOTE",
+      "note": "ep12",
       "text": {
         "id": "izinnya keluar 2019. survei lingkungannya tanggal berapa??",
         "en": "the permit came out in 2019. when was the environmental survey??"
-      },
-      "profile": "sekar:0"
+      }
     },
     {
-      "type": "NARRATION",
-      "style": "timestamp",
+      "type": "NOTE",
+      "note": "ep12",
       "text": {
+        "id": "narsum mau ngomong. tapi cuma di laut. katanya darat banyak kuping",
+        "en": "the source will talk. but only out at sea. says the land has too many ears"
+      },
+      "time": {
         "id": "Dua minggu lalu",
         "en": "Two weeks ago"
       }
     },
     {
-      "type": "TEXT",
-      "text": {
-        "id": "narsum mau ngomong. tapi cuma di laut. katanya darat banyak kuping",
-        "en": "the source will talk. but only out at sea. says the land has too many ears"
-      },
-      "profile": "sekar:0"
-    },
-    {
-      "type": "TEXT",
+      "type": "NOTE",
+      "note": "ep12",
       "text": {
         "id": "rekaman udah 2x backup. satu di laptop. satu yang gue bawa ke mana2",
         "en": "recording backed up twice. one on the laptop. one i carry everywhere"
-      },
-      "profile": "sekar:0"
-    },
-    {
-      "type": "NARRATION",
-      "style": "timestamp",
-      "text": {
-        "id": "Senin lalu",
-        "en": "Last Monday"
       }
     },
     {
-      "type": "MEDIA",
+      "type": "NOTE",
       "condition": "clue_sekar_notebook == true",
-      "media_type": "IMAGE",
-      "uri": "photo_notebook_page.webp",
-      "caption": {
+      "note": "ep12",
+      "text": {
         "id": "buat jaga2 kalau halamannya gue sobek",
         "en": "just in case i tear the page out"
       },
-      "profile": "sekar:0",
+      "time": {
+        "id": "Senin lalu",
+        "en": "Last Monday"
+      },
+      "image": "photo_notebook_page.webp",
       "unlock_id": "photo_notebook_page",
       "effects": [
         {

@@ -211,13 +211,29 @@ media IMAGE photo_unsent_message.webp by=dinda unlock=photo_unsent_message typin
   id: gue fotoin layar HP cadangannya
   en: took a pic of her spare phone's screen
   clue unsent_message
-media IMAGE photo_ep12_teaser.webp by=dinda unlock=photo_ep12_teaser typing=2.8s sfx=sfx_msg_receive.mp3
-  id: postingan terakhir dia. 3 hari sebelum ilang
-  en: her last post. 3 days before she vanished
-  clue ep12_teaser
+dinda typing=2.2s sfx=sfx_msg_receive.mp3
+  id: liat postingan terakhir dia. 3 hari sebelum ilang
+  en: look at her last post. 3 days before she vanished
 dinda:hopeful typing=1.6s sfx=sfx_msg_receive.mp3 [if trust_dinda >= 5]
   id: makasih ka
   en: thanks ka
+
+-> p_post
+
+
+# Her last post, in the feed on Raka's phone (CE-14).
+@conversation p_post chapter=Prolog chapter.en=Prologue title="Pesan Terakhir" title.en="The Last Message"
+@scene FEED day=0 time=02:22 music=bgm_low_tide.mp3
+
+post ep12_teaser by=suara_pesisir image=photo_ep12_teaser.webp unlock=photo_ep12_teaser likes=1284 comments=96
+  time id: 6 hari lalu
+  time en: 6 days ago
+  image_title id: Teaser Episode 12
+  image_title en: Episode 12 teaser
+  id: Segera. Yang ini beda. Doain gue.
+  en: Coming soon. This one's different. Pray for me.
+open post ep12_teaser
+  clue ep12_teaser
 
 -> p_sekar
 

@@ -122,18 +122,6 @@
       ]
     },
     {
-      "id": "sekar_notes",
-      "name": {
-        "id": "Catatan",
-        "en": "Notes"
-      },
-      "avatar": "assets/story/sprites/sekar_avatar.webp",
-      "members": [
-        "sekar"
-      ],
-      "owner": "sekar"
-    },
-    {
       "id": "thread_dawn",
       "name": "+62 857-1130-xxxx",
       "avatar": "assets/story/sprites/unknown_avatar.webp",

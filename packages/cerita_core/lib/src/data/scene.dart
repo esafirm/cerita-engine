@@ -3,11 +3,19 @@ import 'package:cerita_core/src/l10n/localized_text.dart';
 enum SceneMode {
   vn("VN"),
   chat("CHAT"),
-  call("CALL");
+  call("CALL"),
+
+  /// The phone apps (CE-14, presentation modes §1.3).
+  mail("MAIL"),
+  feed("FEED"),
+  notes("NOTES");
 
   final String key;
 
   const SceneMode(this.key);
+
+  /// Whether this is one of the phone apps: [mail], [feed] or [notes].
+  bool get isApp => this == mail || this == feed || this == notes;
 
   static SceneMode fromKey(String? key) => values.where((mode) => mode.key == key).firstOrNull ?? vn;
 }
@@ -48,6 +56,9 @@ class Scene {
   /// channel's status. Empty text hides it, which `"status": null` and `""` in JSON give.
   final LocalizedText? status;
 
+  /// Phone apps: the profile whose phone the app is on, like [Channel.owner]. Null for the player's phone.
+  final String? owner;
+
   const Scene({
     this.mode = SceneMode.vn,
     this.background,
@@ -61,6 +72,7 @@ class Scene {
     this.day,
     this.time,
     this.status,
+    this.owner,
   });
 
   factory Scene.fromJson(Map<String, dynamic>? json) {
@@ -78,6 +90,7 @@ class Scene {
       day: (json["day"] as num?)?.toInt(),
       time: json["time"] as String?,
       status: json.containsKey("status") ? LocalizedText.fromJson(json["status"]) ?? const LocalizedText("") : null,
+      owner: json["owner"] as String?,
     );
   }
 
@@ -94,6 +107,7 @@ class Scene {
     "day": ?day,
     "time": ?time,
     if (status != null) "status": status!.toJson(),
+    "owner": ?owner,
   };
 
   @override
@@ -110,9 +124,10 @@ class Scene {
       other.channelId == channelId &&
       other.day == day &&
       other.time == time &&
-      other.status == status;
+      other.status == status &&
+      other.owner == owner;
 
   @override
   int get hashCode =>
-      Object.hash(mode, background, music, ambience, ring, hangUp, stay, textbox, channelId, day, time, status);
+      Object.hash(mode, background, music, ambience, ring, hangUp, stay, textbox, channelId, day, time, status, owner);
 }

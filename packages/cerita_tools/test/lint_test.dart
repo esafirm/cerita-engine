@@ -268,7 +268,7 @@ ending end GOOD
     }, assets: _assets);
     expect(await _lint(project), [
       "a.cerita:1: error: Statements must come after an @conversation line",
-      "a.cerita:4: error: @scene needs a mode: VN, CHAT or CALL",
+      "a.cerita:4: error: @scene needs a mode: VN, CHAT, CALL, MAIL, FEED or NOTES",
       "a.cerita:5: error: Missing text: a line needs text, e.g. '  en: ...'",
       "a.cerita:5: error: nora's line has no attribute 'mood'. It takes label=, sfx=, typing= or voice=",
       "a.cerita:5: error: nora's line has no modifier '[up]'. It takes [center], [far_left], [far_right], [if …], [left], [offstage] or [right]",
