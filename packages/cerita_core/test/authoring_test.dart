@@ -8,7 +8,10 @@ import 'package:test/test.dart';
 class _FakeEngineLoader extends EngineLoader {
   final Map<String, Object> files;
 
-  _FakeEngineLoader(this.files);
+  /// Extra fields of the one profile, Nora.
+  final Map<String, Object> nora;
+
+  _FakeEngineLoader(this.files, {this.nora = const {}});
 
   @override
   Future<EnginePackage> initialLoad() async => EnginePackage(
@@ -18,6 +21,7 @@ class _FakeEngineLoader extends EngineLoader {
           "id": "nora",
           "name": "Nora",
           "sprites": ["nora_0.png", "nora_1.png"],
+          ...nora,
         },
       ],
     }),
@@ -50,11 +54,15 @@ Map<String, dynamic> _text(String text, {String profile = "nora:0", String? cond
 };
 
 /// The issues as text. Most fixtures just run out of items, so "story stops" warnings are left out unless [stops].
-Future<List<String>> _lint(Map<String, Object> files, {bool Function(String)? assetExists, bool stops = false}) async =>
-    [
-      for (final issue in await StoryLinter(_FakeEngineLoader(files), assetExists: assetExists).lint())
-        if (stops || !issue.message.startsWith("The story can stop here")) "$issue",
-    ];
+Future<List<String>> _lint(
+  Map<String, Object> files, {
+  bool Function(String)? assetExists,
+  bool stops = false,
+  Map<String, Object> nora = const {},
+}) async => [
+  for (final issue in await StoryLinter(_FakeEngineLoader(files, nora: nora), assetExists: assetExists).lint())
+    if (stops || !issue.message.startsWith("The story can stop here")) "$issue",
+];
 
 void main() {
   group('StoryLinter', () {
@@ -307,6 +315,31 @@ void main() {
         "error   index.json #1 actions[0]  Missing music file 'assets/story/music/theme.mp3'",
         "error   index.json #2  Missing media file 'assets/story/bg/cg.png'",
         "error   profiles.json  Missing sprite file 'assets/story/sprites/nora_1.png'",
+      ]);
+    });
+
+    test('sprite frames name a sprite and exist (CE-13)', () async {
+      final issues = await _lint(
+        {
+          "index": _conversation([_text("a")]),
+        },
+        nora: {
+          "frames": {
+            "nora_0.png": {
+              "blink": ["nora_0_blink.png"],
+              "talk": ["nora_0_talk.png"],
+            },
+            "nora_9.png": {
+              "talk": ["nora_9_talk.png"],
+            },
+          },
+        },
+        assetExists: (path) => !path.contains("talk"),
+      );
+      expect(issues, [
+        "error   profiles.json  Missing sprite frame file 'assets/story/sprites/nora_0_talk.png'",
+        "error   profiles.json  Frames for 'nora_9.png' name no sprite of Nora",
+        "error   profiles.json  Missing sprite frame file 'assets/story/sprites/nora_9_talk.png'",
       ]);
     });
   });

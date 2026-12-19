@@ -65,6 +65,21 @@ Activated when `scene.mode == "VN"` (default). Evolves `SimpleConversation`, `Po
   - A line spoken by someone off stage (`offstage`, data schema §4.1) leaves the stage as it is and dims everyone on it.
   - An expression change fades the new sprite in over the old one, then fades the old one out under it, so the character is never see-through midway. The change starts once the new sprite is decoded: until then the old one stays, so a pose not shown before doesn't blink out on a slow phone.
   - Smooth sprite swapping when a character changes expression (`123aaa:0` -> `123aaa:2`).
+  - **Blinks and talking** (CE-13): an expression with `frames` (data schema §2) comes alive.
+    - Every character on stage with `blink` frames blinks on its own clock, every 2 to 6 seconds and now and then
+      twice, so the cast never blinks in sync. Frames fade over 40 ms. Steps take 50 ms on the way down and 75 ms from fully shut back to open.
+    - The speaker's mouth moves while their voice clip plays and can be heard. A line that won't be heard, with no
+      `voice` or with the voice or that character's volume at 0, moves the mouth while its text types out instead.
+      Narration, offstage lines and skipped or rolled-back lines move no mouth.
+    - While talking, the mouth flaps as in most VN engines: the sprite's own mouth, then the `talk` frames in order
+      and back. Steps last 100 to 140 ms closed and 140 to 180 ms otherwise, including a 70 ms fade.
+      With one `talk` frame it just opens and closes. It is not lip sync: a
+      pause in the clip doesn't close the mouth.
+    - The frames of the expression on stage stay mounted, so the first blink doesn't wait for one. A frame
+      that fails to load shows nothing, and the sprite shows through. An expression change cross-fades the whole
+      character, frames and all.
+    - Reduced motion leaves blinks and mouths moving: they stay in place, like fades. Save slot thumbnails stay
+      still. A title screen that draws the cast on a `Poi` with frames blinks.
 - **Stage Direction (`STAGE` items)**:
   - Character and background `transition`s: `fade`, `dissolve`, `fade_black`, `slide_*`, `zoom`, `wipe_*`, `none`. Without one, the skin's default transition is used.
   - Camera: `shake` and `flash` play once; `zoom` scales the background and characters towards a slot.

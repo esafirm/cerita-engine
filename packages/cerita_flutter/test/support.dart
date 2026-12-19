@@ -1,4 +1,5 @@
 import 'package:cerita_flutter/cerita_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,10 +59,19 @@ class SilentAudio extends AudioHelper {
   Future<void> playSfx(String path) async {}
 
   @override
-  Future<void> playVoice(String path, {double character = 1}) async => calls.add("voice $path $character");
+  Future<void> playVoice(String path, {double character = 1, String? speaker}) async {
+    calls.add("voice $path $character");
+    speaking.value = speaker;
+  }
+
+  /// Who [playVoice] said is talking, until [stopVoice]. Nothing ends a voice by itself here.
+  final speaking = ValueNotifier<String?>(null);
 
   @override
-  Future<void> stopVoice() async {}
+  ValueListenable<String?> get voiceSpeaker => speaking;
+
+  @override
+  Future<void> stopVoice() async => speaking.value = null;
 
   @override
   Future<void> startRing(String path) async => calls.add("ring $path");

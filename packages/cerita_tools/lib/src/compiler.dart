@@ -296,6 +296,14 @@ class _Compiler {
           if (profile.bio != null) "bio": _text(profile.bio),
           if (profile.avatar != null) "avatar": profile.avatar,
           if (profile.sprites.isNotEmpty) "sprites": profile.sprites,
+          if (profile.frames.isNotEmpty)
+            "frames": {
+              for (final MapEntry(key: sprite, value: frames) in profile.frames.entries)
+                sprite: {
+                  if (frames.blink.isNotEmpty) "blink": frames.blink,
+                  if (frames.talk.isNotEmpty) "talk": frames.talk,
+                },
+            },
           if (profile.height != null) "height": profile.height,
           if (profile.head case final head?) "head": {"top": head.top, "chin": head.chin},
         },

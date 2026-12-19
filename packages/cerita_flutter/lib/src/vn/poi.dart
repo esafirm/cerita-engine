@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cerita_core/cerita_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../common/motion.dart';
@@ -24,10 +26,13 @@ class PoiActor {
   /// Where the head is on the sprite ([Profile.head]). Null takes the sprite as head to toe.
   final SpriteHead? head;
 
-  const PoiActor({required this.id, required this.sprite, required this.position, this.height, this.head});
+  /// Blink and talk frames of [sprite], as asset paths (CE-13). Null keeps the sprite still.
+  final SpriteFrames? frames;
+
+  const PoiActor({required this.id, required this.sprite, required this.position, this.height, this.head, this.frames});
 
   /// [height] and [head] from [profile].
-  PoiActor.of(Profile profile, {required this.sprite, required this.position})
+  PoiActor.of(Profile profile, {required this.sprite, required this.position, this.frames})
     : id = profile.id,
       height = profile.height,
       head = profile.head;
@@ -110,6 +115,9 @@ class Poi extends StatefulWidget {
   /// [actors] on stage.
   final PoiCast? cast;
 
+  /// Profile id of the character whose mouth moves, with talk frames (CE-13). Null moves no mouth.
+  final String? talkingId;
+
   /// Optional decoded pixel height for background, sprites and CGs (e.g. for small save thumbnails).
   final int? imageCacheHeight;
 
@@ -128,6 +136,7 @@ class Poi extends StatefulWidget {
     this.instant = false,
     this.cast,
     this.imageCacheHeight,
+    this.talkingId,
   });
 
   /// Slot x positions while only the three inner slots are used: wide apart. See [_PoiState._slotCenter].
@@ -479,6 +488,9 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
 
   Widget _sprite(_ActorEntry entry, String? speaker) => _SpriteSlot(
     sprite: entry.actor.sprite,
+    frames: entry.actor.frames,
+    talking: !widget.instant && widget.talkingId == entry.actor.id,
+    seed: entry.actor.id,
     active: speaker == null || speaker == entry.actor.id,
     imageCacheHeight: widget.imageCacheHeight,
   );
@@ -491,10 +503,26 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
 /// blinked out mid-change.
 class _SpriteSlot extends StatefulWidget {
   final String sprite;
+
+  /// The blink and talk frames of [sprite]. Null keeps it still.
+  final SpriteFrames? frames;
+
+  /// Whether the mouth moves.
+  final bool talking;
+
+  /// Sets the character's own blink clock, so the cast doesn't blink in sync.
+  final String seed;
   final bool active;
   final int? imageCacheHeight;
 
-  const _SpriteSlot({required this.sprite, required this.active, this.imageCacheHeight});
+  const _SpriteSlot({
+    required this.sprite,
+    required this.active,
+    this.frames,
+    this.talking = false,
+    this.seed = "",
+    this.imageCacheHeight,
+  });
 
   @override
   State<_SpriteSlot> createState() => _SpriteSlotState();
@@ -503,23 +531,38 @@ class _SpriteSlot extends StatefulWidget {
 class _SpriteSlotState extends State<_SpriteSlot> {
   /// The expression on screen, which [_SpriteSlot.sprite] replaces once it is decoded.
   late String _shown = widget.sprite;
+
+  /// The frames of [_shown].
+  late SpriteFrames? _shownFrames = widget.frames;
   ImageStream? _loading;
   ImageStreamListener? _listener;
 
   @override
   void didUpdateWidget(_SpriteSlot oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.sprite != oldWidget.sprite) _load(widget.sprite);
+    if (widget.sprite != oldWidget.sprite) {
+      _load(widget.sprite);
+    } else if (widget.sprite == _shown) {
+      _shownFrames = widget.frames;
+    }
   }
 
   void _load(String sprite) {
     _stopLoading();
-    if (sprite == _shown) return;
+    if (sprite == _shown) {
+      _shownFrames = widget.frames;
+      return;
+    }
     void ready(bool synchronous) {
       _stopLoading();
       if (!mounted || widget.sprite != sprite) return;
+      void show() {
+        _shown = sprite;
+        _shownFrames = widget.frames;
+      }
+
       // A cached image answers while this widget updates, before its build: no setState then.
-      synchronous ? _shown = sprite : setState(() => _shown = sprite);
+      synchronous ? show() : setState(show);
     }
 
     final listener = ImageStreamListener(
@@ -551,6 +594,7 @@ class _SpriteSlotState extends State<_SpriteSlot> {
   Widget build(BuildContext context) {
     final skin = StorySkin.of(context);
     final active = widget.active;
+    final frames = _shownFrames;
     return AnimatedScale(
       scale: active ? 1.04 : 0.97,
       alignment: Alignment.bottomCenter,
@@ -576,20 +620,215 @@ class _SpriteSlotState extends State<_SpriteSlot> {
                   colorFilter: ColorFilter.mode(Colors.black.withAlpha((dim * 255).round()), BlendMode.srcATop),
                   child: child,
                 ),
-          child: Image.asset(
-            _shown,
-            excludeFromSemantics: true,
-            fit: BoxFit.contain,
-            alignment: Alignment.bottomCenter,
-            gaplessPlayback: true,
-            cacheHeight: widget.imageCacheHeight,
-            // A missing sprite should not break the scene.
-            // As tall as the slot, however small the image file is.
-            height: double.infinity,
-            errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-          ),
+          child: frames == null || frames.isEmpty
+              ? _spriteImage(_shown, widget.imageCacheHeight)
+              : _AnimatedSprite(
+                  sprite: _shown,
+                  frames: frames,
+                  talking: widget.talking,
+                  seed: widget.seed,
+                  imageCacheHeight: widget.imageCacheHeight,
+                ),
         ),
       ),
     );
   }
+}
+
+/// A sprite or one of its frames, as tall as the slot. Frames are drawn on the sprite's canvas (CE-13), so one
+/// drawn over its sprite at this size lines up with it.
+Widget _spriteImage(String asset, int? cacheHeight) => Image.asset(
+  asset,
+  excludeFromSemantics: true,
+  fit: BoxFit.contain,
+  alignment: Alignment.bottomCenter,
+  gaplessPlayback: true,
+  cacheHeight: cacheHeight,
+  // As tall as the slot, however small the image file is.
+  height: double.infinity,
+  // A missing sprite should not break the scene, and a missing frame shows the sprite under it.
+  errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+);
+
+/// A sprite that blinks and talks with its frames (CE-13, presentation modes §2.1). The eyes frame and the mouth
+/// frame are drawn over the sprite, each on its own clock, so the character can blink mid-sentence.
+class _AnimatedSprite extends StatefulWidget {
+  /// How long each blink frame shows.
+  static const blinkFrame = Duration(milliseconds: 50);
+
+  /// The shortest and longest wait between blinks.
+  static const blinkEvery = (min: Duration(seconds: 2), max: Duration(seconds: 6));
+
+  static const mouthFade = Duration(milliseconds: 70);
+  static const blinkFade = Duration(milliseconds: 40);
+
+  final String sprite;
+  final SpriteFrames frames;
+  final bool talking;
+  final String seed;
+  final int? imageCacheHeight;
+
+  const _AnimatedSprite({
+    required this.sprite,
+    required this.frames,
+    required this.talking,
+    required this.seed,
+    this.imageCacheHeight,
+  });
+
+  @override
+  State<_AnimatedSprite> createState() => _AnimatedSpriteState();
+}
+
+class _AnimatedSpriteState extends State<_AnimatedSprite> {
+  /// Frame files already reported for a size that isn't their sprite's, so each is reported once.
+  static final _misfits = <String>{};
+
+  /// Seeded by the character, so a test sees the same blinks every run and two characters see different ones.
+  late final Random _random = Random(widget.seed.hashCode ^ widget.sprite.hashCode);
+
+  /// The blink frame showing, and the mouth frame. Null shows the sprite's own eyes or mouth.
+  final _eyes = ValueNotifier<String?>(null);
+  final _mouth = ValueNotifier<String?>(null);
+  Timer? _blink;
+  Timer? _talk;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleBlink();
+    // Mount the closed mouth before fading in the first frame.
+    if (widget.talking) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncTalking();
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (kDebugMode) _checkSizes();
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedSprite oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.talking != oldWidget.talking) _syncTalking();
+  }
+
+  @override
+  void dispose() {
+    _blink?.cancel();
+    _talk?.cancel();
+    _eyes.dispose();
+    _mouth.dispose();
+    super.dispose();
+  }
+
+  ImageProvider _provider(String asset) => ResizeImage.resizeIfNeeded(null, widget.imageCacheHeight, AssetImage(asset));
+
+  void _checkSizes() {
+    final config = createLocalImageConfiguration(context);
+    _sizeOf(_provider(widget.sprite), config).then((size) async {
+      if (size == null) return;
+      for (final frame in widget.frames.files) {
+        if (_misfits.contains(frame)) continue;
+        final frameSize = await _sizeOf(_provider(frame), config);
+        if (frameSize != null && frameSize != size && _misfits.add(frame)) {
+          debugPrint("Sprite frame $frame is $frameSize, but its sprite ${widget.sprite} is $size");
+        }
+      }
+    });
+  }
+
+  static Future<Size?> _sizeOf(ImageProvider provider, ImageConfiguration config) {
+    final size = Completer<Size?>();
+    final stream = provider.resolve(config);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (image, _) {
+        if (!size.isCompleted) size.complete(Size(image.image.width.toDouble(), image.image.height.toDouble()));
+        image.dispose();
+        stream.removeListener(listener);
+      },
+      onError: (_, _) {
+        if (!size.isCompleted) size.complete(null);
+        stream.removeListener(listener);
+      },
+    );
+    stream.addListener(listener);
+    return size.future;
+  }
+
+  Duration _between(Duration min, Duration max) =>
+      min + Duration(milliseconds: _random.nextInt(max.inMilliseconds - min.inMilliseconds + 1));
+
+  void _scheduleBlink() {
+    if (widget.frames.blink.isEmpty) return;
+    _blink = Timer(_between(_AnimatedSprite.blinkEvery.min, _AnimatedSprite.blinkEvery.max), () {
+      // Now and then a quick second blink.
+      _playBlink(twice: _random.nextDouble() < 0.15);
+    });
+  }
+
+  /// Shows the blink frames forward and back: eyes half shut, shut, half shut, open.
+  void _playBlink({required bool twice}) {
+    final blink = widget.frames.blink;
+    final sequence = [...blink, ...blink.reversed.skip(1), null];
+    var step = 0;
+    void next() {
+      if (!mounted) return;
+      _eyes.value = sequence[step];
+      step++;
+      if (step < sequence.length) {
+        _blink = Timer(step < blink.length ? _AnimatedSprite.blinkFrame : const Duration(milliseconds: 75), next);
+      } else if (twice) {
+        _blink = Timer(_AnimatedSprite.blinkFrame * 3, () => _playBlink(twice: false));
+      } else {
+        _scheduleBlink();
+      }
+    }
+
+    next();
+  }
+
+  /// A lip flap, as most VN engines do it: the sprite's own mouth, then the talk frames in order and back. With one talk frame the mouth just opens and closes.
+  void _syncTalking() {
+    _talk?.cancel();
+    _talk = null;
+    final talk = widget.frames.talk;
+    if (!widget.talking || talk.isEmpty) {
+      _mouth.value = null;
+      return;
+    }
+    final cycle = <String?>[null, ...talk, ...talk.reversed.skip(1)];
+    var step = 0;
+    void next() {
+      if (!mounted) return;
+      step = (step + 1) % cycle.length;
+      _mouth.value = cycle[step];
+      final hold = step == 0 ? 100 : 140;
+      _talk = Timer(Duration(milliseconds: hold + _random.nextInt(41)), next);
+    }
+
+    // Opens at once: the line has started.
+    next();
+  }
+
+  Widget _overlay(String asset, ValueNotifier<String?> current, Duration fade) => ValueListenableBuilder<String?>(
+    valueListenable: current,
+    child: _spriteImage(asset, widget.imageCacheHeight),
+    builder: (_, active, child) => AnimatedOpacity(opacity: active == asset ? 1 : 0, duration: fade, child: child),
+  );
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.bottomCenter,
+    children: [
+      _spriteImage(widget.sprite, widget.imageCacheHeight),
+      for (final eyes in widget.frames.blink.toSet()) _overlay(eyes, _eyes, _AnimatedSprite.blinkFade),
+      for (final mouth in widget.frames.talk.toSet()) _overlay(mouth, _mouth, _AnimatedSprite.mouthFade),
+    ],
+  );
 }

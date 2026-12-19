@@ -16,7 +16,10 @@ miki:
   bio: Can anyone read this?
   avatar: assets/story/sprites/miki_avatar.png
   expressions:
-    open: miki_open.png
+    open:
+      sprite: miki_open.png
+      blink: [miki_open_blink1.png, miki_open_blink2.png]
+      talk: miki_open_talk.png
     frown: miki_frown.png
     smile: miki_smile.png
 

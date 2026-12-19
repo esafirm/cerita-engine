@@ -1,3 +1,4 @@
+import 'package:cerita_core/cerita_core.dart' show SpriteFrames;
 import 'package:yaml/yaml.dart';
 
 import 'config.dart';
@@ -23,6 +24,11 @@ class CastProfile {
   final List<String> sprites;
   final List<SourceSpan> spriteSpans;
 
+  /// Blink and talk frames by sprite file, from expressions written as maps (CE-13), with the line of each
+  /// expression.
+  final Map<String, SpriteFrames> frames;
+  final Map<String, SourceSpan> frameSpans;
+
   /// `height`: how tall the character is, in any unit the whole cast shares. Sizes the sprites against each other.
   final num? height;
 
@@ -36,6 +42,8 @@ class CastProfile {
     required this.expressions,
     required this.sprites,
     required this.spriteSpans,
+    this.frames = const {},
+    this.frameSpans = const {},
     this.name,
     this.handle,
     this.bio,
@@ -110,6 +118,8 @@ class Cast {
       final expressions = <String>[];
       final sprites = <String>[];
       final spriteSpans = <SourceSpan>[];
+      final frames = <String, SpriteFrames>{};
+      final frameSpans = <String, SourceSpan>{};
       final expressionsNode = node.nodes["expressions"];
       if (expressionsNode is YamlMap) {
         expressionsNode.nodes.forEach((nameNode, spriteNode) {
@@ -118,14 +128,28 @@ class Cast {
             diagnostics.error(yamlSpan(file, nameNode), "Invalid expression name '$expression'");
           }
           expressions.add(expression);
-          sprites.add(spriteNode.value?.toString() ?? "");
+          if (spriteNode is YamlMap) {
+            // A missing sprite is reported at its `sprite:` line, and a missing frame at the expression.
+            spriteSpans.add(yamlSpan(file, spriteNode.nodes["sprite"] ?? nameNode));
+            final sprite = _animatedExpression(file, expression, spriteNode, diagnostics);
+            sprites.add(sprite.sprite);
+            if (sprite.frames case final animated? when sprite.sprite.isNotEmpty) {
+              frames[sprite.sprite] = animated;
+              frameSpans[sprite.sprite] = yamlSpan(file, nameNode);
+            }
+            return;
+          }
           spriteSpans.add(yamlSpan(file, spriteNode));
+          sprites.add(spriteNode.value?.toString() ?? "");
           if (spriteNode.value == null) {
             diagnostics.error(yamlSpan(file, nameNode), "Expression '$expression' has no sprite");
           }
         });
       } else if (expressionsNode != null && expressionsNode.value != null) {
-        diagnostics.error(yamlSpan(file, expressionsNode), "'expressions' must map names to sprite files");
+        diagnostics.error(
+          yamlSpan(file, expressionsNode),
+          "'expressions' must map names to sprite files, or to maps with 'sprite', 'blink' and 'talk'",
+        );
       }
 
       num? measure(String field) {
@@ -165,6 +189,8 @@ class Cast {
         expressions: expressions,
         sprites: sprites,
         spriteSpans: spriteSpans,
+        frames: frames,
+        frameSpans: frameSpans,
         height: measure("height"),
         head: head(),
       );
@@ -357,4 +383,47 @@ class ClueFile {
     }
     return ClueFile(showCounts: showCounts?.value == true, clues: clues);
   }
+}
+
+/// An expression written as a map: `{ sprite: x.webp, blink: [...], talk: [...] }` (CE-13). `blink` and `talk` take
+/// one file or a list. The sprite is empty when the map has none, and the frames null when it names neither.
+({String sprite, SpriteFrames? frames}) _animatedExpression(
+  String file,
+  String expression,
+  YamlMap node,
+  Diagnostics diagnostics,
+) {
+  const known = {"sprite", "blink", "talk"};
+  for (final field in node.nodes.keys.cast<YamlNode>()) {
+    if (!known.contains(field.value)) {
+      diagnostics.error(
+        yamlSpan(file, field),
+        "Unknown expression field '${field.value}': an expression takes 'sprite', 'blink' and 'talk'",
+      );
+    }
+  }
+  final spriteNode = node.nodes["sprite"];
+  final sprite = spriteNode?.value?.toString() ?? "";
+  if (sprite.isEmpty) diagnostics.error(yamlSpan(file, node), "Expression '$expression' has no sprite");
+
+  List<String> files(String field) {
+    final frames = node.nodes[field];
+    if (frames == null) return const [];
+    final list = switch (frames) {
+      YamlList(:final nodes) => nodes,
+      YamlScalar() when frames.value != null => [frames],
+      _ => const <YamlNode>[],
+    };
+    final names = [
+      for (final frame in list)
+        if (frame is YamlScalar && frame.value != null && frame.value.toString().isNotEmpty) frame.value.toString(),
+    ];
+    if (names.isEmpty || names.length != list.length) {
+      diagnostics.error(yamlSpan(file, frames), "'$field' must name a frame file, or list frame files");
+    }
+    return names;
+  }
+
+  final frames = SpriteFrames(blink: files("blink"), talk: files("talk"));
+  return (sprite: sprite, frames: frames.isEmpty ? null : frames);
 }

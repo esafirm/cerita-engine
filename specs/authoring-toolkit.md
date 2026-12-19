@@ -73,13 +73,18 @@ nora:
   expressions:
     open: nora_open.png       # Index 0, used when a script names no expression
     frown: nora_frown.png
-    smile: nora_smile.png
+    smile:                    # A map adds blink and talk frames (CE-13). Each takes one file or a list
+      sprite: nora_smile.png
+      blink: [nora_smile_blink1.png, nora_smile_blink2.png]
+      talk: nora_smile_talk.png
 ```
 
 A plain string value stays a plain string in every locale. A `{locale: text}` map gives one text per locale.
 `player` is built in (the player character) and can't be declared. Keys can't be statement keywords (§2.2).
 `height` must be a number above 0. `head` gives `top` and `chin` between 0 and 1, the top above the chin: measure
 them on one sprite, in pixels divided by its height (data schema §2).
+An expression map takes only `sprite`, `blink` and `talk`, and needs `sprite`. A frame list can't be empty. The frames
+compile to the profile's `frames` (data schema §2), and `lint` reports a missing frame file at the expression's line.
 The engine schema doesn't change: expression names exist only in the toolkit.
 
 ### 1.3 `channels.yaml`
@@ -495,7 +500,7 @@ and audio pipelines. It always exits with `0`: it's a report, and `lint` is the 
 | :--- | :--- | :--- |
 | `background` | `bg/` | `@scene bg=`, `stage background` |
 | `cg` | `bg/` | `media CG`, `stage cg` |
-| `sprite` | `sprites/` | `profiles.yaml` expressions |
+| `sprite` | `sprites/` | `profiles.yaml` expressions, with their blink and talk frames |
 | `avatar` | `sprites/` or under `asset_prefix` | `profiles.yaml`, `channels.yaml` avatars |
 | `image`, `video`, `voice_note` | `media/` | `media IMAGE`, `media VIDEO`, `media AUDIO` |
 | `clue` | `media/` | `clues.yaml` images |

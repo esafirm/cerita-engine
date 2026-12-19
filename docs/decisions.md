@@ -1765,3 +1765,37 @@ The agent guide moves from Must to Could (10.6).
   first-attempt failures that clearer messages and suggestions don't fix.
 - **New target:** both agents pass all 10 tasks within one fix round, and first attempts stay at 9 of 10 or
   better.
+
+## Animated sprites (CE-13)
+
+*2026-12-19. Data schema §2, presentation modes §2.1, authoring toolkit §1.2.*
+
+The Animated sprites idea went from `BACKLOG.md` to a built feature in one pass, on its own branch and worktree.
+The PRD was written and built without a review round, so its decisions are Claude's calls and are open to change
+before the branch is merged.
+
+- **Frames are overlays on the sprite's canvas**, not replacement frames and not cropped patches. Eyes and mouth
+  can move at once without a frame for every pair, and an artist exports them as layers with no offsets to get
+  wrong.
+- **`frames` is a map keyed by sprite file**, next to `sprites`, so `sprites` stays a plain list and nothing that
+  reads it changes. In `profiles.yaml` an expression becomes a map only when it has frames.
+- **The mouth follows the voice, and typing only when there's no voice to hear.** `AudioHelper.voiceSpeaker` says
+  whose clip is playing and audible. A muted clip falls back to typing, so a mouth never moves in silence while the
+  player could expect sound.
+- **Reduced motion keeps blinks and mouths.** They move in place, like the fades that already stay.
+- **No `animate` flag on `Poi`.** Save thumbnails and title screens build actors without frames, so they stay still
+  by default. A title screen that wants a blinking cast passes the frames.
+- **The mouth flaps like other VN engines'.** The first build picked a random mouth every 100 ms among several talk
+  frames. The user judged it not good on the screenshots and asked to do what most VN engines do, so the mouth now
+  steps through the sprite's own mouth and the talk frames in order and back, and one talk frame is
+  enough. Ren'Py's lip flap recipe and Naninovel's layered characters work this way.
+- **The demo art is made by a script**, not drawn. Miki's blink frames paint skin over her eyes with a lid line.
+  Her one talk frame is her own mouth stretched down 1.45 times with the top lip in place and the inside shaded,
+  after a hand-painted round mouth looked out of style. It shows the feature, and it would not pass as finished art.
+- **Cost:** a full-canvas overlay decodes as big as its sprite. With three characters on stage and three frames
+  each, the stage holds twelve sprite-sized images instead of three.
+- **Revisit if** a device runs short of memory with Seawall-sized sprites (cropped overlays then), or if mouths
+  moving through pauses in a clip look wrong (a mouth track per clip from the voice tool, PRD v2).
+- **2026-12-19** We keep the overlays mounted so frame changes only update opacity. Mouths fade over 70 ms
+  and hold open a little longer. The timing varies to break up the steady beat. Blinks fade over 40 ms and
+  reopen more slowly so the lids no longer snap between poses.

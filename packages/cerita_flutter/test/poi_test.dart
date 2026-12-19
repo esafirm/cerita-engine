@@ -38,6 +38,7 @@ Future<void> _portrait(WidgetTester tester) async {
 }
 
 void main() {
+  frameTests();
   testWidgets('a moved character keeps its widget and slides to the new slot', (tester) async {
     await tester.pumpWidget(_wrap(Poi(actors: [_actor("nora", SpritePosition.left)])));
     final element = tester.element(find.byKey(const ValueKey("nora")));
@@ -466,4 +467,103 @@ class _SlowBundle extends CachingAssetBundle {
     await (_waiting[key] ??= Completer()).future;
     return ByteData.sublistView(_pixel);
   }
+}
+
+/// Blink and talk frames (CE-13).
+void frameTests() {
+  const frames = SpriteFrames(blink: ["nora_b1.png", "nora_b2.png"], talk: ["nora_t1.png", "nora_t2.png"]);
+  PoiActor nora({SpriteFrames? with_ = frames}) =>
+      PoiActor(id: "nora", sprite: "nora.png", position: SpritePosition.center, frames: with_);
+  List<String> shown(WidgetTester tester) => [
+    for (final layer in tester.widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity)))
+      if (layer.opacity == 1 && layer.child is Image) ((layer.child as Image).image as AssetImage).assetName,
+  ];
+
+  testWidgets('a character with blink frames blinks now and then, frames forward and back', (tester) async {
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()])));
+    final seen = <String>[];
+    final changes = <int>[];
+    // Two to six seconds between blinks: 13 seconds holds at least two.
+    for (var i = 0; i < 13000 ~/ 10; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      final eyes = shown(tester).where((asset) => asset.contains("_b")).join(",");
+      if (seen.isEmpty || seen.last != eyes) {
+        seen.add(eyes);
+        changes.add(i * 10);
+      }
+    }
+    expect(seen.first, "", reason: "the eyes start open");
+    expect(changes[2] - changes[1], 50);
+    expect(changes[4] - changes[2], 150);
+    expect(seen.join(" "), contains("nora_b1.png nora_b2.png nora_b1.png "));
+    final blinks = [
+      for (var i = 1; i < seen.length; i++)
+        if (seen[i - 1].isEmpty && seen[i] == "nora_b1.png") i,
+    ];
+    expect(blinks.length, greaterThanOrEqualTo(2));
+    expect(shown(tester).where((asset) => asset.contains("_t")), isEmpty, reason: "nobody talks");
+  });
+
+  testWidgets('the talking character flaps through the talk frames in order and back, then closes', (tester) async {
+    String mouth() => shown(tester).where((asset) => asset.contains("_t")).join();
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "nora")));
+    await tester.pump();
+    final first = find.image(const AssetImage("nora_t1.png"));
+    final image = tester.widget<Image>(first);
+    await tester.pump(const Duration(milliseconds: 35));
+    expect(
+      tester
+          .widget<FadeTransition>(find.ancestor(of: first, matching: find.byType(FadeTransition)).first)
+          .opacity
+          .value,
+      closeTo(0.5, 0.01),
+    );
+    final mouths = [mouth()];
+    for (var i = 0; i < 90 && mouths.length < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      if (mouths.last != mouth()) mouths.add(mouth());
+      expect(tester.widget<Image>(first), same(image));
+    }
+    expect(mouths, ["nora_t1.png", "nora_t2.png", "nora_t1.png", "", "nora_t1.png", "nora_t2.png"]);
+
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "miki")));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(shown(tester).where((asset) => asset.contains("_t")), isEmpty);
+  });
+
+  testWidgets('skipped lines and characters without frames stay still', (tester) async {
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "nora", instant: true)));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(shown(tester), isEmpty);
+    expect(find.byType(Image), findsNWidgets(5));
+
+    await tester.pumpWidget(_wrap(Poi(actors: [nora(with_: null)], talkingId: "nora")));
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.image(const AssetImage("nora.png")), findsOneWidget);
+  });
+
+  testWidgets('an expression change takes its own frames', (tester) async {
+    const smile = SpriteFrames(talk: ["smile_t.png"]);
+    await tester.pumpWidget(_wrap(Poi(actors: [nora()], talkingId: "nora")));
+    await tester.pumpWidget(
+      _wrap(
+        Poi(
+          actors: [PoiActor(id: "nora", sprite: "smile.png", position: SpritePosition.center, frames: smile)],
+          talkingId: "nora",
+        ),
+      ),
+    );
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 50),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 2),
+    );
+    final mouths = <String>{};
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+      mouths.addAll(shown(tester).where((asset) => asset.contains("_t")));
+    }
+    expect(mouths, {"smile_t.png"});
+  });
 }

@@ -35,6 +35,10 @@ class Profile {
   /// whatever the art's framing. Null takes the sprites as head to toe.
   final SpriteHead? head;
 
+  /// Blink and talk frames per sprite file (`"frames"`, CE-13), drawn over the sprite on the VN stage. Empty when the
+  /// story has none: the sprites stay still.
+  final Map<String, SpriteFrames> frames;
+
   /// The JSON it was read from, to show it in another language. Null when built in code.
   final Map<String, dynamic>? _json;
 
@@ -47,6 +51,7 @@ class Profile {
     this.sprites = const [],
     this.height,
     this.head,
+    this.frames = const {},
   }) : _json = null;
 
   Profile._fromJson(Map<String, dynamic> json, Localizer localizer)
@@ -58,6 +63,7 @@ class Profile {
       sprites = [for (final sprite in json["sprites"] as List<dynamic>? ?? const []) sprite.toString()],
       height = (json["height"] as num?)?.toDouble(),
       head = SpriteHead.fromJson(json["head"]),
+      frames = SpriteFrames.mapFromJson(json["frames"]),
       _json = json;
 
   factory Profile.fromJson(Map<String, dynamic> json, {Localizer localizer = const Localizer()}) =>
@@ -76,6 +82,9 @@ class Profile {
     final index = info.spriteIndex;
     return sprites[index.clamp(0, sprites.length - 1)];
   }
+
+  /// The frames of [sprite], one of [sprites]. Null when it has none.
+  SpriteFrames? framesOf(String sprite) => frames[sprite];
 }
 
 /// Where a character's head is on their sprites, as shares of the sprite's height from its top edge: the top of the
@@ -102,4 +111,44 @@ class SpriteHead {
   };
 
   Map<String, dynamic> toJson() => {"top": top, "chin": chin};
+}
+
+/// The overlays an expression's sprite is animated with on the VN stage (CE-13). Each one is drawn on the sprite's
+/// canvas, the same size as the sprite and transparent except for the part that moves, so eyes and mouth can move
+/// at once.
+class SpriteFrames {
+  /// Eyes closing, in order. A blink plays them forward and back.
+  final List<String> blink;
+
+  /// Open mouths. While the character talks the stage picks among them and the sprite itself, the closed mouth.
+  final List<String> talk;
+
+  const SpriteFrames({this.blink = const [], this.talk = const []});
+
+  bool get isEmpty => blink.isEmpty && talk.isEmpty;
+
+  /// Every frame file.
+  Iterable<String> get files => [...blink, ...talk];
+
+  /// The same frames with every file passed through [path], e.g. to make asset paths.
+  SpriteFrames map(String Function(String file) path) =>
+      SpriteFrames(blink: [for (final file in blink) path(file)], talk: [for (final file in talk) path(file)]);
+
+  /// A `"frames"` map, keyed by sprite file. Entries that aren't maps are skipped, and so are empty ones.
+  static Map<String, SpriteFrames> mapFromJson(Object? json) {
+    if (json is! Map) return const {};
+    return {
+      for (final MapEntry(:key, :value) in json.entries)
+        if (SpriteFrames.fromJson(value) case final frames? when !frames.isEmpty) key.toString(): frames,
+    };
+  }
+
+  static SpriteFrames? fromJson(Object? json) {
+    if (json is! Map) return null;
+    List<String> files(Object? list) => [
+      if (list is List)
+        for (final file in list) file.toString(),
+    ];
+    return SpriteFrames(blink: files(json["blink"]), talk: files(json["talk"]));
+  }
 }

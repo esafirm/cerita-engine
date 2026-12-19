@@ -53,6 +53,11 @@ List<AssetRef> collectAssetRefs(StoryProject project) {
     for (var i = 0; i < profile.sprites.length; i++) {
       add("sprite", "sprites", profile.sprites[i], profile.spriteSpans[i]);
     }
+    for (final MapEntry(key: sprite, value: frames) in profile.frames.entries) {
+      for (final frame in frames.files) {
+        add("sprite", "sprites", frame, profile.frameSpans[sprite]!);
+      }
+    }
   }
   for (final channel in project.channels ?? const []) {
     final avatar = channel.avatar;
