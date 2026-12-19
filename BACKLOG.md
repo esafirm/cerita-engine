@@ -13,9 +13,7 @@ Most of the engine was checked on an Android emulator (see "Device checks" in th
 
 ## Next
 
-- **[CE-12 Authoring with agents](specs/backlog/12-agent-authoring.md).** Lint messages that say which attribute is wrong and how to fix it, `lint --json` with "did you mean" suggestions, and a lookup command for where names are defined and used, so AI agents fix their own scripts from lint alone. v1 is built: clearer messages, `lint --json`, suggestions and `lookup`, with `lookup --list conversations` as the story map. What is left is the benchmark run after v1. A language guide is a Could, built only if harder tasks show the need.
-
-[CE-09 Route coverage](specs/backlog/09-route-coverage.md), [CE-10 Story observer](specs/backlog/10-story-observer.md) and [CE-11 Custom item types](specs/backlog/11-custom-item-types.md) are done. The CE-09 and CE-10 PRDs each list a v2: coverage in the developer panel and more than one route per ending (CE-09), and coverage merged with playtest logs (CE-10).
+[CE-09 Route coverage](specs/backlog/09-route-coverage.md), [CE-10 Story observer](specs/backlog/10-story-observer.md), [CE-11 Custom item types](specs/backlog/11-custom-item-types.md) and [CE-12 Authoring with agents](specs/backlog/12-agent-authoring.md) are done. The CE-09 and CE-10 PRDs each list a v2: coverage in the developer panel and more than one route per ending (CE-09), and coverage merged with playtest logs (CE-10). CE-12 leaves a harder task set on Seawall open (PRD §16), and builds the agent guide (10.6) only if that set shows the need.
 
 ## Ideas
 

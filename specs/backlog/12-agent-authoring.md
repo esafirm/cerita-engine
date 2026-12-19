@@ -4,7 +4,7 @@
 
 | | |
 | :--- | :--- |
-| **Status** | In progress. v1 (10.1 to 10.5) built 2026-12-19. The benchmark run after v1 (§5) is still to do |
+| **Status** | Done (v1). 10.1 to 10.5 built 2026-12-19. The benchmark after v1 passed 10 of 10 first attempts for both agents (§5). 10.6 and v2 stay open |
 | **Author** | Esa Firman |
 | **Last updated** | 2026-12-19 |
 | **Type** | Lean PRD (product scope only) |

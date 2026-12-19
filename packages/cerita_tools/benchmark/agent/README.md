@@ -89,9 +89,17 @@ or better.
 |------|-----------|-------|---------------|---------------|-------|
 | 2026-12-15 | Baseline | Claude Code (Opus 5.5) | 9/10 | 10/10 | 06 missed `default.en` on the input |
 | 2026-12-15 | Baseline | Codex (gpt-6.2-sol, default effort) | 9/10 | 9/10 | 06 missed `default.en`. In the fix round it reworded the `en` prompt line instead |
+| 2026-12-19 | After CE-12 v1 | Claude Code (Opus 5.5) | 10/10 | 10/10 | No fix round needed |
+| 2026-12-19 | After CE-12 v1 | Codex (gpt-6.2-sol, default effort) | 10/10 | 10/10 | No fix round needed |
 
 All 20 first attempts did the task (every check held). The only lint problem was the same in both: `input NAME
 default=Raka` with no `default.en`, reported as "Missing 'en' text" on a line whose prompt already has `en` text.
 The message names neither the field nor the fix, so one agent guessed right and one guessed wrong. The
 specification is 550 lines, so a 400 line guide would save little context. CE-12 was rescoped to clearer lint
 messages first (decision D8 in the PRD).
+
+After CE-12 v1, all 20 first attempts lint clean and pass their checks, so the target is met. Both agents wrote
+`default.en=Raka` on task 06 from the start. That came from the specification, not from lint: the agents don't
+see lint on the first attempt, and CE-12 added lint example output to `specs/authoring-toolkit.md`, including
+"The input's default has no 'en' text. Add default.en=…". So this run doesn't test the new messages in a fix
+round, because no run needed one. `test/messages_test.dart` checks each message's wording instead.

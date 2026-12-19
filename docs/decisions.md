@@ -1802,3 +1802,17 @@ The agent guide moves from Must to Could (10.6).
 - **lookup works on a story with errors.** It reads the parsed scripts, not the compiled story, so an agent can
   look up names while lint still reports problems.
 - **Fixed a stray table row at the top of `specs/authoring-tools.md`.** A §6.1 row had ended up above the title.
+
+## CE-12 measured after v1
+
+*2026-12-19. [Benchmark results](../packages/cerita_tools/benchmark/agent/README.md#results).*
+
+After v1, Claude Code and Codex each passed all 10 tasks on the first attempt, up from 9 of 10. That meets the
+§5 target, so CE-12 v1 is done.
+
+- **The task 06 fix came from the specification, not from lint.** The agents don't see lint on the first
+  attempt. CE-12 added lint example output to the specification, and one example is the exact task 06 fix
+  ("Add default.en=…"). Both agents wrote `default.en` from the start. Examples of real messages in the
+  specification help, so they stay.
+- **No run needed a fix round, so the new messages weren't tested on agents.** `messages_test.dart` holds them to
+  the rules instead. The harder task set on Seawall (PRD §16) would test them, and it is still open.
