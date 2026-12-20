@@ -57,7 +57,7 @@ void main() {
     final result = compileStory(story(script, profiles: bad));
     expect(result.diagnostics.sorted().map((d) => d.format()), [
       "profiles.yaml:5: error: Expression 'open' has no sprite",
-      "profiles.yaml:8: error: Unknown expression field 'mouth': an expression takes 'sprite', 'blink' and 'talk'",
+      "profiles.yaml:8: error: Unknown expression field 'mouth': an expression takes 'sprite', 'blink', 'talk' and 'motion'",
       "profiles.yaml:9: error: 'talk' must name a frame file, or list frame files",
     ]);
   });
@@ -127,6 +127,53 @@ void motionTests() {
     );
     expect(result.diagnostics.sorted().map((d) => d.format()), [
       "profiles.yaml:3: error: 'motion' must name a motion map file",
+    ]);
+  });
+
+  /// Nora's smile is a pose of its own, with its own map. Her other expressions take the profile's.
+  const posed =
+      "nora:\n"
+      "  name: Nora\n"
+      "  motion: nora_motion.png\n"
+      "  expressions:\n"
+      "    open: nora_open.png\n"
+      "    smile:\n"
+      "      sprite: nora_smile.png\n"
+      "      motion: nora_smile_motion.png\n"
+      "$bob";
+
+  test('an expression can have its own motion map', () {
+    final project = story(script, profiles: posed);
+    final result = compileStory(project);
+    expect(result.diagnostics.items, isEmpty);
+    final json = jsonDecode(result.files["profiles.json"]!) as Map<String, dynamic>;
+    expect((json["profiles"] as List).first["frames"], {
+      "nora_smile.png": {"motion": "nora_smile_motion.png"},
+    });
+    final nora = core.ProfileData.fromJson(json).byId("nora")!;
+    expect(nora.motionOf("nora_open.png"), "nora_motion.png");
+    expect(nora.motionOf("nora_smile.png"), "nora_smile_motion.png");
+    expect(
+      [
+        for (final ref in collectAssetRefs(project))
+          if (ref.path.contains("motion")) "${ref.kind} ${ref.path} ${ref.span.line}",
+      ],
+      ["sprite sprites/nora_smile_motion.png 6", "sprite sprites/nora_motion.png 3"],
+    );
+  });
+
+  test("a missing expression's motion map is reported at the expression, and a bad one at its line", () async {
+    final missing = story(
+      script,
+      profiles: posed,
+      assets: {"sprites/nora_open.png", "sprites/nora_smile.png", "sprites/nora_motion.png", "sprites/bob_open.png"},
+    );
+    final issues = (await lintStory(missing)).sorted().map((d) => d.format()).where((d) => d.contains("motion"));
+    expect(issues, ["profiles.yaml:6: error: Missing motion map file 'sprites/nora_smile_motion.png'"]);
+
+    final bad = compileStory(story(script, profiles: posed.replaceFirst("nora_smile_motion.png", "[a, b]")));
+    expect(bad.diagnostics.sorted().map((d) => d.format()), [
+      "profiles.yaml:8: error: 'motion' must name a motion map file",
     ]);
   });
 }

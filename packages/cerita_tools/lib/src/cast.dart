@@ -24,8 +24,8 @@ class CastProfile {
   final List<String> sprites;
   final List<SourceSpan> spriteSpans;
 
-  /// Blink and talk frames by sprite file, from expressions written as maps (CE-13), with the line of each
-  /// expression.
+  /// Blink and talk frames and motion maps by sprite file, from expressions written as maps (CE-13), with the line of
+  /// each expression.
   final Map<String, SpriteFrames> frames;
   final Map<String, SourceSpan> frameSpans;
 
@@ -167,7 +167,7 @@ class Cast {
         diagnostics.error(
           yamlSpan(file, expressionsNode),
           ScriptChecks.yaml,
-          "'expressions' must map names to sprite files, or to maps with 'sprite', 'blink' and 'talk'",
+          "'expressions' must map names to sprite files, or to maps with 'sprite', 'blink', 'talk' and 'motion'",
         );
       }
 
@@ -196,14 +196,6 @@ class Cast {
         return null;
       }
 
-      String? motion() {
-        final motionNode = node.nodes["motion"];
-        if (motionNode == null || motionNode.value == null) return null;
-        if (motionNode.value case final String map when map.isNotEmpty) return map;
-        diagnostics.error(yamlSpan(file, motionNode), ScriptChecks.yaml, "'motion' must name a motion map file");
-        return null;
-      }
-
       final avatarNode = node.nodes["avatar"];
       final motionNode = node.nodes["motion"];
       profiles[key] = CastProfile(
@@ -220,7 +212,7 @@ class Cast {
         spriteSpans: spriteSpans,
         frames: frames,
         frameSpans: frameSpans,
-        motion: motion(),
+        motion: _motionMap(file, motionNode, diagnostics),
         motionSpan: motionNode == null ? null : yamlSpan(file, motionNode),
         height: measure("height"),
         head: head(),
@@ -436,21 +428,31 @@ class ClueFile {
   }
 }
 
-/// An expression written as a map: `{ sprite: x.webp, blink: [...], talk: [...] }` (CE-13). `blink` and `talk` take
-/// one file or a list. The sprite is empty when the map has none, and the frames null when it names neither.
+/// A `motion:` value: a motion map file (CE-13). Null when it is left out, or when it isn't a file name, which is an
+/// error.
+String? _motionMap(String file, YamlNode? node, Diagnostics diagnostics) {
+  if (node == null || node.value == null) return null;
+  if (node.value case final String map when map.isNotEmpty) return map;
+  diagnostics.error(yamlSpan(file, node), ScriptChecks.yaml, "'motion' must name a motion map file");
+  return null;
+}
+
+/// An expression written as a map: `{ sprite: x.webp, blink: [...], talk: [...], motion: x_motion.webp }` (CE-13).
+/// `blink` and `talk` take one file or a list, and `motion` gives the pose its own motion map. The sprite is empty
+/// when the map has none, and the frames null when it names none of the others.
 ({String sprite, SpriteFrames? frames}) _animatedExpression(
   String file,
   String expression,
   YamlMap node,
   Diagnostics diagnostics,
 ) {
-  const known = {"sprite", "blink", "talk"};
+  const known = {"sprite", "blink", "talk", "motion"};
   for (final field in node.nodes.keys.cast<YamlNode>()) {
     if (!known.contains(field.value)) {
       diagnostics.error(
         yamlSpan(file, field),
         ScriptChecks.yaml,
-        "Unknown expression field '${field.value}': an expression takes 'sprite', 'blink' and 'talk'",
+        "Unknown expression field '${field.value}': an expression takes 'sprite', 'blink', 'talk' and 'motion'",
       );
     }
   }
@@ -482,6 +484,10 @@ class ClueFile {
     return names;
   }
 
-  final frames = SpriteFrames(blink: files("blink"), talk: files("talk"));
+  final frames = SpriteFrames(
+    blink: files("blink"),
+    talk: files("talk"),
+    motion: _motionMap(file, node.nodes["motion"], diagnostics),
+  );
   return (sprite: sprite, frames: frames.isEmpty ? null : frames);
 }

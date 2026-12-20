@@ -64,7 +64,7 @@ A profile with sprites can say how tall the character is, so the VN stage sizes 
 | :--- | :--- | :--- | :--- |
 | `height` | `num` | No | How tall the character is, in any unit the whole cast shares (cm, say). Left out, the stage takes them as tall as the tallest character. |
 | `head` | `{"top": num, "chin": num}`, shares from 0 to 1, top above chin | No | Where the head is on the sprites, measured once on one pose: the top of the hair and the bottom of the chin, as shares of the sprite height from its top edge. The stage takes the head as 1/6 of `height` and the top of the hair at `height`, which sets how big the art draws the character and where it stands. Left out, the sprites are taken as head to toe. |
-| `motion` | `string`, a file in `sprites/` | No | The motion map: an image over the sprite that says what moves while the character stands on the VN stage (presentation modes §2.1). Red marks hair and green marks cloth, which drift sideways, more where brighter. Blue marks the shoulders and chest, which rise with each breath. Black stays still. Blur it so the motion has no edges. It is read at 25 by 49 pixels, so a small file is enough. One map serves every expression. Left out, the character stands still. |
+| `motion` | `string`, a file in `sprites/` | No | The motion map: an image over the sprite that says what moves while the character stands on the VN stage (presentation modes §2.1). Red marks hair and green marks cloth, which drift sideways, more where brighter. Blue marks the shoulders and chest, which rise with each breath. Black stays still. Blur it so the motion has no edges. It is read at 25 by 49 pixels, so a small file is enough. It serves every expression without a map of its own (`frames`, below). Left out, the character stands still. |
 
 ### Blink and talk frames (`frames`)
 
@@ -84,12 +84,14 @@ overlays drawn on that sprite (CE-13):
 | :--- | :--- | :--- | :--- |
 | `blink` | `List<String>` | No | Eyes closing, in order: half shut, then shut. A blink plays them forward and back |
 | `talk` | `List<String>` | No | Open mouths. The sprite itself is the closed mouth |
+| `motion` | `string`, a file in `sprites/` | No | The motion map of this sprite, for a pose that moves differently from the character's others. It takes the place of the profile's `motion` for this sprite. An entry can have only this field |
 
 Every frame is a file in `sprites/` drawn on the sprite's canvas: the same width and height as the sprite,
 transparent except for the eyes or the mouth. The stage draws the sprite, then the eyes frame, then the mouth frame,
 so a character can blink while talking. A frame of another size can't line up, and a debug build reports it. The
-linter reports a missing frame file and a `frames` key that isn't one of the profile's sprites. A sprite without
-frames, and every profile in a story without `frames`, stays still. Presentation modes §2.1 says when they move.
+linter reports a missing frame file or motion map and a `frames` key that isn't one of the profile's sprites. A
+sprite without frames, and every profile in a story without `frames`, stays still. Presentation modes §2.1 says when
+they move.
 
 ### Profile Reference Format (`<id>:<sprite_index>`)
 Dialogue items reference a character and expression using the shorthand `<id>:<sprite_index>` (parsed by `ProfileInfo`):

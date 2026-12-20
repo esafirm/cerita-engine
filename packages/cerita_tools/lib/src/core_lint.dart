@@ -217,7 +217,7 @@ SourceSpan _locateProfile(Cast cast, String message) {
     }
     // Frames (CE-13), and frames keyed by a sprite the profile lacks, are found at their expression.
     for (final MapEntry(key: sprite, value: frames) in profile.frames.entries) {
-      if (file == sprite || frames.files.contains(file)) return profile.frameSpans[sprite]!;
+      if (file == sprite || frames.files.contains(file) || frames.motion == file) return profile.frameSpans[sprite]!;
     }
     if (file != null && profile.avatar?.split("/").last == file) return profile.avatarSpan ?? profile.span;
     if (file != null && profile.motion == file) return profile.motionSpan ?? profile.span;

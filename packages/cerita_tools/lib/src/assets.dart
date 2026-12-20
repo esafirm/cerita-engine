@@ -57,6 +57,7 @@ List<AssetRef> collectAssetRefs(StoryProject project) {
       for (final frame in frames.files) {
         add("sprite", "sprites", frame, profile.frameSpans[sprite]!);
       }
+      add("sprite", "sprites", frames.motion, profile.frameSpans[sprite]!);
     }
     add("sprite", "sprites", profile.motion, profile.motionSpan ?? profile.span);
   }

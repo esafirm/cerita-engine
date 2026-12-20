@@ -343,15 +343,43 @@ void main() {
       ]);
     });
 
+    test("a sprite takes its own motion map, or else the profile's (CE-13)", () {
+      final profile = Profile.fromJson({
+        "id": "nora",
+        "name": "Nora",
+        "sprites": ["open.png", "smile.png", "frown.png"],
+        "motion": "nora_motion.png",
+        "frames": {
+          "smile.png": {"motion": "smile_motion.png"},
+          "frown.png": {
+            "blink": ["frown_blink.png"],
+          },
+        },
+      });
+      expect(profile.motionOf("open.png"), "nora_motion.png");
+      expect(profile.motionOf("smile.png"), "smile_motion.png");
+      expect(profile.motionOf("frown.png"), "nora_motion.png");
+      expect(profile.framesOf("smile.png")?.files, isEmpty, reason: "a map is not a frame");
+      expect(profile.framesOf("smile.png")?.map((file) => "sprites/$file").motion, "sprites/smile_motion.png");
+    });
+
     test('a motion map exists (CE-13)', () async {
       final issues = await _lint(
         {
           "index": _conversation([_text("a")]),
         },
-        nora: {"motion": "nora_motion.png"},
+        nora: {
+          "motion": "nora_motion.png",
+          "frames": {
+            "nora_0.png": {"motion": "nora_0_motion.png"},
+          },
+        },
         assetExists: (path) => !path.contains("motion"),
       );
-      expect(issues, ["error   profiles.json  Missing motion map file 'assets/story/sprites/nora_motion.png'"]);
+      expect(issues, [
+        "error   profiles.json  Missing motion map file 'assets/story/sprites/nora_0_motion.png'",
+        "error   profiles.json  Missing motion map file 'assets/story/sprites/nora_motion.png'",
+      ]);
     });
   });
 

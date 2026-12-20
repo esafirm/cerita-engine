@@ -80,17 +80,23 @@ nora:
       sprite: nora_smile.png
       blink: [nora_smile_blink1.png, nora_smile_blink2.png]
       talk: nora_smile_talk.png
+    shrug:                    # A pose of its own can have its own motion map
+      sprite: nora_shrug.png
+      motion: nora_shrug_motion.png
 ```
 
 A plain string value stays a plain string in every locale. A `{locale: text}` map gives one text per locale.
 `player` is built in (the player character) and can't be declared. Keys can't be statement keywords (§2.2).
 `height` must be a number above 0. `head` gives `top` and `chin` between 0 and 1, the top above the chin: measure
 them on one sprite, in pixels divided by its height (data schema §2).
-An expression map takes only `sprite`, `blink` and `talk`, and needs `sprite`. A frame list can't be empty. The frames
-compile to the profile's `frames` (data schema §2), and `lint` reports a missing frame file at the expression's line.
+An expression map takes only `sprite`, `blink`, `talk` and `motion`, and needs `sprite`. A frame list can't be
+empty. The frames compile to the profile's `frames` (data schema §2), and `lint` reports a missing frame file at the
+expression's line.
 `motion` names a motion map in `sprites/`: the sprite with its hair painted red, its cloth green and its shoulders
-blue, then blurred (data schema §2). It compiles to the profile's `motion`, and `lint` reports a missing map at its
-line.
+blue, then blurred (data schema §2). On the profile it serves every expression, and it compiles to the profile's
+`motion`. On an expression it serves that pose only, for one that moves differently, and it compiles into the
+expression's `frames` entry. `lint` reports a missing map at its line, or at the expression's for an expression's
+map.
 The engine schema doesn't change: expression names exist only in the toolkit.
 
 ### 1.3 `channels.yaml`

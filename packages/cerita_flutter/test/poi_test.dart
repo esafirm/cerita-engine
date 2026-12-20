@@ -573,13 +573,13 @@ void frameTests() {
 }
 
 /// Breathing and swaying while standing (CE-13).
-/// Serves one motion map, made in [idleTests].
+/// Serves the motion map made in [idleTests] for every `_motion.png`, and no other asset.
 class _MapBundle extends CachingAssetBundle {
   final ByteData png;
   _MapBundle(this.png);
 
   @override
-  Future<ByteData> load(String key) async => key == "miki_motion.png" ? png : throw FlutterError("No asset $key");
+  Future<ByteData> load(String key) async => key.endsWith("_motion.png") ? png : throw FlutterError("No asset $key");
 }
 
 void idleTests() {
@@ -594,6 +594,7 @@ void idleTests() {
     final bundle = _MapBundle((await image.toByteData(format: ui.ImageByteFormat.png))!);
     // Read outside the test's fake clock, where the stage can't read it.
     await MotionMap.load(bundle, "miki_motion.png");
+    await MotionMap.load(bundle, "smile_motion.png");
     return bundle;
   }))!;
 
@@ -617,7 +618,9 @@ void idleTests() {
 
   double spread(Iterable<double> values) => values.reduce(max) - values.reduce(min);
 
-  /// Shows [actors] on a stage that reads its motion maps from [assets].
+  /// Shows [actors] on a stage that reads its motion maps from [assets]. A map read outside the fake clock tells
+  /// the stage on the real one, so this lets the real one turn. Twice, since a new pose is only shown, and asks for
+  /// its map, once its sprite has loaded.
   Future<void> show(WidgetTester tester, AssetBundle assets, List<PoiActor> actors) async {
     await tester.pumpWidget(
       DefaultAssetBundle(
@@ -625,9 +628,10 @@ void idleTests() {
         child: _wrap(Poi(actors: actors)),
       ),
     );
-    // A map read outside the fake clock tells the stage on the real one.
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump();
+    for (var i = 0; i < 2; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
   }
 
   testWidgets('hair and cloth drift and the shoulders rise where the map says, and the head stays still', (
@@ -680,5 +684,50 @@ void idleTests() {
     await show(tester, assets, [miki()]);
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(WarpedImage), findsNothing);
+  });
+
+  /// The sprite and the map of each bent image on stage.
+  Map<String, MotionMap> bent(WidgetTester tester) => {
+    for (final warped in tester.widgetList<WarpedImage>(find.byType(WarpedImage)))
+      switch (warped.image) {
+        AssetImage(:final assetName) || ResizeImage(imageProvider: AssetImage(:final assetName)) => assetName,
+        _ => "?",
+      }: warped.map,
+  };
+
+  testWidgets('each pose bends by its own map, and an outgoing one keeps its map while it fades', (tester) async {
+    await _portrait(tester);
+    final assets = await bundle(tester);
+    await show(tester, assets, [miki()]);
+    final open = bent(tester)["miki.png"];
+    expect(open, isNotNull);
+
+    final smile = PoiActor(
+      id: "miki",
+      sprite: "smile.png",
+      position: SpritePosition.center,
+      motion: "smile_motion.png",
+    );
+    await show(tester, assets, [smile]);
+    final fading = bent(tester);
+    expect(fading.keys, unorderedEquals(["miki.png", "smile.png"]), reason: "mid cross-fade");
+    expect(fading["miki.png"], same(open));
+    expect(fading["smile.png"], isNot(same(open)));
+
+    await tester.pump(const Duration(seconds: 2));
+    expect(bent(tester).keys, ["smile.png"]);
+  });
+
+  testWidgets('the clock stops while the pose on stage has no map, so the stage settles', (tester) async {
+    await _portrait(tester);
+    final assets = await bundle(tester);
+    await show(tester, assets, [miki()]);
+    await show(tester, assets, [PoiActor(id: "miki", sprite: "frown.png", position: SpritePosition.center)]);
+    await tester.pumpAndSettle();
+    expect(bent(tester), isEmpty);
+
+    await show(tester, assets, [miki()]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(bent(tester).keys, ["miki.png"], reason: "and starts again with a pose that has one");
   });
 }

@@ -122,12 +122,15 @@ The story author, who adds frames to the cast, and the player, who sees them.
 ### 10.5 Idle motion (Must)
 - `motion: miki_motion.png` on a profile (JSON and `profiles.yaml`) names a motion map in `sprites/`, and the
   character moves on the VN stage as D8. A value that isn't a file name is a `profiles.yaml` error.
+- An expression can have its own map, for a pose that moves differently: `motion` in its `profiles.yaml` map, or
+  in its `frames` entry in JSON. It takes the place of the profile's map for that pose only.
 - Only what the map marks moves, more where it is brighter. Black, like the head, stays still. The sprite and its
-  blink and talk frames bend together, from one pose.
-- The linter reports a missing map like a missing sprite, at its `profiles.yaml` line, and `cerita_tools assets`
-  lists it as a sprite.
-- Without a map, with a map that can't be read, and with reduced motion, the character stands still. Save
-  thumbnails stand still too.
+  blink and talk frames bend together, from one pose. In an expression change, the pose fading out keeps its own
+  map.
+- The linter reports a missing map like a missing sprite, at its `profiles.yaml` line, or at the expression's for
+  an expression's map. `cerita_tools assets` lists maps as sprites.
+- In a pose without a map, with a map that can't be read, and with reduced motion, the character stands still.
+  Save thumbnails stand still too.
 
 ## 11. Key flows
 

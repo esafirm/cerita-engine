@@ -148,7 +148,10 @@ class _VnStageState extends State<VnStage> {
             sprite: config.sprite(sprite),
             position: position,
             frames: profile.framesOf(sprite)?.map(config.sprite),
-            motion: profile.motion == null ? null : config.sprite(profile.motion!),
+            motion: switch (profile.motionOf(sprite)) {
+              final motion? => config.sprite(motion),
+              null => null,
+            },
           ),
   ];
 

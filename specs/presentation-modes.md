@@ -83,8 +83,9 @@ Activated when `scene.mode == "VN"` (default). Evolves `SimpleConversation`, `Po
   - **Idle motion** (CE-13). A character with a motion map (`motion`, data schema §2) moves only where the map says.
     The shoulders rise by 0.8% of sprite height about every 4 seconds. The hair drifts sideways up to 2.2% about
     every 5 seconds and the cloth up to 0.6% about every 6, the tips trailing the roots. The head and the legs stay
-    still. Each character has their own phase and pace (within 10%). Expressions, eyes and mouth bend together.
-    Motion is off without a map, with reduced motion and in save thumbnails.
+    still. Each character has their own phase and pace (within 10%). Eyes and mouth bend with their sprite. An
+    expression can have a map of its own for a pose that moves differently, and a pose fading out in an expression
+    change keeps its map. Motion is off in a pose without a map, with reduced motion and in save thumbnails.
 - **Stage Direction (`STAGE` items)**:
   - Character and background `transition`s: `fade`, `dissolve`, `fade_black`, `slide_*`, `zoom`, `wipe_*`, `none`. Without one, the skin's default transition is used.
   - Camera: `shake` and `flash` play once; `zoom` scales the background and characters towards a slot.

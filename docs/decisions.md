@@ -1893,3 +1893,20 @@ standing person moves. What they wanted was the shoulders rising, and the hair a
   more hair and a bit more shoulder after the first recording, which had 1% and 0.6%.
 - **Opt-in still.** No map, an unreadable map and reduced motion all keep the character still, and `lint` reports a
   missing map at its `profiles.yaml` line.
+
+### 2026-12-19. A pose can have its own motion map
+
+The user asked for this right after the motion map landed, so it didn't wait for a cast that needs it. An expression
+can now name its own map, and the profile's map serves every expression without one.
+
+- **In the `frames` entry, not a new map.** A sprite's `frames` entry already holds what animates that pose, so
+  `motion` sits next to `blink` and `talk` there, and an entry can hold only a map. In `profiles.yaml` the expression
+  map takes `motion` beside `sprite`, `blink` and `talk`. A separate `motions` map keyed by sprite would have been a
+  third list to keep in step with `sprites`.
+- **Each image keeps its pose's map.** The map travels with the sprite on screen, like its frames, so in an
+  expression change the pose fading out still bends by its own map while the new one fades in by its own.
+- **The clock stops in a pose without a map.** Every character on a stage that allows motion now has the idle
+  wrapper, so a change between a pose with a map and one without keeps the character's blink and fade state. Its
+  clock runs only while the pose on stage has a map, so a story with no maps, like Seawall, still settles in tests.
+- **The demo keeps one map.** Miki's three expressions share a pose, so one map is right for her. Tests cover the
+  per-pose case instead of a made-up second map.

@@ -307,6 +307,7 @@ class _Compiler {
                 sprite: {
                   if (frames.blink.isNotEmpty) "blink": frames.blink,
                   if (frames.talk.isNotEmpty) "talk": frames.talk,
+                  if (frames.motion != null) "motion": frames.motion,
                 },
             },
           if (profile.height != null) "height": profile.height,

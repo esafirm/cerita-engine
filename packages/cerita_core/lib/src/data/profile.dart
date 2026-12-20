@@ -40,8 +40,8 @@ class Profile {
   final Map<String, SpriteFrames> frames;
 
   /// The motion map that says where the character moves while they stand on the VN stage (`"motion"`, CE-13): a
-  /// sprite file whose red marks hair, green marks cloth and blue marks the shoulders. Null keeps them still: a robot
-  /// or a statue shouldn't breathe.
+  /// sprite file whose red marks hair, green marks cloth and blue marks the shoulders. It serves every sprite without
+  /// a map of its own ([SpriteFrames.motion]). Null keeps them still in those: a robot or a statue shouldn't breathe.
   final String? motion;
 
   /// The JSON it was read from, to show it in another language. Null when built in code.
@@ -92,6 +92,9 @@ class Profile {
 
   /// The frames of [sprite], one of [sprites]. Null when it has none.
   SpriteFrames? framesOf(String sprite) => frames[sprite];
+
+  /// The motion map of [sprite]: its own, or else the profile's [motion]. Null keeps the character still in it.
+  String? motionOf(String sprite) => frames[sprite]?.motion ?? motion;
 }
 
 /// Where a character's head is on their sprites, as shares of the sprite's height from its top edge: the top of the
@@ -130,16 +133,27 @@ class SpriteFrames {
   /// Open mouths. While the character talks the stage picks among them and the sprite itself, the closed mouth.
   final List<String> talk;
 
-  const SpriteFrames({this.blink = const [], this.talk = const []});
+  /// The motion map of this sprite, for a pose that moves differently from the character's others. Null takes the
+  /// profile's [Profile.motion].
+  final String? motion;
 
-  bool get isEmpty => blink.isEmpty && talk.isEmpty;
+  const SpriteFrames({this.blink = const [], this.talk = const [], this.motion});
 
-  /// Every frame file.
+  /// Whether the entry adds nothing: no frames and no motion map.
+  bool get isEmpty => blink.isEmpty && talk.isEmpty && motion == null;
+
+  /// Every frame file, without the motion map.
   Iterable<String> get files => [...blink, ...talk];
 
   /// The same frames with every file passed through [path], e.g. to make asset paths.
-  SpriteFrames map(String Function(String file) path) =>
-      SpriteFrames(blink: [for (final file in blink) path(file)], talk: [for (final file in talk) path(file)]);
+  SpriteFrames map(String Function(String file) path) => SpriteFrames(
+    blink: [for (final file in blink) path(file)],
+    talk: [for (final file in talk) path(file)],
+    motion: switch (motion) {
+      final motion? => path(motion),
+      null => null,
+    },
+  );
 
   /// A `"frames"` map, keyed by sprite file. Entries that aren't maps are skipped, and so are empty ones.
   static Map<String, SpriteFrames> mapFromJson(Object? json) {
@@ -156,6 +170,6 @@ class SpriteFrames {
       if (list is List)
         for (final file in list) file.toString(),
     ];
-    return SpriteFrames(blink: files(json["blink"]), talk: files(json["talk"]));
+    return SpriteFrames(blink: files(json["blink"]), talk: files(json["talk"]), motion: json["motion"] as String?);
   }
 }

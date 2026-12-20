@@ -30,8 +30,8 @@ class PoiActor {
   /// Blink and talk frames of [sprite], as asset paths (CE-13). Null keeps the sprite still.
   final SpriteFrames? frames;
 
-  /// The asset of the [MotionMap] that says where the character moves while standing ([Profile.motion]). Null keeps
-  /// them still.
+  /// The asset of the [MotionMap] of [sprite], which says where the character moves while standing in that pose
+  /// ([Profile.motionOf]). Null keeps them still.
   final String? motion;
 
   const PoiActor({
@@ -502,13 +502,13 @@ class _PoiState extends State<Poi> with TickerProviderStateMixin {
   Widget _sprite(_ActorEntry entry, String? speaker) {
     final slot = _slot(entry, speaker);
     // Stays still with reduced motion: the whole body moves, unlike a blink.
-    final motion = entry.actor.motion;
-    return motion != null && !reduceMotion ? _Idle(seed: entry.actor.id, map: motion, child: slot) : slot;
+    return reduceMotion ? slot : _Idle(seed: entry.actor.id, moving: entry.actor.motion != null, child: slot);
   }
 
   Widget _slot(_ActorEntry entry, String? speaker) => _SpriteSlot(
     sprite: entry.actor.sprite,
     frames: entry.actor.frames,
+    motion: entry.actor.motion,
     talking: !widget.instant && widget.talkingId == entry.actor.id,
     seed: entry.actor.id,
     active: speaker == null || speaker == entry.actor.id,
@@ -527,6 +527,9 @@ class _SpriteSlot extends StatefulWidget {
   /// The blink and talk frames of [sprite]. Null keeps it still.
   final SpriteFrames? frames;
 
+  /// The motion map of [sprite]. Null keeps it still.
+  final String? motion;
+
   /// Whether the mouth moves.
   final bool talking;
 
@@ -539,6 +542,7 @@ class _SpriteSlot extends StatefulWidget {
     required this.sprite,
     required this.active,
     this.frames,
+    this.motion,
     this.talking = false,
     this.seed = "",
     this.imageCacheHeight,
@@ -554,6 +558,9 @@ class _SpriteSlotState extends State<_SpriteSlot> {
 
   /// The frames of [_shown].
   late SpriteFrames? _shownFrames = widget.frames;
+
+  /// The motion map of [_shown]. An outgoing pose keeps its own while the new one fades in.
+  late String? _shownMotion = widget.motion;
   ImageStream? _loading;
   ImageStreamListener? _listener;
 
@@ -564,6 +571,7 @@ class _SpriteSlotState extends State<_SpriteSlot> {
       _load(widget.sprite);
     } else if (widget.sprite == _shown) {
       _shownFrames = widget.frames;
+      _shownMotion = widget.motion;
     }
   }
 
@@ -571,6 +579,7 @@ class _SpriteSlotState extends State<_SpriteSlot> {
     _stopLoading();
     if (sprite == _shown) {
       _shownFrames = widget.frames;
+      _shownMotion = widget.motion;
       return;
     }
     void ready(bool synchronous) {
@@ -579,6 +588,7 @@ class _SpriteSlotState extends State<_SpriteSlot> {
       void show() {
         _shown = sprite;
         _shownFrames = widget.frames;
+        _shownMotion = widget.motion;
       }
 
       // A cached image answers while this widget updates, before its build: no setState then.
@@ -615,6 +625,7 @@ class _SpriteSlotState extends State<_SpriteSlot> {
     final skin = StorySkin.of(context);
     final active = widget.active;
     final frames = _shownFrames;
+    final motion = _shownMotion;
     return AnimatedScale(
       scale: active ? 1.04 : 0.97,
       alignment: Alignment.bottomCenter,
@@ -640,12 +651,13 @@ class _SpriteSlotState extends State<_SpriteSlot> {
                   colorFilter: ColorFilter.mode(Colors.black.withAlpha((dim * 255).round()), BlendMode.srcATop),
                   child: child,
                 ),
-          child: frames == null || frames.isEmpty
-              ? _spriteImage(context, _shown, widget.imageCacheHeight)
+          child: frames == null || frames.files.isEmpty
+              ? _spriteImage(context, _shown, widget.imageCacheHeight, motion)
               : _AnimatedSprite(
                   sprite: _shown,
                   frames: frames,
                   talking: widget.talking,
+                  motion: motion,
                   seed: widget.seed,
                   imageCacheHeight: widget.imageCacheHeight,
                 ),
@@ -656,8 +668,9 @@ class _SpriteSlotState extends State<_SpriteSlot> {
 }
 
 /// A sprite or one of its frames, as tall as the slot. Frames are drawn on the sprite's canvas (CE-13), so one
-/// drawn over its sprite at this size lines up with it.
-Widget _spriteImage(BuildContext context, String asset, int? cacheHeight) {
+/// drawn over its sprite at this size lines up with it. Bent by the sprite's [motion] map while the character stands
+/// idle.
+Widget _spriteImage(BuildContext context, String asset, int? cacheHeight, String? motion) {
   final image = Image.asset(
     asset,
     excludeFromSemantics: true,
@@ -671,9 +684,8 @@ Widget _spriteImage(BuildContext context, String asset, int? cacheHeight) {
     errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
   );
   final idle = context.dependOnInheritedWidgetOfExactType<_IdleScope>();
-  return idle == null
-      ? image
-      : idle.state.bend(ResizeImage.resizeIfNeeded(null, cacheHeight, AssetImage(asset)), image);
+  if (idle == null || motion == null) return image;
+  return idle.state.bend(ResizeImage.resizeIfNeeded(null, cacheHeight, AssetImage(asset)), image, motion);
 }
 
 /// A sprite that blinks and talks with its frames (CE-13, presentation modes §2.1). The eyes frame and the mouth
@@ -691,6 +703,9 @@ class _AnimatedSprite extends StatefulWidget {
   final String sprite;
   final SpriteFrames frames;
   final bool talking;
+
+  /// The motion map of [sprite], which bends its frames with it.
+  final String? motion;
   final String seed;
   final int? imageCacheHeight;
 
@@ -699,6 +714,7 @@ class _AnimatedSprite extends StatefulWidget {
     required this.frames,
     required this.talking,
     required this.seed,
+    this.motion,
     this.imageCacheHeight,
   });
 
@@ -844,7 +860,7 @@ class _AnimatedSpriteState extends State<_AnimatedSprite> {
 
   Widget _overlay(String asset, ValueNotifier<String?> current, Duration fade) => ValueListenableBuilder<String?>(
     valueListenable: current,
-    child: _spriteImage(context, asset, widget.imageCacheHeight),
+    child: _spriteImage(context, asset, widget.imageCacheHeight, widget.motion),
     builder: (_, active, child) => AnimatedOpacity(opacity: active == asset ? 1 : 0, duration: fade, child: child),
   );
 
@@ -852,17 +868,17 @@ class _AnimatedSpriteState extends State<_AnimatedSprite> {
   Widget build(BuildContext context) => Stack(
     alignment: Alignment.bottomCenter,
     children: [
-      _spriteImage(context, widget.sprite, widget.imageCacheHeight),
+      _spriteImage(context, widget.sprite, widget.imageCacheHeight, widget.motion),
       for (final eyes in widget.frames.blink.toSet()) _overlay(eyes, _eyes, _AnimatedSprite.blinkFade),
       for (final mouth in widget.frames.talk.toSet()) _overlay(mouth, _mouth, _AnimatedSprite.mouthFade),
     ],
   );
 }
 
-/// A character standing on the stage who breathes, with hair and clothes that drift (CE-13). Their [MotionMap]
-/// says which parts move. Each image of the character, the sprite and its blink and talk frames, is bent from one
-/// [SpritePose] so they stay lined up. Each character has their own seeded pace and phase, so a cast never moves in
-/// step.
+/// A character standing on the stage who breathes, with hair and clothes that drift (CE-13). The [MotionMap] of
+/// each pose says which parts move, and a pose leaving in a cross-fade keeps its own. Each image of the character,
+/// the sprite and its blink and talk frames, is bent from one [SpritePose] so they stay lined up. Each character has
+/// their own seeded pace and phase, so a cast never moves in step.
 class _Idle extends StatefulWidget {
   /// One breath, give or take a tenth.
   static const breath = Duration(milliseconds: 4000);
@@ -887,11 +903,12 @@ class _Idle extends StatefulWidget {
 
   final String seed;
 
-  /// The [MotionMap] asset.
-  final String map;
+  /// Whether the pose on stage has a motion map. Without one the clock stops, so a stage with no moving pose
+  /// settles.
+  final bool moving;
   final Widget child;
 
-  const _Idle({required this.seed, required this.map, required this.child});
+  const _Idle({required this.seed, required this.moving, required this.child});
 
   @override
   State<_Idle> createState() => _IdleState();
@@ -904,13 +921,16 @@ class _IdleState extends State<_Idle> with SingleTickerProviderStateMixin {
   late final double _cloth = _vary(_Idle.cloth);
   late final double _phase = _random.nextDouble() * 2 * pi;
   final ValueNotifier<SpritePose> pose = ValueNotifier(const SpritePose());
-  MotionMap? map;
-  String? _loading;
+
+  /// The motion maps read so far, by asset. Null for one that can't be read.
+  final Map<String, MotionMap?> _maps = {};
+
+  /// How many maps have been read, which tells the images to look again.
+  var _read = 0;
+  late AssetBundle _bundle;
 
   /// Seconds since the character came on stage, as the controller's value.
-  late final AnimationController _clock = AnimationController.unbounded(vsync: this)
-    ..addListener(_move)
-    ..repeat(min: 0, max: 3600, period: const Duration(seconds: 3600));
+  late final AnimationController _clock = AnimationController.unbounded(vsync: this)..addListener(_move);
 
   double _vary(Duration duration) => duration.inMilliseconds / 1000 * (0.9 + 0.2 * _random.nextDouble());
 
@@ -929,24 +949,30 @@ class _IdleState extends State<_Idle> with SingleTickerProviderStateMixin {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _load();
+    _bundle = DefaultAssetBundle.of(context);
   }
 
   @override
   void didUpdateWidget(_Idle oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _load();
+    _run();
   }
 
-  void _load() {
-    final asset = widget.map;
-    if (asset == _loading) return;
-    _loading = asset;
-    MotionMap.load(DefaultAssetBundle.of(context), asset).then((loaded) {
-      if (mounted && _loading == asset) setState(() => map = loaded);
-    });
+  /// Runs the clock while the pose on stage moves. It picks up where it stopped.
+  void _run() {
+    if (!widget.moving) {
+      _clock.stop();
+    } else if (!_clock.isAnimating) {
+      _clock.repeat(min: 0, max: 3600, period: const Duration(seconds: 3600));
+    }
   }
 
   @override
@@ -957,21 +983,32 @@ class _IdleState extends State<_Idle> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) {
-    // Starts the clock.
-    _clock;
-    return _IdleScope(state: this, map: map, child: widget.child);
-  }
+  Widget build(BuildContext context) => _IdleScope(state: this, read: _read, child: widget.child);
 
-  /// [asset] bent by this character's pose, or as it is until the map is read.
-  Widget bend(ImageProvider asset, Widget still) =>
-      map == null ? still : WarpedImage(image: asset, map: map!, pose: pose);
+  /// The image of [asset] bent by this character's pose through the map in [motion], or [still] until the map is
+  /// read and if it can't be.
+  Widget bend(ImageProvider asset, Widget still, String motion) {
+    if (!_maps.containsKey(motion)) {
+      _maps[motion] = null;
+      MotionMap.load(_bundle, motion).then((map) {
+        if (!mounted || map == null) return;
+        setState(() {
+          _maps[motion] = map;
+          _read++;
+        });
+      });
+    }
+    final map = _maps[motion];
+    return map == null ? still : WarpedImage(image: asset, map: map, pose: pose);
+  }
 }
 
 class _IdleScope extends InheritedWidget {
   final _IdleState state;
-  final MotionMap? map;
-  const _IdleScope({required this.state, required this.map, required super.child});
+
+  /// How many motion maps have been read, so the images bend once theirs is.
+  final int read;
+  const _IdleScope({required this.state, required this.read, required super.child});
   @override
-  bool updateShouldNotify(_IdleScope oldWidget) => state != oldWidget.state || map != oldWidget.map;
+  bool updateShouldNotify(_IdleScope oldWidget) => state != oldWidget.state || read != oldWidget.read;
 }
